@@ -54,6 +54,10 @@ The client MUST preserve community follow and unfollow, pending follow approval,
 - **WHEN** an authenticated user creates or edits a multi-community or changes its member communities
 - **THEN** the client persists the changes and displays the updated collection
 
+#### Scenario: Clear optional community or multi-community text
+- **WHEN** an authorized user clears an existing summary or sidebar and saves community or multi-community settings
+- **THEN** the client sends an explicit clear operation supported by the backend and displays the persisted empty value
+
 ### Requirement: Content views preserve existing discussion controls
 The client MUST retain current comment tree behavior, discussion sorting, cross-posts, media viewing, content warnings, and permitted moderator controls on content.
 

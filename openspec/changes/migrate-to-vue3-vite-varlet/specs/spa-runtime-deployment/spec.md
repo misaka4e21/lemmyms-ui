@@ -17,16 +17,20 @@ The frontend MUST render its client routes when opened directly or refreshed, pr
 - **WHEN** a user navigates between client routes and uses browser back or forward
 - **THEN** the client restores the corresponding route and query state
 
-### Requirement: The frontend is compatible with LemmyMultisite routing
-The built frontend MUST be servable as a static frontend service behind the LemmyMultisite reverse proxy, use same-origin backend requests, and leave API, media, discovery, health, and federated protocol requests available to their designated backend handlers.
+### Requirement: The frontend image serves the SPA and proxies LemmyMultisite requests
+The primary frontend Docker image MUST use Nginx to serve the static SPA and reverse-proxy backend paths to a runtime-configurable LemmyMultisite upstream. The proxy MUST preserve the original `Host`, cookies, and forwarding headers so tenant selection and cookie-based authentication continue to work. API, media, discovery, health, feeds, and federation requests MUST reach their designated backend handlers. For paths shared by browser routes and ActivityPub objects, routing MUST respect the request's accepted content type.
 
 #### Scenario: Send a same-origin API request
 - **WHEN** the client requests a Lemmy API resource
-- **THEN** the request uses the public same-origin API path so backend cookies and host-based tenant selection apply
+- **THEN** Nginx proxies the same-origin API path to the configured backend upstream while preserving cookies, the original host, and forwarding headers
 
 #### Scenario: Request an overlapping ActivityPub path
 - **WHEN** a request targets a path shared by a browser route and a federated object path
-- **THEN** the reverse proxy routes the request according to the accepted ActivityPub content type and ordinary browser requests reach the SPA
+- **THEN** Nginx forwards ActivityPub content-negotiation requests to LemmyMultisite and serves the SPA for ordinary browser requests
+
+#### Scenario: Start the frontend without a fixed backend address
+- **WHEN** the frontend container starts with a configured LemmyMultisite upstream
+- **THEN** Nginx uses that runtime value for backend proxy routes without requiring a backend address to be baked into the image
 
 #### Scenario: Request a missing static asset
 - **WHEN** a requested versioned asset or translation catalog does not exist
@@ -47,8 +51,26 @@ The deployment MUST preserve the existing manifest, service worker, theme and co
 - **WHEN** a browser requests the manifest, service worker, or a selected theme resource
 - **THEN** the deployment returns the matching resource with an appropriate content type
 
+### Requirement: Translation catalogs use the LemmyMS translations source
+The `lemmy-translations` submodule MUST track `https://github.com/misaka4e21/lemmyms-translations` on its `main` branch, and builds MUST use the pinned submodule revision checked out with recursive submodule initialization.
+
+#### Scenario: Build with translation catalogs
+- **WHEN** a build checks out the repository and initializes submodules recursively
+- **THEN** the translation catalogs are taken from the pinned commit of the LemmyMS translations repository and are included in the frontend build
+
+### Requirement: Frontend images are built and published to GHCR
+GitHub Actions MUST build the primary Docker image for pull requests without publishing it, and MUST publish images to `ghcr.io/misaka4e21/lemmyms-ui` for branch pushes and `v*` tag pushes. Published images MUST include branch or version tags and a commit SHA tag.
+
+#### Scenario: Validate a pull request image
+- **WHEN** a pull request workflow runs
+- **THEN** it checks out submodules and builds the primary Docker image without pushing it to GHCR
+
+#### Scenario: Publish a branch or version image
+- **WHEN** a branch or `v*` tag is pushed
+- **THEN** the workflow builds and publishes the image to GHCR with the matching branch or version metadata and commit SHA tags
+
 ### Requirement: The interface follows the VarletJS Material Design 2 visual system
-The client MUST use VarletJS Material Design 2 tokens and components for a consistent application layout and page presentation while preserving all existing Lemmy UI features, responsive behavior, keyboard access, localized labels, and theme selection.
+The client MUST use VarletJS Material Design 2 components for every interface element for which VarletJS provides a suitable component, including card surfaces and interactive controls. Custom Vue components MAY implement Lemmy-specific content or behavior, but MUST use VarletJS components for their controls and card surfaces where suitable components exist. The client MUST preserve all existing Lemmy UI features, responsive behavior, keyboard access, localized labels, and theme selection.
 
 #### Scenario: Render the application shell
 - **WHEN** a user opens any client page
@@ -65,6 +87,14 @@ The client MUST use VarletJS Material Design 2 tokens and components for a consi
 #### Scenario: Use a standard interactive control
 - **WHEN** a page presents a supported form, dialog, notification, selection, or navigation control
 - **THEN** it uses the matching VarletJS component with the project's localized labels and accessible state
+
+#### Scenario: Render a card surface
+- **WHEN** a page presents content or a form in a card-shaped surface
+- **THEN** it uses the VarletJS card component and styles it with the project's MD2 theme tokens
+
+#### Scenario: Audit interface elements for VarletJS components
+- **WHEN** an interface element is added or migrated
+- **THEN** the implementation uses a suitable VarletJS component when one exists, and documents a custom implementation only when VarletJS has no suitable component
 
 #### Scenario: Use a control without a matching library component
 - **WHEN** an existing interaction has no suitable VarletJS component

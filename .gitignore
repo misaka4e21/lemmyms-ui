@@ -1,4 +1,6 @@
 dist
+dist-vue
+public-vue
 .fusebox
 _site
 .alm

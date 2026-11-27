@@ -1,0 +1,74 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { createApp, nextTick } from "vue";
+import {
+  _ButtonComponent as Button,
+  _IconComponent as Icon,
+  _SpaceComponent as Space,
+} from "@varlet/ui";
+
+import CursorPagination from "./CursorPagination.vue";
+import { createLocalization } from "../services/localization";
+
+describe("cursor pagination", () => {
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  async function mount(
+    props: { previous?: string; next?: string },
+    onChange: (cursor?: string) => void,
+  ) {
+    const app = createApp(CursorPagination, { ...props, onChange });
+    app.component("var-button", Button);
+    app.component("var-icon", Icon);
+    app.component("var-space", Space);
+    app.provide("i18n", await createLocalization("en"));
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    return { app, host };
+  }
+
+  it("uses cursor-backed previous and next controls without inventing page totals", async () => {
+    const cursors: (string | undefined)[] = [];
+    const { app, host } = await mount(
+      { previous: "previous-cursor", next: "next-cursor" },
+      cursor => cursors.push(cursor),
+    );
+
+    const buttons = host.querySelectorAll("button");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].textContent?.trim()).toBe("");
+    expect(buttons[1].textContent?.trim()).toBe("");
+    expect(buttons[0].getAttribute("aria-label")).toBeTruthy();
+    expect(buttons[1].getAttribute("aria-label")).toBeTruthy();
+    expect(host.textContent).not.toMatch(/\b\d+\s*\/\s*\d+\b/);
+
+    buttons[0].click();
+    buttons[1].click();
+    await nextTick();
+
+    expect(cursors).toEqual(["previous-cursor", "next-cursor"]);
+    app.unmount();
+  });
+
+  it("disables a direction when the backend has no cursor for it", async () => {
+    const cursors: (string | undefined)[] = [];
+    const { app, host } = await mount(
+      { next: "next-cursor" },
+      cursor => cursors.push(cursor),
+    );
+
+    const buttons = host.querySelectorAll("button");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[1].disabled).toBe(false);
+
+    buttons[0].click();
+    buttons[1].click();
+    await nextTick();
+
+    expect(cursors).toEqual(["next-cursor"]);
+    app.unmount();
+  });
+});

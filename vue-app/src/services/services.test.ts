@@ -1,0 +1,231 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getDefaultOptions } from "date-fns";
+
+import { apiFetch, apiSend, lemmyApi, loginWithCookie } from "./api";
+import { createLocalization, getSiteLanguageName } from "./localization";
+import { renderMarkdown, renderMarkdownWithoutImages } from "./markdown";
+import { getPreference, setPreference } from "./preferences";
+import { login, validateSession } from "./session";
+
+describe("Vue service adapters", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it("uses the same-origin API and includes browser-managed credentials", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ site: "Lemmy" }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(apiFetch<{ site: string }>("/api/v4/site")).resolves.toEqual({
+      site: "Lemmy",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v4/site",
+      expect.objectContaining({
+        credentials: "same-origin",
+      }),
+    );
+  });
+
+  it("keeps lowercase enum values for the Lemmy v4 API", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ items: [], next_page: null }), {
+          status: 200,
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      lemmyApi.getPosts({ type_: "local", sort: "new" }),
+    ).resolves.toMatchObject({ state: "success" });
+
+    const requestUrl = new URL(String(fetchMock.mock.calls[0][0]), window.location.href);
+    expect(requestUrl.pathname).toBe("/api/v4/post/list");
+    expect(requestUrl.searchParams.get("type_")).toBe("local");
+    expect(requestUrl.searchParams.get("sort")).toBe("new");
+  });
+
+  it("validates sessions using the HttpOnly cookie and handles anonymous sessions", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true }), { status: 200 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: "not_logged_in" }), {
+          status: 401,
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(validateSession()).resolves.toBe(true);
+    await expect(validateSession()).resolves.toBe(false);
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      "/api/v4/account/validate_auth",
+      "/api/v4/account/validate_auth",
+    ]);
+  });
+
+  it("uses the cookie-setting login compatibility route without exposing a token", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      loginWithCookie({ username_or_email: "person", password: "secret" }),
+    ).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v3/user/login",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "same-origin",
+      }),
+    );
+  });
+
+  it("does not read successful responses that include a replacement JWT", async () => {
+    const response = new Response(JSON.stringify({ jwt: "must-not-be-read" }), {
+      status: 200,
+    });
+    const fetchMock = vi.fn().mockResolvedValue(response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await apiSend("/api/v4/account/auth/change_password", {
+      method: "PUT",
+      body: JSON.stringify({ new_password: "secret" }),
+    });
+
+    expect(response.bodyUsed).toBe(false);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v4/account/auth/change_password",
+      expect.objectContaining({ method: "PUT", credentials: "same-origin" }),
+    );
+  });
+
+  it("persists account display preferences through the backend settings route", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(JSON.stringify({ success: true }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      lemmyApi.saveUserSettings({
+        interface_language: "zh-TW",
+        theme: "dark",
+        post_listing_mode: "small_card",
+        show_nsfw: false,
+      }),
+    ).resolves.toMatchObject({ state: "success" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v4/account/settings/save",
+      expect.objectContaining({
+        method: "PUT",
+        credentials: "same-origin",
+        body: JSON.stringify({
+          interface_language: "zh-TW",
+          theme: "dark",
+          post_listing_mode: "small_card",
+          show_nsfw: false,
+        }),
+      }),
+    );
+  });
+
+  it("establishes and validates a cookie session without storing an auth token", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true }), { status: 200 }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(
+      login({ username_or_email: "person", password: "secret" }),
+    ).resolves.toBeUndefined();
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      "/api/v3/user/login",
+      "/api/v4/account/validate_auth",
+    ]);
+    expect(window.localStorage.length).toBe(0);
+  });
+
+  it("loads English translations and persists display preferences", async () => {
+    const i18n = await createLocalization("en");
+    expect(i18n.t("post")).toBe("post");
+    setPreference("video_muted", "true");
+    expect(getPreference("video_muted")).toBe("true");
+  });
+
+  it("loads a non-English bundle on demand", async () => {
+    const i18n = await createLocalization("zh-TW");
+    expect(i18n.t("more")).toBe("更多");
+    expect(getDefaultOptions().locale?.code).toBe("zh-TW");
+  });
+
+  it("shows language names instead of locale codes", () => {
+    const siteLanguages = [
+      { code: "en", name: "English" },
+      { code: "zh", name: "Chinese" },
+      { code: "pt-BR", name: "Portuguese (Brazil)" },
+    ];
+    expect(getSiteLanguageName("en", siteLanguages)).toBe("English");
+    expect(getSiteLanguageName("zh-TW", siteLanguages)).toBe("Chinese");
+    expect(getSiteLanguageName("pt_BR", siteLanguages)).toBe("Portuguese (Brazil)");
+    expect(getSiteLanguageName("ja", siteLanguages)).toBe("ja");
+  });
+
+  it("renders safe Markdown with Lemmy links, spoiler blocks, and optional images", () => {
+    const rendered = renderMarkdown(
+      "!community@example.org\n\n::: spoiler Secret\nhidden\n:::\n\n<script>alert(1)</script>",
+    );
+    expect(rendered).toContain('href="/c/community@example.org"');
+    expect(rendered).toContain("<details><summary>Secret</summary>");
+    expect(rendered).not.toContain("<script>");
+    expect(
+      renderMarkdownWithoutImages("![alt](https://example.org/image.png)"),
+    ).not.toContain("<img");
+  });
+
+  it("links local and remote user mentions in Markdown content", () => {
+    const rendered = renderMarkdown(
+      "@misaka4e21，找@user_name，也找@雪乃、@あや_1 和 @한글。远程用户 @alice@example.org。",
+    );
+
+    expect(rendered).toContain(
+      '<a href="/u/misaka4e21" class="user-link" rel="noopener noreferrer nofollow">@misaka4e21</a>',
+    );
+    expect(rendered).toContain(
+      '<a href="/u/user_name" class="user-link" rel="noopener noreferrer nofollow">@user_name</a>',
+    );
+    expect(rendered).toContain(
+      '<a href="/u/%E9%9B%AA%E4%B9%83" class="user-link" rel="noopener noreferrer nofollow">@雪乃</a>',
+    );
+    expect(rendered).toContain(
+      '<a href="/u/%E3%81%82%E3%82%84_1" class="user-link" rel="noopener noreferrer nofollow">@あや_1</a>',
+    );
+    expect(rendered).toContain(
+      '<a href="/u/%ED%95%9C%EA%B8%80" class="user-link" rel="noopener noreferrer nofollow">@한글</a>',
+    );
+    expect(rendered).toContain('href="/u/alice@example.org"');
+  });
+
+  it("renders GFM tables and strikethrough with hard line breaks", () => {
+    const rendered = renderMarkdown(
+      "first line\nsecond line\n\n- [x] done\n- [ ] next\n\n| A | B |\n| - | - |\n| x | ~~y~~ |",
+    );
+    expect(rendered).toContain("first line<br />");
+    expect(rendered).toContain('<table class="table">');
+    expect(rendered).toContain("<s>y</s>");
+    expect(rendered).toContain('class="task-list-item"');
+    expect(rendered).toContain("☑");
+  });
+});

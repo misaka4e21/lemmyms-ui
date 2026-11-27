@@ -35,13 +35,21 @@ The client MUST preserve existing setup, site administration, registration appli
 - **WHEN** an authorized administrator updates site settings, rate limits, themes, emojis, blocked or allowed instances, OAuth providers, or related existing settings
 - **THEN** the client submits supported settings and reports success or backend validation errors
 
+#### Scenario: Display the persisted site configuration
+- **WHEN** the administrator opens or saves site configuration
+- **THEN** editable values come from the backend response, unavailable values are not silently replaced with guessed settings, and successful mutations are reflected in the affected lists without stale entries
+
 #### Scenario: Review administrative queues
 - **WHEN** an administrator opens registration applications, reports, or the site modlog
 - **THEN** the client displays the corresponding records and exposes actions permitted by the backend
 
 ### Requirement: Administrative controls respect backend authorization
-The client MUST show and enable management actions only when the current account and backend response authorize them.
+The client MUST derive site administrator permissions from the shared current-account response and show or enable management actions only when the account role and backend response authorize them. An unresolved or failed account lookup MUST NOT be presented as a confirmed non-administrator state.
 
 #### Scenario: User lacks permission
 - **WHEN** a user without the required role opens a management page or receives an authorization failure
 - **THEN** the client does not perform the restricted action and presents the existing access or error state
+
+#### Scenario: Account role is unresolved
+- **WHEN** the current-account response is still loading or has failed
+- **THEN** the client presents a loading or error state and does not report that the user is a non-administrator

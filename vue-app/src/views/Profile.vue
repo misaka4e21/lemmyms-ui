@@ -1,0 +1,377 @@
+<template>
+  <section v-if="profile" class="profile-page" aria-labelledby="page-title">
+    <header class="profile-header">
+      <VarletImage
+        v-if="profile.person_view.person.avatar"
+        class="avatar"
+        :src="profile.person_view.person.avatar"
+        :alt="
+          profile.person_view.person.display_name ||
+          profile.person_view.person.name
+        "
+        width="5rem"
+        height="5rem"
+        radius="50%"
+        fit="cover"
+      />
+      <div class="identity">
+        <p class="eyebrow">{{ profile.person_view.person.name }}</p>
+        <h1 id="page-title" tabindex="-1">
+          {{
+            profile.person_view.person.display_name ||
+            profile.person_view.person.name
+          }}
+        </h1>
+        <p class="meta">{{ profile.person_view.person.ap_id }}</p>
+      </div>
+      <div class="profile-actions">
+        <var-button
+          v-if="myUser && !isMe"
+          type="default"
+          @click="sendMessage"
+          >{{ t("send_message", { defaultValue: "Send message" }) }}</var-button
+        >
+        <var-button
+          v-if="myUser && !isMe"
+          type="default"
+          :disabled="busy"
+          @click="toggleBlock"
+          >{{
+            blocked
+              ? t("unblock", { defaultValue: "Unblock" })
+              : t("block", { defaultValue: "Block" })
+          }}</var-button
+        >
+        <RouterLink v-if="isMe" to="/settings"><var-button>{{ t("settings") }}</var-button></RouterLink>
+        <var-button type="default" @click="openRssFeed">RSS</var-button>
+      </div>
+    </header>
+    <SpacedVarCard v-if="profile.person_view.person.bio" class="bio">
+      <MarkdownContent
+        class="markdown"
+        :source="profile.person_view.person.bio"
+      />
+    </SpacedVarCard>
+    <div class="stats">
+      <SpacedVarCard
+        ><strong>{{ profile.person_view.person.post_count }}</strong
+        ><span>{{ t("posts") }}</span></SpacedVarCard
+      >
+      <SpacedVarCard
+        ><strong>{{ profile.person_view.person.comment_count }}</strong
+        ><span>{{ t("comments") }}</span></SpacedVarCard
+      >
+      <SpacedVarCard
+        ><strong
+          ><time :datetime="profile.person_view.person.published_at">{{
+          formatDateTime(profile.person_view.person.published_at, {
+            dateStyle: "medium",
+          })
+          }}</time></strong
+        ><span>{{
+          t("joined", { defaultValue: "Joined" })
+        }}</span></SpacedVarCard
+      >
+    </div>
+
+    <div class="filters">
+      <LocalizedSelect
+        :label="t('type', { defaultValue: 'Content' })"
+        :model-value="value('contentType', 'all')"
+        :options="contentTypes"
+        @update:model-value="setQuery('contentType', $event)"
+      />
+      <LocalizedSelect
+        v-if="isMe"
+        :label="t('view', { defaultValue: 'Collection' })"
+        :model-value="value('viewType', 'all')"
+        :options="viewTypes"
+        @update:model-value="setQuery('viewType', $event)"
+      />
+    </div>
+
+    <section v-if="moderates.length" class="profile-section">
+      <h2>{{ t("moderates", { defaultValue: "Moderates" }) }}</h2>
+      <div class="link-list">
+        <RouterLink
+          v-for="item in moderates"
+          :key="item.community.id"
+          :to="`/c/${item.community.name}`"
+          >{{ item.community.title }}</RouterLink
+        >
+      </div>
+    </section>
+    <section v-if="multiCommunities.length" class="profile-section">
+      <h2>
+        {{ t("multi_communities", { defaultValue: "Multi-communities" }) }}
+      </h2>
+      <div class="link-list">
+        <RouterLink
+          v-for="item in multiCommunities"
+          :key="item.multi.id"
+          :to="`/m/${item.multi.name}`"
+          >{{ item.multi.title || item.multi.name }}</RouterLink
+        >
+      </div>
+    </section>
+
+    <CursorPagination
+      :previous="page?.prev_page"
+      :next="page?.next_page"
+      @change="updateCursor"
+    >
+      <div v-if="uploads.length" class="upload-grid">
+        <SpacedVarCard
+          v-for="image in uploads"
+          :key="image.local_image.pictrs_alias"
+        >
+          <VarletImage
+            class="upload-image"
+            :src="pictrsThumbnail(imageUrl(image.local_image.pictrs_alias))"
+            :preview-src="imageUrl(image.local_image.pictrs_alias)"
+            alt=""
+          />
+          <template #extra
+            ><RouterLink v-if="image.post" :to="`/post/${image.post.id}`">{{
+              image.post.name
+            }}</RouterLink></template
+          >
+        </SpacedVarCard>
+      </div>
+      <PostFeed v-if="posts.length" :posts="posts" />
+      <CommentFeed
+        v-if="comments.length"
+        :comments="comments"
+        :empty-text="t('no_comments', { defaultValue: 'No comments found.' })"
+      />
+      <SpacedVarCard
+        v-if="!posts.length && !comments.length && !uploads.length"
+        ><p>
+          {{ t("no_content", { defaultValue: "No content found." }) }}
+        </p></SpacedVarCard
+      >
+    </CursorPagination>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+  </section>
+  <SpacedVarCard v-else
+    ><h1>
+      {{ t("person_not_found", { defaultValue: "Person not found" }) }}
+    </h1></SpacedVarCard
+  >
+</template>
+
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import type {
+  GetPersonDetailsResponse,
+  LocalImageView,
+  MyUserInfo,
+  PagedResponse,
+  PostCommentCombinedView,
+  PostView,
+  CommentView,
+} from "lemmy-js-client";
+import { RouterLink, useRouter } from "vue-router";
+import CommentFeed from "../components/CommentFeed.vue";
+import CursorPagination from "../components/CursorPagination.vue";
+import LocalizedSelect from "../components/LocalizedSelect.vue";
+import MarkdownContent from "../components/MarkdownContent.vue";
+import PostFeed from "../components/PostFeed.vue";
+import VarletImage from "../components/VarletImage.vue";
+import { useLocalization } from "../composables/useLocalization";
+import { useRouteData } from "../composables/useRouteData";
+import { lemmyApi, requestError } from "../services/api";
+import { pictrsThumbnail } from "../services/markdown";
+
+type ProfileData = {
+  person: GetPersonDetailsResponse;
+  myUser?: MyUserInfo;
+  isMe: boolean;
+  viewType: string;
+  contentType: string;
+  items?: PagedResponse<PostCommentCombinedView | PostView>;
+  uploads?: PagedResponse<LocalImageView>;
+};
+const { route, data, updateQuery, updateCursor } = useRouteData<ProfileData>();
+const router = useRouter();
+const { t, formatDateTime } = useLocalization();
+const profile = computed(() => data.value?.person);
+const myUser = computed(() => data.value?.myUser);
+const isMe = computed(() => data.value?.isMe ?? false);
+const page = computed(() => data.value?.items ?? data.value?.uploads);
+const uploads = computed(() => data.value?.uploads?.items ?? []);
+const moderates = computed(() => profile.value?.moderates ?? []);
+const multiCommunities = computed(
+  () => profile.value?.multi_communities_created ?? [],
+);
+const allItems = computed(() => data.value?.items?.items ?? []);
+const posts = computed<PostView[]>(() =>
+  allItems.value.flatMap(item =>
+    "type_" in item ? (item.type_ === "post" ? [item] : []) : [item],
+  ),
+);
+const comments = computed<CommentView[]>(() =>
+  allItems.value.flatMap(item =>
+    "type_" in item && item.type_ === "comment" ? [item] : [],
+  ),
+);
+const blocked = ref(
+  Boolean(profile.value?.person_view.person_actions?.blocked_at),
+);
+const busy = ref(false);
+const error = ref("");
+watch(
+  profile,
+  value => {
+    blocked.value = Boolean(value?.person_view.person_actions?.blocked_at);
+  },
+  { immediate: true },
+);
+const contentTypes = ["all", "posts", "comments", "uploads"].map(value => ({
+  label: t(value, { defaultValue: value }),
+  value,
+}));
+const viewTypes = ["all", "saved", "liked", "read", "hidden"].map(value => ({
+  label: t(value, { defaultValue: value }),
+  value,
+}));
+function value(key: string, fallback: string) {
+  const current = route.query[key];
+  return typeof current === "string" ? current : fallback;
+}
+function imageUrl(alias: string) {
+  return `/api/v4/image/${encodeURIComponent(alias)}`;
+}
+function sendMessage() {
+  const personId = profile.value?.person_view.person.id;
+  if (personId) void router.push(`/create_private_message/${personId}`);
+}
+function openRssFeed() {
+  const name = profile.value?.person_view.person.name;
+  if (name)
+    window.location.assign(`/feeds/u/${encodeURIComponent(name)}.xml`);
+}
+function setQuery(key: string, next: string | number | Array<string | number>) {
+  if (typeof next === "string" || typeof next === "number")
+    void updateQuery({ [key]: String(next) });
+}
+async function toggleBlock() {
+  const person = profile.value?.person_view.person;
+  if (!person) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const result = await lemmyApi.blockPerson({
+      person_id: person.id,
+      block: !blocked.value,
+    });
+    if (result.state !== "success") throw requestError(result);
+    blocked.value = Boolean(result.data.person_view.person_actions?.blocked_at);
+  } catch (cause) {
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", {
+            defaultValue: "Unable to update block settings.",
+          });
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<style scoped>
+.profile-page {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 76rem;
+  margin: 0 auto;
+}
+.profile-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: var(--color-surface-container, #fff);
+  border-radius: 16px;
+}
+.avatar {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.identity {
+  min-width: 12rem;
+  flex: 1;
+}
+.eyebrow,
+.meta {
+  color: var(--color-on-surface-variant);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+h1 {
+  margin: 0.2rem 0;
+}
+.profile-actions,
+.link-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+.stats :deep(.var-card__content) {
+  display: grid;
+  gap: 0.3rem;
+}
+.stats strong {
+  font-size: 1.2rem;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--color-surface-container-low);
+  border-radius: 12px;
+}
+.profile-section {
+  display: grid;
+  gap: 0.5rem;
+}
+.profile-section h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.bio {
+  --card-padding: 1rem;
+  --card-content-padding: 0;
+  --card-content-margin: 0;
+}
+.bio :deep(.markdown) {
+  color: var(--color-text, #212121);
+}
+.markdown :deep(img) {
+  max-width: 100%;
+}
+.upload-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 1rem;
+}
+.upload-grid img {
+  width: 100%;
+  height: 12rem;
+  object-fit: cover;
+}
+.error {
+  color: var(--color-danger);
+}
+</style>

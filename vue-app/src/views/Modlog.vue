@@ -1,0 +1,169 @@
+<template>
+  <section class="modlog-page" aria-labelledby="page-title">
+    <header>
+      <p class="eyebrow">
+        {{ t("moderation", { defaultValue: "Moderation" }) }}
+      </p>
+      <h1 id="page-title" tabindex="-1">{{ t("modlog") }}</h1>
+    </header>
+    <div class="filters">
+      <LocalizedSelect
+        :label="t('type', { defaultValue: 'Action type' })"
+        :model-value="value('actionType', 'all')"
+        :options="actionTypes"
+        @update:model-value="setQuery('actionType', $event)"
+      />
+      <label>
+        <var-checkbox
+          :model-value="value('showBulk', 'false') === 'true'"
+          @update:model-value="setBoolean('showBulk', $event)"
+        />
+        {{ t("show_bulk_actions", { defaultValue: "Show bulk actions" }) }}
+      </label>
+    </div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <CursorPagination
+      :previous="data?.prev_page"
+      :next="data?.next_page"
+      @change="updateCursor"
+    >
+    <SpacedVarCard v-if="!items.length && !error">
+      <p>
+        {{ t("no_modlog", { defaultValue: "No moderation activity found." }) }}
+      </p>
+    </SpacedVarCard>
+    <SpacedVarCard v-for="item in items" :key="item.modlog.id" class="entry">
+      <template #title>
+        <RouterLink v-if="target(item)" :to="target(item)!">
+          {{ actionName(item.modlog.kind) }}
+        </RouterLink>
+        <span v-else>{{ actionName(item.modlog.kind) }}</span>
+      </template>
+      <template #subtitle>
+        <span v-if="item.moderator">{{ item.moderator.name }} · </span>
+        <time :datetime="item.modlog.published_at">{{
+          formatDateTime(item.modlog.published_at)
+        }}</time>
+      </template>
+      <p v-if="item.modlog.reason">{{ item.modlog.reason }}</p>
+      <p v-if="item.modlog.expires_at" class="muted">
+        {{ t("expires", { defaultValue: "Expires" }) }}:
+        {{ formatDateTime(item.modlog.expires_at) }}
+      </p>
+      <RouterLink
+        v-if="item.modlog.child_count > 0"
+        :to="{ path: '/modlog', query: { bulkActionParentId: item.modlog.id } }"
+      >
+        {{
+          t("modlog_view_children", { defaultValue: "View related actions" })
+        }}
+        ({{ item.modlog.child_count }})
+      </RouterLink>
+    </SpacedVarCard>
+    </CursorPagination>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import type { ModlogKindFilter, ModlogView } from "lemmy-js-client";
+import { RouterLink } from "vue-router";
+import CursorPagination from "../components/CursorPagination.vue";
+import LocalizedSelect from "../components/LocalizedSelect.vue";
+import { useLocalization } from "../composables/useLocalization";
+import { useRouteData } from "../composables/useRouteData";
+
+type ModlogPage = {
+  items: ModlogView[];
+  prev_page?: string;
+  next_page?: string;
+};
+const { route, data, updateQuery, updateCursor } = useRouteData<ModlogPage>();
+const { t, formatDateTime } = useLocalization();
+const error = ref("");
+const items = computed(() => data.value?.items ?? []);
+const filters: ModlogKindFilter[] = [
+  "all",
+  "admin_add",
+  "admin_ban",
+  "admin_allow_instance",
+  "admin_block_instance",
+  "admin_purge_comment",
+  "admin_purge_community",
+  "admin_purge_person",
+  "admin_purge_post",
+  "mod_add_to_community",
+  "mod_ban_from_community",
+  "admin_feature_post_site",
+  "mod_feature_post_community",
+  "mod_change_community_visibility",
+  "mod_lock_post",
+  "mod_remove_comment",
+  "admin_remove_community",
+  "mod_remove_post",
+  "mod_transfer_community",
+  "mod_lock_comment",
+  "mod_warn_comment",
+  "mod_warn_post",
+];
+const actionTypes = filters.map(value => ({
+  label: t(value, { defaultValue: value.replaceAll("_", " ") }),
+  value,
+}));
+function value(key: string, fallback: string) {
+  const current = route.query[key];
+  return typeof current === "string" ? current : fallback;
+}
+function setQuery(key: string, next: string | number | Array<string | number>) {
+  if (typeof next === "string" || typeof next === "number")
+    void updateQuery({ [key]: String(next) });
+}
+function setBoolean(key: string, checked: boolean) {
+  void updateQuery({
+    [key]: checked ? "true" : "false",
+  });
+}
+function actionName(value: string) {
+  return t(value, { defaultValue: value.replaceAll("_", " ") });
+}
+function target(item: ModlogView) {
+  if (item.target_post) return `/post/${item.target_post.id}`;
+  if (item.target_comment) return `/comment/${item.target_comment.id}`;
+  if (item.target_community) return `/c/${item.target_community.name}`;
+  if (item.target_person) return `/u/${item.target_person.name}`;
+  return undefined;
+}
+</script>
+
+<style scoped>
+.modlog-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 64rem;
+  margin: 0 auto;
+}
+.eyebrow,
+.muted {
+  color: var(--color-on-surface-variant);
+}
+h1 {
+  margin: 0.25rem 0 0;
+}
+.filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.filters label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.entry {
+  overflow-wrap: anywhere;
+}
+.error {
+  color: var(--color-danger);
+}
+</style>

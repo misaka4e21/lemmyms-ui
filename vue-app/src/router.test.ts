@@ -1,0 +1,123 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createWebHistory } from "vue-router";
+
+import {
+  createAppRouter,
+  currentRouteState,
+  loadCursorPage,
+  routeRecords,
+} from "./router";
+
+describe("Vue route table", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("contains every page path from the current client route table", () => {
+    const paths = routeRecords
+      .filter(route => route.name !== "not-found")
+      .map(route => route.path);
+
+    expect(paths).toHaveLength(33);
+    expect(paths).toContain("/post/:post_id/:comment_id?");
+    expect(paths).toContain("/embed/post/:post_id");
+    expect(paths).toContain("/activitypub/externalInteraction");
+    expect(paths).toContain("/oauth/callback");
+  });
+
+  it("renders direct and parameterized URLs, and follows browser back navigation", async () => {
+    const router = createAppRouter(createWebHistory());
+
+    await router.push("/c/fediverse");
+    await router.isReady();
+    expect(router.currentRoute.value.name).toBe("community");
+    expect(router.currentRoute.value.params.name).toBe("fediverse");
+
+    await router.push("/post/42/7?sort=old");
+    expect(router.currentRoute.value.name).toBe("post");
+    expect(router.currentRoute.value.query.sort).toBe("old");
+
+    router.back();
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.fullPath).toBe("/c/fediverse");
+    });
+    await router.push("/embed/post/42");
+    expect(router.currentRoute.value.name).toBe("embed-post");
+    expect(router.currentRoute.value.meta.embed).toBe(true);
+    router.options.history.destroy();
+  });
+
+  it("redirects unauthenticated protected routes to login with their return URL", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("", { status: 401 })),
+    );
+    const router = createAppRouter(createWebHistory());
+
+    await router.push("/settings?tab=account");
+    await router.isReady();
+
+    expect(router.currentRoute.value.name).toBe("login");
+    expect(router.currentRoute.value.query.prev).toBe("/settings?tab=account");
+    router.options.history.destroy();
+  });
+
+  it("awaits route data before rendering the destination", async () => {
+    const homeRoute = routeRecords.find(route => route.name === "home");
+    if (!homeRoute) throw new Error("Home route is missing");
+    const originalLoader = homeRoute.meta?.load;
+    const loader = vi.fn().mockResolvedValue({ posts: ["loaded post"] });
+    homeRoute.meta = { ...homeRoute.meta, load: loader };
+    const router = createAppRouter(createWebHistory());
+
+    await router.push("/?sort=New");
+
+    expect(loader).toHaveBeenCalledOnce();
+    expect(currentRouteState.value).toMatchObject({
+      query: { sort: "New" },
+      data: { posts: ["loaded post"] },
+    });
+    homeRoute.meta = { ...homeRoute.meta, load: originalLoader };
+    router.options.history.destroy();
+  });
+
+  it("appends cursor pages when infinite scrolling is enabled", async () => {
+    const homeRoute = routeRecords.find(route => route.name === "home");
+    if (!homeRoute) throw new Error("Home route is missing");
+    const originalLoader = homeRoute.meta?.load;
+    homeRoute.meta = {
+      ...homeRoute.meta,
+      load: async route => ({
+        myUser: {
+          local_user_view: {
+            local_user: { infinite_scroll_enabled: true },
+          },
+        },
+        posts: {
+          items: [route.query.cursor ? "page two" : "page one"],
+          prev_page: route.query.cursor ? "cursor-one" : undefined,
+          next_page: route.query.cursor ? undefined : "cursor-two",
+        },
+      }),
+    };
+    currentRouteState.value = undefined;
+    const router = createAppRouter(createWebHistory());
+
+    await router.push("/?sort=new");
+    const initialUrl = router.currentRoute.value.fullPath;
+    await loadCursorPage(router, router.currentRoute.value, "cursor-two");
+
+    expect(router.currentRoute.value.fullPath).toBe(initialUrl);
+    expect(currentRouteState.value).toMatchObject({
+      data: {
+        posts: {
+          items: ["page one", "page two"],
+          next_page: undefined,
+        },
+      },
+    });
+
+    homeRoute.meta = { ...homeRoute.meta, load: originalLoader };
+    router.options.history.destroy();
+  });
+});

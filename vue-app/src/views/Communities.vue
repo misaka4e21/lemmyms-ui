@@ -1,0 +1,298 @@
+<template>
+  <section class="page-stack" aria-labelledby="page-title">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">{{ siteName }}</p>
+        <h1 id="page-title" tabindex="-1">{{ t("communities") }}</h1>
+      </div>
+      <div class="header-actions">
+        <RouterLink v-if="canCreateCommunity" to="/create_community">
+          <var-button
+            :disabled="randomBusy">{{
+            t("create_community")
+          }}</var-button>
+        </RouterLink>
+        <var-button
+          :aria-label="
+            t('visit_random_community', {
+              defaultValue: 'Visit a random community',
+            })
+          "
+          :disabled="randomBusy"
+          @click="visitRandom"
+          >{{ t("random", { defaultValue: "Random" }) }}</var-button
+        >
+      </div>
+    </header>
+    <form class="filters" @submit.prevent="submitSearch">
+      <label
+        >{{ t("listing_type", { defaultValue: "List" }) }}
+        <var-select
+          :model-value="value('listingType', 'local')"
+          @update:model-value="
+            updateQuery({
+              listingType: $event,
+            })
+          "
+        >
+          <var-option
+            value="local"
+            :disabled="!data?.site.site_view.local_site.federation_enabled"
+            :label="t('local')"
+          >
+            {{ t("local") }}
+          </var-option>
+          <var-option value="all" :label="t('all')">{{ t("all") }}</var-option>
+          <var-option value="subscribed" :label="t('subscribed')">{{
+            t("subscribed")
+          }}</var-option>
+          <var-option
+            v-if="data?.site.site_view.local_site.suggested_multi_community_id"
+            value="suggested"
+            :label="t('suggested')"
+          >
+            {{ t("suggested") }}
+          </var-option>
+          <var-option
+            v-if="data?.myUser?.moderates.length"
+            value="moderator_view"
+            :label="t('moderator_view')"
+          >
+            {{ t("moderator_view") }}
+          </var-option>
+        </var-select>
+      </label>
+      <label
+        >{{ t("sort")
+        }}<var-select
+          :model-value="value('sort', 'active_monthly')"
+          @update:model-value="updateQuery({ sort: $event })"
+        >
+          <var-option
+            v-for="sort in sorts"
+            :key="sort"
+            :value="sort"
+            :label="t(sort, { defaultValue: sort })"
+          >
+            {{ t(sort, { defaultValue: sort }) }}
+          </var-option>
+        </var-select></label
+      >
+      <label class="search-field"
+        >{{ t("search")
+        }}<var-input v-model="searchText" :placeholder="t('search')"
+      /></label>
+      <var-button native-type="submit" type="primary">{{
+        t("search")
+      }}</var-button>
+    </form>
+    <CursorPagination
+      :previous="page?.prev_page"
+      :next="page?.next_page"
+      @change="updateCursor"
+    >
+    <div v-if="communities.length" class="community-grid">
+      <SpacedVarCard
+        v-for="item in communities"
+        :key="item.community.id"
+        class="community-card"
+      >
+        <template #title
+          ><RouterLink :to="`/c/${item.community.name}`">{{
+            item.community.title
+          }}</RouterLink></template
+        >
+        <template #subtitle
+          >{{ item.community.name }} · {{ item.community.subscribers }}
+          {{ t("subscribers", { defaultValue: "subscribers" }) }}</template
+        >
+        <MarkdownContent
+          class="markdown community-description"
+          :source="item.community.summary || item.community.sidebar || ''"
+        />
+        <template #extra>
+          <div class="card-actions">
+            <RouterLink :to="`/c/${item.community.name}`">
+              <var-button>
+                {{t("view_community", { defaultValue: "View community" })}}
+              </var-button>
+            </RouterLink>
+            <CommunityFollowButton :community="item" />
+          </div>
+        </template>
+      </SpacedVarCard>
+    </div>
+    <SpacedVarCard v-else
+      ><p>
+        {{ t("no_communities", { defaultValue: "No communities found." }) }}
+      </p></SpacedVarCard
+    >
+    </CursorPagination>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import type {
+  CommunityView,
+  GetSiteResponse,
+  MyUserInfo,
+  PagedResponse,
+} from "lemmy-js-client";
+import { RouterLink } from "vue-router";
+import CursorPagination from "../components/CursorPagination.vue";
+import CommunityFollowButton from "../components/CommunityFollowButton.vue";
+import MarkdownContent from "../components/MarkdownContent.vue";
+import { useLocalization } from "../composables/useLocalization";
+import { useRouteData } from "../composables/useRouteData";
+import { lemmyApi } from "../services/api";
+
+type CommunitiesData = {
+  communities: PagedResponse<CommunityView>;
+  site: GetSiteResponse;
+  myUser?: MyUserInfo;
+};
+const { route, router, data, updateQuery, updateCursor } =
+  useRouteData<CommunitiesData>();
+const { t } = useLocalization();
+const communities = computed(() => data.value?.communities.items ?? []);
+const page = computed(() => data.value?.communities);
+const siteName = computed(
+  () => data.value?.site.site_view.site.name ?? "Lemmy",
+);
+const canCreateCommunity = computed(() =>
+  Boolean(
+    data.value?.myUser &&
+    !data.value.myUser.local_user_view.banned &&
+    (!data.value.site.site_view.local_site.community_creation_admin_only ||
+      data.value.myUser.local_user_view.local_user.admin),
+  ),
+);
+const searchText = ref("");
+const randomBusy = ref(false);
+const sorts = [
+  "active_monthly",
+  "active_weekly",
+  "active_daily",
+  "hot",
+  "new",
+  "old",
+  "name_asc",
+  "name_desc",
+  "comments",
+  "posts",
+  "subscribers",
+  "subscribers_local",
+];
+
+function value(key: string, fallback: string) {
+  const current = route.query[key];
+  return typeof current === "string" ? current : fallback;
+}
+function submitSearch() {
+  const query = searchText.value.trim();
+  if (query.length >= 3)
+    void router.push({
+      path: "/search",
+      query: {
+        q: query,
+        type: "communities",
+        listingType: value("listingType", "local"),
+      },
+    });
+}
+async function visitRandom() {
+  randomBusy.value = true;
+  try {
+    const result = await lemmyApi.getRandomCommunity({
+      type_: value("listingType", "local") as never,
+    });
+    if (result.state === "success")
+      await router.push(`/c/${result.data.community_view.community.name}`);
+  } finally {
+    randomBusy.value = false;
+  }
+}
+</script>
+
+<style scoped>
+.page-stack {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 86rem;
+  margin: 0 auto;
+}
+.page-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.eyebrow {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+}
+h1 {
+  margin: 0.25rem 0 0;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--color-surface-container, #fff);
+  border-radius: 4px;
+}
+.filters label {
+  display: grid;
+  gap: 0.35rem;
+}
+.filters .search-field {
+  flex: 1;
+  min-width: min(100%, 15rem);
+}
+.community-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 1rem;
+}
+.community-grid :deep(.community-card) {
+  height: 100%;
+  box-sizing: border-box;
+}
+.community-description {
+  display: -webkit-box;
+  height: 4.5em;
+  overflow: hidden;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.community-description :deep(p:first-child) {
+  margin-top: 0;
+}
+.community-description :deep(p:last-child) {
+  margin-bottom: 0;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+@media (max-width: 40rem) {
+  .page-header {
+    align-items: start;
+    flex-direction: column;
+  }
+}
+</style>

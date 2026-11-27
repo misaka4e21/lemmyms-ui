@@ -1,8 +1,8 @@
 {
-  "name": "lemmy-ui",
+  "name": "lemmyms-ui",
   "version": "1.0.0-beta.3",
   "description": "An isomorphic UI for lemmy",
-  "repository": "https://github.com/LemmyNet/lemmy-ui",
+  "repository": "https://github.com/misaka4e21/lemmyms-ui",
   "license": "AGPL-3.0",
   "author": "Dessalines <tyhou13@gmx.com>",
   "scripts": {
@@ -11,19 +11,25 @@
     "build:dev": "webpack --env COMMIT_HASH=$(git rev-parse --short HEAD) --mode=development",
     "prebuild:prod": "pnpm clean && node generate_translations.js",
     "build:prod": "webpack --env COMMIT_HASH=$(git rev-parse --short HEAD) --mode=production",
+    "prebuild:vue": "node scripts/prepare-vue-public.mjs",
+    "build:vue": "vite build --config vite.config.ts && node scripts/write-vue-service-worker.mjs && node scripts/verify-vue-artifact.mjs",
+    "check:vue-staging": "node scripts/check-vue-staging.mjs",
     "clean": "pnpm rimraf dist",
     "dev": "node generate_translations.js && NODE_OPTIONS='--enable-source-maps' pnpm build:dev --watch",
+    "dev:vue": "vite --config vite.config.ts",
     "lint": "pnpm translations:generate && tsc --noEmit && pnpm eslint --report-unused-disable-directives && pnpm prettier:check",
     "prepare": "husky",
     "prettier:check": "pnpm prettier --check \"src/**/*.{ts,tsx,js,mjs,css,scss}\" README.md package.json webpack.config.js tsconfig.json eslint.config.mjs generate_translations.js .prettierrc.json",
     "prettier:write": "pnpm prettier --write \"src/**/*.{ts,tsx,js,mjs,css,scss}\" README.md package.json webpack.config.js tsconfig.json eslint.config.mjs generate_translations.js .prettierrc.json",
     "run:prod": "node generate_translations.js && pnpm build:prod && node --enable-source-maps dist/js/server.js",
     "test": "node --test \"src/**/*.test.ts\"",
+    "test:vue": "vitest run --config vitest.config.ts",
     "themes:build": "sass src/assets/css/themes/:src/assets/css/themes --embed-sources",
     "themes:watch": "sass --watch src/assets/css/themes/:src/assets/css/themes --embed-sources",
     "translations:generate": "node generate_translations.js",
     "translations:init": "git submodule init && pnpm translations:update",
-    "translations:update": "git submodule update --remote --recursive"
+    "translations:update": "git submodule update --remote --recursive",
+    "typecheck:vue": "vue-tsc --noEmit -p vue-app/tsconfig.json"
   },
   "lint-staged": {
     "*.{css, scss}": [
@@ -46,6 +52,7 @@
     "@babel/preset-env": "^7.29.7",
     "@babel/preset-typescript": "^7.29.7",
     "@babel/runtime": "^7.29.10",
+    "@varlet/ui": "^3.20.11",
     "autosize": "^6.0.1",
     "babel-loader": "^10.1.1",
     "babel-plugin-inferno": "^10.0.0",
@@ -107,6 +114,8 @@
     "unhead": "^3.4.3",
     "uuid": "^14.0.3",
     "viewerjs": "^1.15.2",
+    "vue": "^3.5.45",
+    "vue-router": "^4.6.5",
     "webpack": "^5.112.2",
     "webpack-cli": "^7.2.3",
     "webpack-node-externals": "^3.0.0"
@@ -132,6 +141,8 @@
     "@typescript-eslint/eslint-plugin": "^8.72.1",
     "@typescript-eslint/parser": "^8.72.1",
     "@typescript/native": "npm:typescript@^7.0.2",
+    "@varlet/import-resolver": "^3.20.11",
+    "@vitejs/plugin-vue": "^6.0.11",
     "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-inferno": "^7.42.0",
@@ -140,6 +151,7 @@
     "globals": "^17.13.0",
     "husky": "^9.1.7",
     "import-sort-style-module": "^6.0.0",
+    "jsdom": "^27.4.0",
     "lint-staged": "^17.6.0",
     "markdown-it-cjk-friendly": "^3.0.0",
     "prettier": "^3.9.10",
@@ -154,12 +166,16 @@
     "typescript-eslint": "^8.72.1",
     "typescript-language-server": "^6.0.0",
     "unlazy": "^2.0.1",
+    "unplugin-vue-components": "^32.1.0",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^3.3.14",
     "webpack-bundle-analyzer": "^5.4.0",
     "webpack-dev-server": "6.1.0"
   },
   "packageManager": "pnpm@12.16.1",
   "engines": {
-    "node": ">=8.9.0"
+    "node": ">=20.19.0"
   },
   "engineStrict": true,
   "importSort": {

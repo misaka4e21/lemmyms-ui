@@ -1,0 +1,584 @@
+import type { RouteLocationNormalized } from "vue-router";
+import type {
+  GetFederatedInstancesKind,
+  ListingType,
+  MultiCommunityListingType,
+  PostSortType,
+  CommunitySortType,
+  CommentSortType,
+  SearchType,
+  MultiCommunitySortType,
+} from "lemmy-js-client";
+
+import { lemmyApi, requestError } from "./api";
+import { loadCurrentUser } from "./session";
+
+async function dataOf<T>(
+  request: Promise<{ state: string; data?: T; error?: Error }>,
+): Promise<T> {
+  const result = await request;
+  if (result.state === "success" && result.data) return result.data;
+  throw requestError(result);
+}
+
+function queryString(
+  route: RouteLocationNormalized,
+  key: string,
+  fallback: string,
+) {
+  const value = route.query[key];
+  return typeof value === "string" && value ? value : fallback;
+}
+
+function cursor(route: RouteLocationNormalized) {
+  return typeof route.query.cursor === "string"
+    ? route.query.cursor
+    : undefined;
+}
+
+function listing(route: RouteLocationNormalized): ListingType {
+  return queryString(route, "listingType", "local") as ListingType;
+}
+
+function durationSeconds(value: string): number {
+  const match =
+    /^(\d+(?:\.\d+)?)(seconds|minutes|hours|days|weeks|months|years)$/.exec(
+      value,
+    );
+  if (!match) return 0;
+  const factors: Record<string, number> = {
+    seconds: 1,
+    minutes: 60,
+    hours: 3600,
+    days: 86400,
+    weeks: 604800,
+    months: 2678400,
+    years: 31536000,
+  };
+  return Number(match[1]) * factors[match[2]];
+}
+
+function mixedCommentSort(value: string): CommentSortType {
+  return ["hot", "top", "new", "old", "controversial"].includes(value)
+    ? (value as CommentSortType)
+    : "hot";
+}
+
+export async function loadHome(route: RouteLocationNormalized) {
+  const site = await dataOf(lemmyApi.getSite());
+  const myUser = await dataOf(lemmyApi.getMyUser()).catch(() => undefined);
+  const localSite = site.site_view.local_site;
+  const localUser = myUser?.local_user_view.local_user;
+  const selectedType = queryString(route, "postOrCommentType", "post");
+  const pageCursor = cursor(route);
+  const common = {
+    type_: (typeof route.query.listingType === "string"
+      ? route.query.listingType
+      : (localUser?.default_listing_type ??
+        localSite.default_post_listing_type)) as ListingType,
+    page_cursor: pageCursor,
+    limit: 20,
+  };
+  if (selectedType === "comment") {
+    const comments = await dataOf(
+      lemmyApi.getComments({
+        ...common,
+        sort: mixedCommentSort(
+          queryString(
+            route,
+            "sort",
+            localUser?.default_comment_sort_type ?? "new",
+          ),
+        ),
+        time_range_seconds: durationSeconds(
+          queryString(
+            route,
+            "time",
+            `${localUser?.default_post_time_range_seconds ?? localSite.default_post_time_range_seconds ?? 0}seconds`,
+          ),
+        ),
+        show_read:
+          route.query.showRead === undefined
+            ? (localUser?.show_read_posts ?? true)
+            : route.query.showRead !== "false",
+      } as Parameters<typeof lemmyApi.getComments>[0] & { show_read: boolean }),
+    );
+    return { site, myUser, comments, postOrCommentType: "comment" };
+  }
+
+  const posts = await dataOf(
+    lemmyApi.getPosts({
+      ...common,
+      sort: queryString(route, "sort", "new") as PostSortType,
+      time_range_seconds: durationSeconds(
+        queryString(
+          route,
+          "time",
+          `${localUser?.default_post_time_range_seconds ?? localSite.default_post_time_range_seconds ?? 0}seconds`,
+        ),
+      ),
+      show_hidden: route.query.showHidden === "true",
+      show_read:
+        route.query.showRead === undefined
+          ? (localUser?.show_read_posts ?? true)
+          : route.query.showRead !== "false",
+      hide_posts_with_media:
+        route.query.hidePostsWithMedia === undefined
+          ? (localUser?.hide_posts_with_media ?? false)
+          : route.query.hidePostsWithMedia === "true",
+    }),
+  );
+  return { site, myUser, posts, postOrCommentType: "post" };
+}
+
+export async function loadCommunities(route: RouteLocationNormalized) {
+  const [communities, site, myUser] = await Promise.all([
+    dataOf(
+      lemmyApi.listCommunities({
+        type_: listing(route),
+        sort: queryString(route, "sort", "active_monthly") as CommunitySortType,
+        page_cursor: cursor(route),
+        limit: 20,
+      }),
+    ),
+    dataOf(lemmyApi.getSite()),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  return { communities, site, myUser };
+}
+
+export async function loadCommunity(route: RouteLocationNormalized) {
+  const name = String(route.params.name ?? "");
+  const communityRequest = dataOf(lemmyApi.getCommunity({ name }));
+  const selectedType = queryString(route, "postOrCommentType", "post");
+  if (selectedType === "comment") {
+    const [community, comments] = await Promise.all([
+      communityRequest,
+      dataOf(
+        lemmyApi.getComments({
+          community_name: name,
+          type_: "all",
+          sort: mixedCommentSort(queryString(route, "sort", "new")),
+          time_range_seconds: durationSeconds(
+            queryString(route, "time", "0days"),
+          ),
+          page_cursor: cursor(route),
+          limit: 20,
+        }),
+      ),
+    ]);
+    return { community, comments };
+  }
+  const [community, posts] = await Promise.all([
+    communityRequest,
+    dataOf(
+      lemmyApi.getPosts({
+        community_name: name,
+        type_: "all",
+        sort: queryString(route, "sort", "new") as PostSortType,
+        time_range_seconds: durationSeconds(
+          queryString(route, "time", "0days"),
+        ),
+        page_cursor: cursor(route),
+        limit: 20,
+        show_hidden: route.query.showHidden === "true",
+        show_read: route.query.showRead !== "false",
+        hide_posts_with_media: route.query.hidePostsWithMedia === "true",
+      }),
+    ),
+  ]);
+  return { community, posts };
+}
+
+export async function loadCommunitySettings(route: RouteLocationNormalized) {
+  const [community, site] = await Promise.all([
+    dataOf(lemmyApi.getCommunity({ name: String(route.params.name ?? "") })),
+    dataOf(lemmyApi.getSite()),
+  ]);
+  return { community, site };
+}
+
+export async function loadMultiCommunities(route: RouteLocationNormalized) {
+  const [multiCommunities, myUser, site] = await Promise.all([
+    dataOf(
+      lemmyApi.listMultiCommunities({
+        type_: queryString(
+          route,
+          "listingType",
+          "local",
+        ) as MultiCommunityListingType,
+        sort: queryString(
+          route,
+          "sort",
+          "subscribers",
+        ) as MultiCommunitySortType,
+        page_cursor: cursor(route),
+        limit: 20,
+      }),
+    ),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    dataOf(lemmyApi.getSite()),
+  ]);
+  return { multiCommunities, myUser, site };
+}
+
+export async function loadMultiCommunity(route: RouteLocationNormalized) {
+  const name = String(route.params.name ?? "");
+  const [multiCommunity, posts, myUser] = await Promise.all([
+    dataOf(lemmyApi.getMultiCommunity({ name })),
+    dataOf(
+      lemmyApi.getPosts({
+        multi_community_name: name,
+        type_: "all",
+        sort: queryString(route, "sort", "new") as PostSortType,
+        time_range_seconds: durationSeconds(
+          queryString(route, "time", "0days"),
+        ),
+        page_cursor: cursor(route),
+        limit: 20,
+        show_hidden: route.query.showHidden === "true",
+      }),
+    ),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  return { multiCommunity, posts, myUser };
+}
+
+export async function loadMultiCommunitySettings(
+  route: RouteLocationNormalized,
+) {
+  const [multiCommunity, myUser] = await Promise.all([
+    dataOf(
+      lemmyApi.getMultiCommunity({ name: String(route.params.name ?? "") }),
+    ),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  return { multiCommunity, myUser };
+}
+
+export async function loadInstances(route: RouteLocationNormalized) {
+  return dataOf(
+    lemmyApi.getFederatedInstances({
+      kind: queryString(route, "kind", "all") as GetFederatedInstancesKind,
+      domain_filter: queryString(route, "domain_filter", ""),
+      page_cursor: cursor(route),
+      limit: 20,
+    }),
+  );
+}
+
+export async function loadPendingFollows(route: RouteLocationNormalized) {
+  return dataOf(
+    lemmyApi.listCommunityPendingFollows({
+      unread_only: queryString(route, "viewState", "unread") === "unread",
+      page_cursor: cursor(route),
+      limit: 20,
+    }),
+  );
+}
+
+export async function loadReports(route: RouteLocationNormalized) {
+  const [reports, myUser] = await Promise.all([
+    dataOf(
+      lemmyApi.listReports({
+        unresolved_only: queryString(route, "unresolved", "true") === "true",
+        type_: queryString(route, "type", "all") as
+          "all" | "posts" | "comments" | "private_messages" | "communities",
+        show_community_rule_violations:
+          route.query.showCommunityRules === "true",
+        page_cursor: cursor(route),
+        limit: 20,
+      }),
+    ),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  return { ...reports, myUser };
+}
+
+export async function loadModlog(route: RouteLocationNormalized) {
+  const numeric = (value: unknown) => {
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+  };
+  const [modlog, myUser] = await Promise.all([
+    dataOf(
+      lemmyApi.getModlog({
+        community_id:
+          numeric(route.params.communityId) ?? numeric(route.query.communityId),
+        mod_person_id: numeric(route.query.modId),
+        other_person_id: numeric(route.query.userId),
+        post_id: numeric(route.query.postId),
+        comment_id: numeric(route.query.commentId),
+        bulk_action_parent_id: numeric(route.query.bulkActionParentId),
+        type_: queryString(route, "actionType", "all") as never,
+        page_cursor: cursor(route),
+        limit: 20,
+        show_bulk: route.query.showBulk === "true",
+      }),
+    ),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  return { ...modlog, myUser };
+}
+
+export async function loadRegistrationApplications(
+  route: RouteLocationNormalized,
+) {
+  const view = queryString(route, "view", "unread");
+  const [applications, myUser] = await Promise.all([
+    dataOf(
+      lemmyApi.listRegistrationApplications({
+        unread_only: view === "unread",
+        page_cursor: cursor(route),
+        limit: 20,
+      }),
+    ),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  return { ...applications, myUser, view };
+}
+
+export async function loadAdminSettings() {
+  const [site, myUser, instances, emojis] = await Promise.all([
+    dataOf(lemmyApi.getSite()),
+    loadCurrentUser().catch(() => undefined),
+    dataOf(lemmyApi.getFederatedInstances({ kind: "all", limit: 50 })).catch(
+      () => undefined,
+    ),
+    dataOf(lemmyApi.listCustomEmojis({})).catch(() => undefined),
+  ]);
+  return { site, myUser, instances, emojis };
+}
+
+export async function loadSearch(route: RouteLocationNormalized) {
+  const searchTerm = queryString(route, "q", "");
+  const communityId = Number(route.query.communityId) || undefined;
+  const creatorId = Number(route.query.creatorId) || undefined;
+  const [response, selectedCommunity, selectedCreator] = await Promise.all([
+    searchTerm
+      ? dataOf(
+          lemmyApi.search({
+            search_term: searchTerm,
+            type_: queryString(route, "type", "all") as SearchType,
+            listing_type: queryString(
+              route,
+              "listingType",
+              "all",
+            ) as ListingType,
+            title_only: route.query.titleOnly === "true",
+            post_url_only: route.query.postUrlOnly === "true",
+            community_id: communityId,
+            creator_id: creatorId,
+            page_cursor: cursor(route),
+            limit: 20,
+          }),
+        )
+      : Promise.resolve(undefined),
+    communityId
+      ? dataOf(lemmyApi.getCommunity({ id: communityId })).catch(
+          () => undefined,
+        )
+      : Promise.resolve(undefined),
+    creatorId
+      ? dataOf(lemmyApi.getPersonDetails({ person_id: creatorId })).catch(
+          () => undefined,
+        )
+      : Promise.resolve(undefined),
+  ]);
+  return { searchTerm, response, selectedCommunity, selectedCreator };
+}
+
+export async function loadPostDiscussion(route: RouteLocationNormalized) {
+  const commentId = route.params.comment_id
+    ? Number(route.params.comment_id)
+    : undefined;
+  const postId = route.params.post_id
+    ? Number(route.params.post_id)
+    : undefined;
+  const [post, myUser, targetComment] = await Promise.all([
+    dataOf(lemmyApi.getPost({ id: postId, comment_id: commentId })),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    commentId
+      ? dataOf(lemmyApi.getComment({ id: commentId }))
+          .then(response => response.comment_view)
+          .catch(() => undefined)
+      : Promise.resolve(undefined),
+  ]);
+  const comments = await dataOf(
+    lemmyApi.getComments({
+      post_id: post.post_view.post.id,
+      type_: "all",
+      sort: queryString(route, "sort", "old") as CommentSortType,
+      max_depth: Number(route.query.maxDepth) || undefined,
+      page_cursor: cursor(route),
+      limit: 50,
+    }),
+  );
+  const commentsWithTarget =
+    targetComment &&
+    !comments.items.some(item => item.comment.id === targetComment.comment.id)
+      ? { ...comments, items: [...comments.items, targetComment] }
+      : comments;
+  return {
+    post,
+    comments: commentsWithTarget,
+    myUser,
+    focusCommentId: commentId,
+  };
+}
+
+export async function loadPostEmbed(route: RouteLocationNormalized) {
+  const postId = Number(route.params.post_id);
+  if (!Number.isSafeInteger(postId) || postId < 1)
+    throw new Error("Invalid post identifier.");
+  return dataOf(lemmyApi.getPost({ id: postId }));
+}
+
+export async function loadExternalInteraction(route: RouteLocationNormalized) {
+  const uri = queryString(route, "uri", "");
+  if (!uri) return { uri, resolved: undefined };
+  const match = uri.match(/^https?:\/\/([^/]+)\/c\/([^/?#]+)/);
+  const query = match ? `!${match[2]}@${match[1]}` : uri;
+  const resolved = await dataOf(lemmyApi.resolveObject({ q: query }));
+  return { uri, resolved };
+}
+
+export async function loadCommunityCreateOptions() {
+  return dataOf(lemmyApi.getSite());
+}
+
+export async function loadPostCreateOptions(route: RouteLocationNormalized) {
+  const crossPostId = Number(route.query.crossPostId);
+  const [site, myUser, selectedCommunity, crossPost] = await Promise.all([
+    dataOf(lemmyApi.getSite()),
+    dataOf(lemmyApi.getMyUser()),
+    route.query.communityId
+      ? dataOf(lemmyApi.getCommunity({ id: Number(route.query.communityId) }))
+      : Promise.resolve(undefined),
+    Number.isSafeInteger(crossPostId) && crossPostId > 0
+      ? dataOf(lemmyApi.getPost({ id: crossPostId }))
+      : Promise.resolve(undefined),
+  ]);
+  return { site, myUser, selectedCommunity, crossPost };
+}
+
+export async function loadAuthSite() {
+  return dataOf(lemmyApi.getSite());
+}
+
+export async function loadSetupOptions() {
+  const site = await dataOf(lemmyApi.getSite());
+  const myUser = await dataOf(lemmyApi.getMyUser()).catch(() => undefined);
+  const captcha =
+    !myUser && site.captcha_enabled
+      ? await dataOf(lemmyApi.getCaptcha())
+      : undefined;
+  return { site, myUser, captcha };
+}
+
+export async function loadSignupOptions() {
+  const site = await dataOf(lemmyApi.getSite());
+  const captcha = site.captcha_enabled
+    ? await dataOf(lemmyApi.getCaptcha())
+    : undefined;
+  return { site, captcha };
+}
+
+export async function loadProfile(route: RouteLocationNormalized) {
+  const username = decodeURIComponent(String(route.params.username ?? ""));
+  const [person, myUser] = await Promise.all([
+    dataOf(lemmyApi.getPersonDetails({ username })),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  const isMe =
+    myUser?.local_user_view.person.id === person.person_view.person.id;
+  const viewType = queryString(route, "viewType", "all");
+  const contentType = queryString(route, "contentType", "all");
+  const pageCursor = cursor(route);
+  if (isMe && contentType === "uploads") {
+    const uploads = await dataOf(
+      lemmyApi.listMedia({ page_cursor: pageCursor, limit: 20 }),
+    );
+    return { person, myUser, isMe, viewType, contentType, uploads };
+  }
+  if (isMe && viewType === "saved") {
+    const items = await dataOf(
+      lemmyApi.listPersonSaved({
+        type_: contentType as "all" | "posts" | "comments",
+        page_cursor: pageCursor,
+        limit: 20,
+      }),
+    );
+    return { person, myUser, isMe, viewType, contentType, items };
+  }
+  if (isMe && viewType === "liked") {
+    const items = await dataOf(
+      lemmyApi.listPersonLiked({
+        type_: contentType as "all" | "posts" | "comments",
+        page_cursor: pageCursor,
+        limit: 20,
+      }),
+    );
+    return { person, myUser, isMe, viewType, contentType, items };
+  }
+  if (isMe && viewType === "read") {
+    const items = await dataOf(
+      lemmyApi.listPersonRead({ page_cursor: pageCursor, limit: 20 }),
+    );
+    return { person, myUser, isMe, viewType, contentType, items };
+  }
+  if (isMe && viewType === "hidden") {
+    const items = await dataOf(
+      lemmyApi.listPersonHidden({ page_cursor: pageCursor, limit: 20 }),
+    );
+    return { person, myUser, isMe, viewType, contentType, items };
+  }
+  const items = await dataOf(
+    lemmyApi.listPersonContent({
+      username,
+      type_: contentType as "all" | "posts" | "comments",
+      page_cursor: pageCursor,
+      limit: 20,
+    }),
+  );
+  return { person, myUser, isMe, viewType: "all", contentType, items };
+}
+
+export async function loadAccountSettings() {
+  const [myUser, site] = await Promise.all([
+    dataOf(lemmyApi.getMyUser()),
+    dataOf(lemmyApi.getSite()),
+  ]);
+  return { myUser, allLanguages: site.all_languages };
+}
+
+export async function loadNotifications(route: RouteLocationNormalized) {
+  const [notifications, myUser] = await Promise.all([
+    dataOf(
+      lemmyApi.listNotifications({
+        type_: queryString(route, "type", "all") as
+          | "all"
+          | "mention"
+          | "reply"
+          | "subscribed"
+          | "private_message"
+          | "mod_action",
+        unread_only: route.query.unreadOnly === "true",
+        page_cursor: cursor(route),
+        limit: 20,
+      }),
+    ),
+    dataOf(lemmyApi.getMyUser()),
+  ]);
+  return { ...notifications, myUser };
+}
+
+export async function loadPrivateMessageRecipient(
+  route: RouteLocationNormalized,
+) {
+  const personId = Number(route.params.recipient_id);
+  if (!Number.isInteger(personId) || personId <= 0) {
+    throw new Error("The recipient account is invalid.");
+  }
+  return dataOf(lemmyApi.getPersonDetails({ person_id: personId }));
+}

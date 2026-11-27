@@ -6,10 +6,12 @@ The current client is built from Inferno TSX components and webpack, while the p
 
 ## What Changes
 
-- Replace the Inferno UI and webpack client build with Vue 3, Vite, Vue Router, and VarletJS components where they fit.
+- Replace the Inferno UI and webpack client build with Vue 3, Vite, Vue Router, and VarletJS. Use a VarletJS component wherever the library provides a suitable component for an interface element or card surface.
 - Use the companion LemmyMultisite frontend as a reference for the overall application layout and navigation. Redesign the main content area independently around VarletJS Material Design 2 patterns while preserving every existing route, content workflow, account feature, moderation tool, administration page, translation, theme, accessibility behavior, and other current UI capability.
 - Run as a client-rendered SPA; server-side rendering is out of scope for this change.
 - Build a static frontend artifact for the LemmyMultisite frontend service. Preserve same-origin API access, direct navigation to frontend routes, and Nginx routing of API and federated protocol requests.
+- Serve the built SPA from Nginx in the primary Docker image, with Nginx also reverse-proxying backend paths to a runtime-configurable LemmyMultisite upstream while preserving host-based tenant selection and cookie authentication.
+- Track `lemmy-translations` from `https://github.com/misaka4e21/lemmyms-translations` and add a GitHub Actions workflow that builds pull requests and publishes branch, version-tag, and commit-tagged images to GHCR.
 - Replace or relocate UI server handlers that currently provide RSS redirects, post embeds, theme assets, manifests, service worker, and related resources so their user-visible behavior remains available in the target deployment.
 - Keep authentication compatible with the backend's cookie and OAuth flows, and verify API behavior against the LemmyMultisite version used by this deployment.
 
@@ -31,4 +33,5 @@ None. The repository has no existing OpenSpec capabilities.
 - Replaces the Inferno-based `src/shared/components` UI and the webpack client entry/build with Vue 3 single-file components, Vue Router, Vite, and VarletJS.
 - Reworks UI integration with `lemmy-js-client`, existing service modules, localization, themes, Markdown rendering, media handling, OAuth, and persisted user preferences.
 - Replaces the current Express-rendered page flow and its UI-specific handlers with static SPA delivery and compatible resource handling. The LemmyMultisite backend and reverse proxy remain responsible for API, media, and federated protocol traffic.
+- Updates the `lemmy-translations` submodule source, the primary Dockerfile and Nginx runtime configuration, and GitHub Actions image publishing configuration for GHCR.
 - Requires a feature-parity inventory and verification against the target backend, including overlapping browser and ActivityPub paths and cookie-based authentication.

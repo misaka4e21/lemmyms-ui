@@ -65,6 +65,10 @@ LEMMY_UI_BACKEND=https://voyager.lemmy.ml pnpm dev
 
 Finally open `http://localhost:1234` in your browser. This uses the public test instance `https://voyager.lemmy.ml/` as backend. For more details such as developing with a locally compiled Lemmy backend, read the [documentation](https://join-lemmy.org/docs/contributors/01-overview.html).
 
+### Vue 3 migration app
+
+The Vue/Vite entry is developed alongside the existing application during migration. See [Vue application development](docs/vue3-application.md) for its structure and commands.
+
 ## Configuration
 
 The following environment variables can be used to configure lemmy-ui:

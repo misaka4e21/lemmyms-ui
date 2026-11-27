@@ -17,9 +17,24 @@ The client MUST preserve setup, login, registration, logout, password recovery a
 - **WHEN** a user opens registration on an instance that allows registration
 - **THEN** the client presents configured legal consent, application, captcha, invite, and verification fields and reports backend validation results
 
+#### Scenario: Configure a site during first-time setup
+- **WHEN** an administrator configures site settings during initial setup
+- **THEN** the form uses backend-provided values when available and submits only explicit creation defaults for settings without a backend-provided value
+
 #### Scenario: Open a protected route while signed out
 - **WHEN** a signed-out user opens a route that requires authentication
 - **THEN** the client directs the user to sign in and retains the intended destination where supported
+
+### Requirement: The current account state is shared across the client
+The client MUST expose one typed, reactive current-account state to the application shell and route-level features. It MUST distinguish unresolved or loading account data from a confirmed anonymous session and from an account lookup failure.
+
+#### Scenario: Read the current account from multiple client areas
+- **WHEN** the application shell and a route-level feature need the current account
+- **THEN** both read the same current-account state and concurrent lookups reuse the in-flight request
+
+#### Scenario: Current-account lookup fails
+- **WHEN** the backend cannot provide the current-account response
+- **THEN** the client exposes an error or unavailable state instead of treating the account as confirmed anonymous
 
 ### Requirement: Users can manage profiles and preferences
 The client MUST preserve profile viewing, account settings, password and email controls, avatar updates, theme selection, language selection, and existing personal display preferences.
