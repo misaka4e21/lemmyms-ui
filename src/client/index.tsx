@@ -2,7 +2,7 @@ import { hydrate } from "inferno-hydrate";
 import { BrowserRouter } from "inferno-router";
 import App from "../shared/components/app/app";
 import { lazyHighlightjs } from "@utils/lazy-highlightjs";
-import { loadLanguageInstances } from "@services/I18NextService";
+import { I18NextService } from "@services/I18NextService";
 import { verifyDynamicImports } from "@utils/dynamic-imports";
 import { setupMarkdown } from "@utils/markdown";
 import "bootstrap/js/dist/collapse";
@@ -26,13 +26,12 @@ async function startClient() {
   setupMarkdown();
   lazyHighlightjs.enableLazyLoading();
 
-  const fallbackLanguages = window.navigator.languages;
   const interfaceLanguage =
     window.isoData?.myUserInfo?.local_user_view.local_user.interface_language;
 
   // Make sure the language is loaded before hydration.
   const [[dateFnsLocale, i18n]] = await Promise.all([
-    loadLanguageInstances(fallbackLanguages, interfaceLanguage),
+    I18NextService.loadForBrowser(interfaceLanguage),
   ]);
 
   const head = createHead();

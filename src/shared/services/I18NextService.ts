@@ -301,6 +301,13 @@ export class I18NextService {
     this.#Instance.#i18n = i18n;
   }
 
+  public static async loadForBrowser(
+    interfaceLanguage: string = "browser",
+  ): Promise<[Locale, i18n]> {
+    const languages = isBrowser() ? window.navigator.languages : [];
+    return loadLanguageInstances(languages, interfaceLanguage);
+  }
+
   public static set forceUpdate(rerender: () => void) {
     this.#Instance.#forceUpdate = rerender;
   }

@@ -20,7 +20,7 @@
           "
           :disabled="randomBusy"
           @click="visitRandom"
-          >{{ t("random", { defaultValue: "Random" }) }}</var-button
+          >{{ t("visit_random_community", { defaultValue: "Random" }) }}</var-button
         >
       </div>
     </header>
@@ -114,7 +114,7 @@
           <div class="card-actions">
             <RouterLink :to="`/c/${item.community.name}`">
               <var-button>
-                {{t("view_community", { defaultValue: "View community" })}}
+                {{ t("view", { defaultValue: "View" }) }}
               </var-button>
             </RouterLink>
             <CommunityFollowButton :community="item" />

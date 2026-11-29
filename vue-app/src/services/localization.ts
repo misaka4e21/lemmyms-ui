@@ -7,19 +7,43 @@ const translationModules = import.meta.glob<Record<string, Resource>>(
   "../../../src/shared/translations/*.ts",
 );
 
-export const supportedLanguages = Object.keys(translationModules)
-  .map(path => path.split("/").at(-1)?.replace(/\.ts$/, ""))
-  .filter((language): language is string =>
-    Boolean(language && language !== "i18next.d"),
-  )
-  .map(language =>
-    language === "zh_Hant"
-      ? "zh-TW"
-      : language === "pt_BR"
-        ? "pt-BR"
-        : language.replace("_", "-"),
-  )
-  .sort((left, right) => left.localeCompare(right));
+// Keep this interface-language catalog aligned with I18NextService's catalog.
+// Content-language choices still come from the server's all_languages data.
+export const supportedLanguages = [
+  { code: "ar", name: "العربية" },
+  { code: "bg", name: "Български" },
+  { code: "ca", name: "Català" },
+  { code: "cs", name: "Česky" },
+  { code: "da", name: "Dansk" },
+  { code: "de", name: "Deutsch" },
+  { code: "el", name: "Ελληνικά" },
+  { code: "en", name: "English" },
+  { code: "eo", name: "Esperanto" },
+  { code: "es", name: "Español" },
+  { code: "eu", name: "Euskara" },
+  { code: "fa", name: "فارسی" },
+  { code: "fi", name: "Suomi" },
+  { code: "fr", name: "Français" },
+  { code: "ga", name: "Gaeilge" },
+  { code: "gl", name: "Galego" },
+  { code: "hr", name: "Hrvatski" },
+  { code: "hu", name: "magyar nyelv" },
+  { code: "id", name: "Bahasa Indonesia" },
+  { code: "it", name: "Italiano" },
+  { code: "ja", name: "日本語" },
+  { code: "ko", name: "한국어" },
+  { code: "nl", name: "Nederlands" },
+  { code: "nn", name: "nynorsk" },
+  { code: "oc", name: "Occitan" },
+  { code: "pl", name: "Polski" },
+  { code: "pt", name: "Português" },
+  { code: "pt-BR", name: "Português (Brasil)" },
+  { code: "ru", name: "Русский" },
+  { code: "sv", name: "Svenska" },
+  { code: "vi", name: "Tiếng Việt" },
+  { code: "zh-CN", name: "中文 (简体)" },
+  { code: "zh-TW", name: "中文 (繁體)" },
+] as const;
 
 export function getSiteLanguageName(
   languageCode: string,
@@ -30,9 +54,17 @@ export function getSiteLanguageName(
   const language =
     languages.find(item => normalize(item.code) === normalizedCode) ??
     languages.find(
-      item => normalize(item.code).split("-")[0] === normalizedCode.split("-")[0],
+      item =>
+        normalize(item.code).split("-")[0] === normalizedCode.split("-")[0],
     );
   return language?.name ?? languageCode;
+}
+
+export function getInterfaceLanguageName(languageCode: string) {
+  return (
+    supportedLanguages.find(language => language.code === languageCode)?.name ??
+    languageCode
+  );
 }
 
 const dateLocaleLoaders: Record<string, () => Promise<unknown>> = {
@@ -76,11 +108,13 @@ export async function changeLocalizationLanguage(
   language: string,
 ) {
   const code =
-    language === "zh-TW"
-      ? "zh_Hant"
-      : language === "pt-BR"
-        ? "pt_BR"
-        : language.replace("-", "_");
+    language === "zh-CN"
+      ? "zh"
+      : language === "zh-TW"
+        ? "zh_Hant"
+        : language === "pt-BR"
+          ? "pt_BR"
+          : language.replace("-", "_");
   const locale =
     code === "zh_Hant" ? "zh-TW" : code === "pt_BR" ? "pt-BR" : language;
   if (code !== "en") {

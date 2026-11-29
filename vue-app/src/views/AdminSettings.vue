@@ -93,7 +93,7 @@
                 :autosize="{ minRows: 3, maxRows: 10 }"
             /></label>
             <label class="wide"
-              >{{ t("legal", { defaultValue: "Legal information" })
+              >{{ t("legal_information", { defaultValue: "Legal information" })
               }}<var-input
                 v-model="form.legal_information"
                 textarea

@@ -99,7 +99,6 @@
 </template>
 
 <script setup lang="ts">
-import type { Language } from "lemmy-js-client";
 import type { TreeMenuOption } from "@varlet/ui";
 import {
   computed,
@@ -127,7 +126,6 @@ import {
 import { lemmyApi } from "./services/api";
 import {
   changeLocalizationLanguage,
-  getSiteLanguageName,
   supportedLanguages,
 } from "./services/localization";
 import {
@@ -159,7 +157,6 @@ const routeViewKey = computed(() => {
   return router.resolve({ path: route.path, query, hash: route.hash }).fullPath;
 });
 const localSite = ref<any>();
-const siteLanguages = ref<Language[]>([]);
 const siteIdentity = ref<{ name?: string | null; icon?: string | null }>();
 const brandIconFailed = ref(false);
 const brandName = computed(() => siteIdentity.value?.name?.trim() || "LemmyMS");
@@ -221,9 +218,9 @@ const routeTitle = computed(() => {
   }
 });
 const unreadCount = ref(0);
-const languageOptions = computed(() => supportedLanguages.map(value => ({
-  label: getSiteLanguageName(value, siteLanguages.value),
-  value,
+const languageOptions = computed(() => supportedLanguages.map(language => ({
+  label: language.name,
+  value: language.code,
 })));
 const isAdmin = computed(() =>
   Boolean(myUser.value?.local_user_view.local_user.admin),
@@ -337,7 +334,10 @@ const navigationOptions = computed<TreeMenuOption[]>(() => {
 
   options.push(
     { type: "divider", value: "legal-divider" },
-    navigationItem("/legal", t("legal", { defaultValue: "Legal information" })),
+    navigationItem(
+      "/legal",
+      t("legal_information", { defaultValue: "Legal information" }),
+    ),
   );
 
   return options;
@@ -405,7 +405,6 @@ async function loadShellData() {
     if (site.state === "success") {
       localSite.value = site.data.site_view.local_site;
       siteIdentity.value = site.data.site_view.site;
-      siteLanguages.value = site.data.all_languages;
       brandIconFailed.value = false;
     }
   } catch {
