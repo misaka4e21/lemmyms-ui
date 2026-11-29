@@ -2,8 +2,8 @@
 # https://git-cliff.org/docs/configuration
 
 [remote.github]
-owner = "LemmyNet"
-repo = "lemmy-ui"
+owner = "misaka4e21"
+repo = "lemmyms-ui"
 # token = ""
 
 [changelog]

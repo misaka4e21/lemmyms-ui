@@ -117,7 +117,7 @@ const securityExpires = new Date();
 securityExpires.setFullYear(securityExpires.getFullYear() + 1);
 writeFileSync(
   join(wellKnownRoot, "security.txt"),
-  `Contact: https://github.com/LemmyNet/lemmy-ui/security/advisories/new\nExpires: ${securityExpires.toISOString()}\n`,
+  `Contact: https://github.com/misaka4e21/lemmyms-ui/security/advisories/new\nExpires: ${securityExpires.toISOString()}\n`,
 );
 
 if (!existsSync(resolve(publicRoot, "assets", "icons", "favicon.svg"))) {

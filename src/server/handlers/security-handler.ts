@@ -12,6 +12,6 @@ export default ({ res }: { res: Response }) => {
 
   res.setHeader("content-type", "text/plain; charset=utf-8");
 
-  res.send(`Contact: https://github.com/LemmyNet/lemmy-ui/security/advisories/new
+  res.send(`Contact: https://github.com/misaka4e21/lemmyms-ui/security/advisories/new
 Expires: ${yearFromNow}`);
 };
