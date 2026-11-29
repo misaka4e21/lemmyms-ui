@@ -168,6 +168,18 @@ const brandIcon = computed(() => {
   const icon = siteIdentity.value?.icon?.trim();
   return icon && !brandIconFailed.value ? icon : undefined;
 });
+watch(brandIcon, (icon) => {
+  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "icon";
+    document.head.append(link);
+  }
+  link.href = icon || "/assets/icons/favicon.svg";
+  link.type = icon?.toLowerCase().split("?")[0].endsWith(".svg")
+    ? "image/svg+xml"
+    : "image/png";
+}, { immediate: true });
 const routeTitle = computed(() => {
   const state = currentRouteState.value;
   if (state?.fullPath !== route.fullPath) return undefined;
