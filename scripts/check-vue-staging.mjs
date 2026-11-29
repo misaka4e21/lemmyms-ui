@@ -175,8 +175,8 @@ await check("post embed renders with an external framing policy", async () => {
     .get("content-security-policy")
     ?.match(/frame-ancestors\s+([^;]+)/i)?.[1];
   assert.ok(
-    frameAncestors && !/^'self'$/i.test(frameAncestors.trim()),
-    "embed CSP must allow the documented external framing",
+    !frameAncestors || !/^'(?:none|self)'$/i.test(frameAncestors.trim()),
+    "embed CSP must not restrict framing to self or prohibit it",
   );
 });
 

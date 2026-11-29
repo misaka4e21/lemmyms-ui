@@ -70,6 +70,11 @@ assert.match(serviceWorker, /startsWith\("\/embed\/post\/"\)/);
 new Function(serviceWorker);
 
 assert.match(nginx, /listen 80;/, "frontend service must listen on port 80");
+assert.match(
+  nginx,
+  /absolute_redirect off;/,
+  "proxy redirects must preserve the external scheme and port",
+);
 assert.match(nginx, /default_type application\/manifest\+json/);
 assert.match(nginx, /default_type application\/javascript/);
 assert.match(nginx, /default_type application\/json/);
