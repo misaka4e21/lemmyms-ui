@@ -130,7 +130,6 @@ import {
   getSiteLanguageName,
   supportedLanguages,
 } from "./services/localization";
-import { setPreference } from "./services/preferences";
 import {
   currentUser,
   currentUserStatus,
@@ -419,7 +418,6 @@ async function loadShellData() {
       const savedLanguage = localUser.interface_language;
       if (savedLanguage && savedLanguage !== language.value) {
         await changeLocalizationLanguage(localization, savedLanguage);
-        setPreference("interfaceLanguage", savedLanguage);
       }
       const savedTheme =
         localUser.theme === "browser" ? "system" : localUser.theme;
@@ -436,7 +434,8 @@ async function loadShellData() {
 async function changeLanguage(value: string | number | Array<string | number>) {
   if (typeof value !== "string") return;
   await changeLocalizationLanguage(localization, value);
-  setPreference("interfaceLanguage", value);
+  if (myUser.value)
+    await lemmyApi.saveUserSettings({ interface_language: value });
 }
 
 async function signOut() {
