@@ -338,9 +338,7 @@ import { useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { apiSend, lemmyApi, requestError } from "../services/api";
-import {
-  supportedLanguages,
-} from "../services/localization";
+import { supportedLanguages } from "../services/localization";
 import { setPreference } from "../services/preferences";
 import { clearSession, setInfiniteScrollEnabled } from "../services/session";
 import { applyTheme, legacyThemeNames } from "../services/theme";
@@ -441,10 +439,12 @@ watch(
 
 const languageOptions = computed(() => {
   const selected = form.interface_language || "en";
-  const languages = supportedLanguages.map(language => ({
-    label: language.name,
-    value: language.code,
-  }));
+  const languages: { label: string; value: string }[] = supportedLanguages.map(
+    language => ({
+      label: language.name,
+      value: language.code,
+    }),
+  );
   if (!languages.some(language => language.value === selected)) {
     languages.push({ label: selected, value: selected });
   }

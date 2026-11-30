@@ -6,48 +6,20 @@ through the running Vite proxy to the configured LemmyMultisite target. Feed,
 discovery, and ActivityPub routes were sent to the configured backend target.
 The public frontend entry was not changed.
 
-## Current verification (2026-11-25)
+## Earlier local verification (2026-11-25)
 
-- `vue-tsc --noEmit -p vue-app/tsconfig.json` passed.
-- Vitest passed all 76 tests across 21 files. The shell assertion for the
-  unread count was updated to continue locating the count on the Varlet badge.
-- The Vite production build, service-worker generation, and static artifact
-  verifier passed.
-- The live staging suite was not run: `VUE_STAGING_URL`,
-  `VUE_STAGING_POST_ID`, and `VUE_STAGING_AP_PATH` are unset, and no service is
-  listening on `localhost:5173`. A read-only request to the public backend was
-  reset before returning a response. Authenticated account and administrative
-  checks therefore remain outstanding.
+- `vue-tsc --noEmit -p vue-app/tsconfig.json`, the Vite production build,
+  service-worker generation, and static artifact verification passed.
+- Vitest passed 76 tests across 21 files. The shell assertion for the unread
+  count was updated to continue locating the count on the Varlet badge.
+- Chromium navigation through search results, post deep links, refresh, and
+  browser history passed. An unauthenticated protected-settings request
+  redirected to login.
+- A temporary server switched between the candidate artifact and the saved
+  prior local artifact, then was restored to the candidate.
+- Live authenticated account and administrative checks were not exercised.
 
-## Verified
-
-- The production Vite build, generated service worker, and artifact verifier
-  completed successfully.
-- `scripts/check-vue-staging.mjs` passed all 7 checks: fingerprinted assets,
-  deep-route fallback and missing-asset handling, PWA and theme resources, RSS
-  redirects and XML, tenant-specific API response, ActivityPub content
-  negotiation, and embed framing headers.
-- Chromium opened a search result, navigated to its post, refreshed the post
-  deep link, and returned to the search page with browser history. The embed
-  route rendered the selected post.
-- An unauthenticated request to a protected settings route redirected to the
-  login page.
-- The complete Vue test suite passed: 71 tests across 20 files. Vue type
-  checking passed.
-- The temporary server served both the candidate artifact and the saved prior
-  local artifact after a configuration switch and reload. It was then
-  restored to the candidate artifact.
-
-## Remaining release checks
-
-- Authenticated login and administrative mutations were covered by automated
-  tests, but were not exercised against the live backend with a signed-in test
-  account.
-- The public frontend still serves the existing release. Public-proxy cutover,
-  production-image rollback, and post-cutover legacy build cleanup remain
-  unverified.
-
-## Internal federation verification (2026-11-29)
+## Internal federation verification (2026-11-29 to 2026-11-30)
 
 The `docker/federation` Compose stack was running five LemmyMultisite instances
 and five `ghcr.io/misaka4e21/lemmyms-ui:multisite` frontend containers. These
@@ -70,9 +42,8 @@ requests were checked with the corresponding tenant `Host` header.
   absolute HTTP URL that omitted the internal port. Adding
   `absolute_redirect off` made the redirect relative; the candidate Nginx then
   returned `Location: /feeds/local.xml` and successfully fetched the XML feed.
-  The current federation image still returns an absolute `http://` redirect,
-  which would downgrade a request received from a public HTTPS ingress; the
-  candidate fix must be included in the next frontend image.
+  The updated public frontend now returns the relative `/feeds/local.xml`
+  location through HTTPS as well.
 - An ActivityPub request for the existing alpha actor reached LemmyMS and
   received `Location: http://lemmy-alpha:8541/u/lemmy_alpha`. The current
   backend listens on port 8536 inside the Docker network while 8541 is the
@@ -92,18 +63,22 @@ requests were checked with the corresponding tenant `Host` header.
   `http://lemmy-alpha/post/1` returned 400, so cross-instance object retrieval
   is not verified in this fixture.
 
-Read-only checks against `https://bbs.limonnur.party` on the same date show the
-security.txt and embed response headers have changed:
+The public `https://bbs.limonnur.party` frontend now returns 200 for the home
+page, site API, embed page, and security.txt. The feed redirect is fixed, but
+the local backend feed itself does not respond within 15 seconds. In contrast,
+the community and user feeds return RSS data.
 
-- `/feed` returns 302 to an `http://` URL. This confirms the feed redirect
-  scheme issue on the HTTPS deployment path; the candidate frontend fix must be
-  published before rechecking.
-- `/embed/post/4905` returns 200 HTML with no `X-Frame-Options` or
-  `frame-ancestors` restriction, so the response is frameable.
-- `/.well-known/security.txt` now returns 200 at the public entry.
+The public site reports `federation_enabled: false`, so ActivityPub requests
+there return 404 by site configuration. The staging script now skips that
+check for disabled instances; alpha, where federation is enabled, still passes
+the ActivityPub negotiation check. Against the public site the script passes
+5/6 checks, with only `/feeds/local.xml` timing out. Vue type checking also
+found and fixed a string-literal inference error in the account language
+options introduced by the latest localization change; type checking now passes.
 
-These checks are partial internal acceptance, not the full route/action parity
-run. Task 7.1 remains open until cross-instance content federation passes, the
-feed fix is deployed and verified through the HTTPS entry, and the remaining
-route/action inventory is exercised against the target backend. The production
-cutover and rollback in task 7.2 remain unverified.
+These checks are partial acceptance, not the full route/action parity run. Task
+7.1 remains open: the public local feed times out, cross-instance content
+federation has not passed in this fixture, and the remaining route/action
+inventory still needs exercising against the target backend. The production
+cutover and rollback in task 7.2 remain unverified. Task 7.3 also remains open
+because the Vue entry is not active in production and parity is incomplete.

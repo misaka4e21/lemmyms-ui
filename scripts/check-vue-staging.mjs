@@ -50,7 +50,11 @@ async function check(name, callback) {
 }
 
 async function request(path, options = {}) {
-  return fetch(new URL(path, origin), { redirect: "manual", ...options });
+  return fetch(new URL(path, origin), {
+    redirect: "manual",
+    signal: AbortSignal.timeout(15_000),
+    ...options,
+  });
 }
 
 const home = await request("/");
@@ -129,6 +133,7 @@ await check("RSS redirects and backend feed response", async () => {
   assert.match(await feed.text(), /<(?:rss|feed)(?:\s|>)/i);
 });
 
+let federationEnabled = false;
 await check("same-origin API reaches the selected Lemmy tenant", async () => {
   const response = await request("/api/v4/site", {
     headers: { accept: "application/json" },
@@ -143,24 +148,29 @@ await check("same-origin API reaches the selected Lemmy tenant", async () => {
     data.site_view?.site,
     "site API response must include the selected instance",
   );
+  federationEnabled = data.site_view.local_site?.federation_enabled === true;
 });
 
-await check("ActivityPub negotiation stays on the backend", async () => {
-  const apiPath = activityPubPath.startsWith("/")
-    ? activityPubPath
-    : `/${activityPubPath}`;
-  const html = await request(apiPath, { headers: { accept: "text/html" } });
-  assert.equal(html.status, 200);
-  assert.match(html.headers.get("content-type") ?? "", /text\/html/i);
-  const ap = await request(apiPath, {
-    headers: { accept: "application/activity+json, application/ld+json" },
+if (federationEnabled) {
+  await check("ActivityPub negotiation stays on the backend", async () => {
+    const apiPath = activityPubPath.startsWith("/")
+      ? activityPubPath
+      : `/${activityPubPath}`;
+    const html = await request(apiPath, { headers: { accept: "text/html" } });
+    assert.equal(html.status, 200);
+    assert.match(html.headers.get("content-type") ?? "", /text\/html/i);
+    const ap = await request(apiPath, {
+      headers: { accept: "application/activity+json, application/ld+json" },
+    });
+    assert.equal(ap.status, 200);
+    assert.match(
+      ap.headers.get("content-type") ?? "",
+      /activity\+json|ld\+json/i,
+    );
   });
-  assert.equal(ap.status, 200);
-  assert.match(
-    ap.headers.get("content-type") ?? "",
-    /activity\+json|ld\+json/i,
-  );
-});
+} else {
+  console.log("SKIP ActivityPub negotiation: federation is disabled on target");
+}
 
 await check("post embed renders with an external framing policy", async () => {
   const response = await request(`/embed/post/${encodeURIComponent(postId)}`);
