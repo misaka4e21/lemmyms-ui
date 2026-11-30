@@ -1,19 +1,9 @@
 import { CommunityVisibility } from "lemmy-js-client";
+import { COMMUNITY_VISIBILITY_OPTIONS } from "@utils/community-visibility";
 import { FilterChipDropdown, FilterOption } from "./filter-chip-dropdown";
 
-const options: FilterOption<CommunityVisibility>[] = [
-  { value: "public", i18n: "community_visibility_public" },
-  { value: "unlisted", i18n: "community_visibility_unlisted" },
-  {
-    value: "local_only_public",
-    i18n: "community_visibility_local_only_public",
-  },
-  {
-    value: "local_only_private",
-    i18n: "community_visibility_local_only_private",
-  },
-  { value: "private", i18n: "community_visibility_private" },
-];
+const options: FilterOption<CommunityVisibility>[] =
+  COMMUNITY_VISIBILITY_OPTIONS;
 
 type CommunityVisibilityDropdownProps = {
   currentOption: CommunityVisibility;

@@ -2,7 +2,7 @@
 
 ## Context
 
-The legacy frontend uses a shared `CommunityVisibilityDropdown`. The Vue creation and settings pages each build their own visibility options. Both implementations use localized translation keys, and the legacy community sidebar displays a description for the current mode. English and Chinese catalogs live under `lemmy-translations/frontend`. The server change adds `home_hidden_public` and `home_hidden_followers`, and the frontend dependency currently declares an older `lemmy-js-client` version.
+The legacy frontend uses a shared `CommunityVisibilityDropdown`. The Vue creation and settings pages each build their own visibility options. Both implementations use localized translation keys. English and Chinese catalogs live under `lemmy-translations/frontend`. The server change adds `home_hidden_public` and `home_hidden_followers`, and the frontend dependency currently declares an older `lemmy-js-client` version.
 
 See proposal.md for the motivation and specs/community-visibility-ui/spec.md for the behavior contract.
 
@@ -22,7 +22,7 @@ See proposal.md for the motivation and specs/community-visibility-ui/spec.md for
 
 ### Update both visibility option lists
 
-Add the two enum values to `CommunityVisibilityDropdown` and to the option lists in the Vue creation and settings pages. The Vue pages currently own separate arrays, so update both in the same change and keep their order and labels consistent with the legacy selector.
+Define the visibility choices, labels, and description keys once in a shared frontend utility. Use that list in the legacy dropdown and map it to localized Vue select options. Show the selected mode's description below each form selector. This prevents the three forms from drifting as visibility modes change.
 
 ### Use the client type that includes the server enum values
 

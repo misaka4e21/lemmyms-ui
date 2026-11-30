@@ -55,6 +55,14 @@
           :label="t('community_visibility', { defaultValue: 'Visibility' })"
           :options="visibilityOptions"
         />
+        <p class="visibility-description">{{ visibilityDescription }}</p>
+        <p
+          v-if="requiresApprovedFollow"
+          class="visibility-warning"
+          role="status"
+        >
+          {{ t("private_community_sidebar_warning") }}
+        </p>
         <label class="check"
           ><var-checkbox v-model="restricted" />{{
             t("posting_restricted_to_mods", {
@@ -116,6 +124,7 @@ import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
+import { COMMUNITY_VISIBILITY_OPTIONS } from "../../../src/shared/utils/community-visibility";
 import { confirmWithVarlet } from "../services/confirmation";
 
 type CommunitySettingsData = {
@@ -160,13 +169,21 @@ const languageOptions = computed(
     })) ?? [],
 );
 const visibilityOptions = computed(() =>
-  [
-    "public",
-    "unlisted",
-    "local_only_public",
-    "local_only_private",
-    "private",
-  ].map(value => ({ value, label: t(value, { defaultValue: value }) })),
+  COMMUNITY_VISIBILITY_OPTIONS.map(option => ({
+    value: option.value,
+    label: t(option.i18n),
+  })),
+);
+const visibilityDescription = computed(() => {
+  const option = COMMUNITY_VISIBILITY_OPTIONS.find(
+    choice => choice.value === visibility.value,
+  );
+  return option ? t(option.descriptionI18n) : "";
+});
+const requiresApprovedFollow = computed(
+  () =>
+    visibility.value === "private" ||
+    visibility.value === "home_hidden_followers",
 );
 const busy = ref(false);
 const failed = ref(false);
@@ -334,6 +351,18 @@ async function toggleDeleted() {
 .form-content {
   display: grid;
   gap: 1.25rem;
+}
+
+.visibility-description {
+  margin: -0.5rem 0 0;
+  color: var(--color-on-surface-variant);
+  font-size: 0.875rem;
+}
+
+.visibility-warning {
+  margin: -0.5rem 0 0;
+  color: var(--color-danger, #b00020);
+  font-size: 0.875rem;
 }
 .field {
   display: grid;

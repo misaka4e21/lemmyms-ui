@@ -1,0 +1,10 @@
+diff --git a/dist/types/CommunityVisibility.d.ts b/dist/types/CommunityVisibility.d.ts
+index 8bace9c0296262cd133616872eeaa353ceee5860..cb6cffb6b7e72d6e98ec6f7985d2d78d4ad9058a 100644
+--- a/dist/types/CommunityVisibility.d.ts
++++ b/dist/types/CommunityVisibility.d.ts
+@@ -1,4 +1,4 @@
+ /**
+  * Defines who can browse and interact with content in a community.
+  */
+-export type CommunityVisibility = "public" | "unlisted" | "local_only_public" | "local_only_private" | "private";
++export type CommunityVisibility = "public" | "unlisted" | "local_only_public" | "local_only_private" | "private" | "home_hidden_public" | "home_hidden_followers";

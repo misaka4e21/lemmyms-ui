@@ -10,44 +10,86 @@
     </p>
     <SpacedVarCard class="form-card">
       <form class="form-content" @submit.prevent="submit">
-        <LocalizedTextField v-model="name" label-key="name" autocomplete="off" />
+        <LocalizedTextField
+          v-model="name"
+          label-key="name"
+          autocomplete="off"
+        />
         <LocalizedTextField v-model="title" label-key="title" />
         <LocalizedTextField v-model="summary" label-key="summary" />
         <ImageUploadPicker v-model="iconFiles" :label="t('icon')" />
         <ImageUploadPicker v-model="bannerFiles" :label="t('banner')" />
-        <label class="field"><span>{{ t("sidebar") }}</span><var-input textarea v-model="sidebar" rows="8" />
+        <label class="field"
+          ><span>{{ t("sidebar") }}</span
+          ><var-input textarea v-model="sidebar" rows="8" />
         </label>
-        <LocalizedSelect v-model="discussionLanguages" multiple :label="t('language_plural', { defaultValue: 'Discussion languages' })
-          " :options="languageOptions" />
-        <label class="check"><var-checkbox v-model="nsfw" />{{
-          t("nsfw", { defaultValue: "Adult content" })
-        }}</label>
-        <LocalizedSelect v-model="visibility" :label="t('community_visibility', { defaultValue: 'Visibility' })"
-          :options="visibilityOptions" />
-        <label class="check"><var-checkbox v-model="restricted" />{{
-          t("only_mods_can_post_in_community", {
-            defaultValue: "Only moderators can post",
-          })
-        }}</label>
+        <LocalizedSelect
+          v-model="discussionLanguages"
+          multiple
+          :label="
+            t('language_plural', { defaultValue: 'Discussion languages' })
+          "
+          :options="languageOptions"
+        />
+        <label class="check"
+          ><var-checkbox v-model="nsfw" />{{
+            t("nsfw", { defaultValue: "Adult content" })
+          }}</label
+        >
+        <LocalizedSelect
+          v-model="visibility"
+          :label="t('community_visibility', { defaultValue: 'Visibility' })"
+          :options="visibilityOptions"
+        />
+        <p class="visibility-description">{{ visibilityDescription }}</p>
+        <p
+          v-if="requiresApprovedFollow"
+          class="visibility-warning"
+          role="status"
+        >
+          {{ t("private_community_sidebar_warning") }}
+        </p>
+        <label class="check"
+          ><var-checkbox v-model="restricted" />{{
+            t("only_mods_can_post_in_community", {
+              defaultValue: "Only moderators can post",
+            })
+          }}</label
+        >
         <fieldset class="voting-settings">
           <legend>{{ t("voting", { defaultValue: "Voting" }) }}</legend>
-          <LocalizedSelect v-for="choice in votes" :key="choice.key" v-model="voteSettings[choice.key]"
-            :label="t(choice.key, { defaultValue: choice.label })" :options="voteOptions.map(option => ({
-              value: option,
-              label: t(option, { defaultValue: option }),
-            }))
-              " />
+          <LocalizedSelect
+            v-for="choice in votes"
+            :key="choice.key"
+            v-model="voteSettings[choice.key]"
+            :label="t(choice.key, { defaultValue: choice.label })"
+            :options="
+              voteOptions.map(option => ({
+                value: option,
+                label: t(option, { defaultValue: option }),
+              }))
+            "
+          />
         </fieldset>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
-        <LocalizedButton native-type="submit" :disabled="busy" :label-key="busy
-            ? 'loading'
-            : createdCommunityId
-              ? 'continue'
-              : 'create_community'
-          " />
-        <RouterLink v-if="createdCommunityName" :to="`/c/${createdCommunityName}`">{{
-          t("view", { defaultValue: "Open created community" })
-        }}</RouterLink>
+        <LocalizedButton
+          native-type="submit"
+          :disabled="busy"
+          :label-key="
+            busy
+              ? 'loading'
+              : createdCommunityId
+                ? 'continue'
+                : 'create_community'
+          "
+        />
+        <RouterLink
+          v-if="createdCommunityName"
+          :to="`/c/${createdCommunityName}`"
+          >{{
+            t("view", { defaultValue: "Open created community" })
+          }}</RouterLink
+        >
       </form>
     </SpacedVarCard>
   </section>
@@ -69,6 +111,7 @@ import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
+import { COMMUNITY_VISIBILITY_OPTIONS } from "../../../src/shared/utils/community-visibility";
 
 const router = useRouter();
 const { t } = useLocalization();
@@ -114,13 +157,21 @@ const languageOptions = computed(
     })) ?? [],
 );
 const visibilityOptions = computed(() =>
-  [
-    "public",
-    "unlisted",
-    "local_only_public",
-    "local_only_private",
-    "private",
-  ].map(value => ({ value, label: t(value, { defaultValue: value }) })),
+  COMMUNITY_VISIBILITY_OPTIONS.map(option => ({
+    value: option.value,
+    label: t(option.i18n),
+  })),
+);
+const visibilityDescription = computed(() => {
+  const option = COMMUNITY_VISIBILITY_OPTIONS.find(
+    choice => choice.value === visibility.value,
+  );
+  return option ? t(option.descriptionI18n) : "";
+});
+const requiresApprovedFollow = computed(
+  () =>
+    visibility.value === "private" ||
+    visibility.value === "home_hidden_followers",
 );
 if (localSite.value) {
   voteSettings.post_upvotes = localSite.value.default_post_upvotes;
@@ -177,8 +228,8 @@ async function submit() {
       cause instanceof Error
         ? cause.message
         : t("community_create_failed", {
-          defaultValue: "Unable to create community.",
-        });
+            defaultValue: "Unable to create community.",
+          });
   } finally {
     busy.value = false;
   }
@@ -201,6 +252,18 @@ async function submit() {
 .form-content {
   display: grid;
   gap: 1.25rem;
+}
+
+.visibility-description {
+  margin: -0.5rem 0 0;
+  color: var(--color-on-surface-variant);
+  font-size: 0.875rem;
+}
+
+.visibility-warning {
+  margin: -0.5rem 0 0;
+  color: var(--color-danger, #b00020);
+  font-size: 0.875rem;
 }
 
 .field {

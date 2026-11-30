@@ -20,6 +20,7 @@ import { tippyMixin } from "../mixins/tippy-mixin";
 import { validActorRegexPattern } from "@utils/config";
 import { userNotLoggedInOrBanned } from "@utils/app";
 import { CommunityVisibilityDropdown } from "@components/common/community-visibility-dropdown";
+import { COMMUNITY_VISIBILITY_OPTIONS } from "@utils/community-visibility";
 import { VoteSettingsDropdown } from "@components/common/vote-settings-dropdown";
 import { Separator } from "@components/common/separators";
 
@@ -101,6 +102,11 @@ export class CommunityForm extends Component<
 
   render() {
     const cv = this.props.communityView;
+    const selectedVisibility =
+      this.state.form.visibility ?? cv?.community.visibility ?? "public";
+    const selectedVisibilityOption = COMMUNITY_VISIBILITY_OPTIONS.find(
+      option => option.value === selectedVisibility,
+    );
 
     return (
       <form
@@ -254,7 +260,12 @@ export class CommunityForm extends Component<
             {I18NextService.i18n.t("sidebar")}
           </label>
           <div className="col-12 col-sm-10">
-            {cv?.community.visibility === "private" && (
+            {((this.state.form.visibility ??
+              cv?.community.visibility ??
+              "public") === "private" ||
+              (this.state.form.visibility ??
+                cv?.community.visibility ??
+                "public") === "home_hidden_followers") && (
               <div className="alert alert-warning text-bg-warning" role="alert">
                 <div className="card-text">
                   {I18NextService.i18n.t("private_community_sidebar_warning")}
@@ -299,13 +310,16 @@ export class CommunityForm extends Component<
           </legend>
           <div className="col-sm-9">
             <CommunityVisibilityDropdown
-              currentOption={
-                this.state.form.visibility ??
-                cv?.community.visibility ??
-                "public"
-              }
+              currentOption={selectedVisibility}
               onSelect={val => handleCommunityVisibilityChange(this, val)}
             />
+            {selectedVisibilityOption && (
+              <p className="form-text">
+                {I18NextService.i18n.t(
+                  selectedVisibilityOption.descriptionI18n,
+                )}
+              </p>
+            )}
           </div>
         </div>
         <div className="mb-3 row">
