@@ -340,7 +340,11 @@ import { useRouteData } from "../composables/useRouteData";
 import { apiSend, lemmyApi, requestError } from "../services/api";
 import { supportedLanguages } from "../services/localization";
 import { setPreference } from "../services/preferences";
-import { clearSession, setInfiniteScrollEnabled } from "../services/session";
+import {
+  clearSession,
+  setInfiniteScrollEnabled,
+  updateCurrentUserSettings,
+} from "../services/session";
 import { applyTheme, legacyThemeNames } from "../services/theme";
 
 type AccountSettingsData = { myUser: MyUserInfo; allLanguages: Language[] };
@@ -546,6 +550,7 @@ async function save() {
       .filter(Boolean);
     const result = await lemmyApi.saveUserSettings(form);
     if (result.state !== "success") throw requestError(result);
+    updateCurrentUserSettings(form);
     setInfiniteScrollEnabled(Boolean(form.infinite_scroll_enabled));
     if (form.theme) applyTheme(String(form.theme));
     if (form.interface_language) {

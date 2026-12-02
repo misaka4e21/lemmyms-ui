@@ -12,9 +12,14 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AccountSecurity: typeof import('./src/components/AccountSecurity.vue')['default']
+    AdultConsentGate: typeof import('./src/components/AdultConsentGate.vue')['default']
     CommentFeed: typeof import('./src/components/CommentFeed.vue')['default']
+    CommunityActions: typeof import('./src/components/CommunityActions.vue')['default']
     CommunityFollowButton: typeof import('./src/components/CommunityFollowButton.vue')['default']
+    CommunityModeratorManagement: typeof import('./src/components/CommunityModeratorManagement.vue')['default']
+    CommunityTagManagement: typeof import('./src/components/CommunityTagManagement.vue')['default']
     CursorPagination: typeof import('./src/components/CursorPagination.vue')['default']
+    FeedItemActions: typeof import('./src/components/FeedItemActions.vue')['default']
     ImageUploadPicker: typeof import('./src/components/ImageUploadPicker.vue')['default']
     InvitationManager: typeof import('./src/components/InvitationManager.vue')['default']
     LocalizedButton: typeof import('./src/components/LocalizedButton.vue')['default']
@@ -24,10 +29,14 @@ declare module 'vue' {
     MarkdownEditor: typeof import('./src/components/MarkdownEditor.vue')['default']
     MultiCommunityFollowButton: typeof import('./src/components/MultiCommunityFollowButton.vue')['default']
     NotificationMenu: typeof import('./src/components/NotificationMenu.vue')['default']
+    NotificationSettings: typeof import('./src/components/NotificationSettings.vue')['default']
     PersonalBlocks: typeof import('./src/components/PersonalBlocks.vue')['default']
     PostFeed: typeof import('./src/components/PostFeed.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SiteMediaManagement: typeof import('./src/components/SiteMediaManagement.vue')['default']
+    SiteTaglineManagement: typeof import('./src/components/SiteTaglineManagement.vue')['default']
+    SiteUserManagement: typeof import('./src/components/SiteUserManagement.vue')['default']
     SpacedVarCard: typeof import('./src/components/SpacedVarCard.vue')['default']
     ThemeToggle: typeof import('./src/components/ThemeToggle.vue')['default']
     UserAvatar: typeof import('./src/components/UserAvatar.vue')['default']
@@ -57,5 +66,6 @@ declare module 'vue' {
     VarTimePicker: typeof import('@varlet/ui')['_TimePickerComponent']
     VarTreeMenu: typeof import('@varlet/ui')['_TreeMenuComponent']
     VarUploader: typeof import('@varlet/ui')['_UploaderComponent']
+    VoteDetails: typeof import('./src/components/VoteDetails.vue')['default']
   }
 }

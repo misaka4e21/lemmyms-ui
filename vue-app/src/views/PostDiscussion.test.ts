@@ -12,14 +12,20 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import PostDiscussion from "./PostDiscussion.vue";
 import { createLocalization } from "../services/localization";
 import { lemmyApi } from "../services/api";
+import {
+  clearSession,
+  loadCurrentUser,
+  validateSession,
+} from "../services/session";
 
+const { dialog } = vi.hoisted(() => ({
+  dialog: vi.fn().mockResolvedValue("confirm"),
+}));
 vi.mock("@varlet/ui", async importOriginal => {
   const actual = await importOriginal<typeof import("@varlet/ui")>();
   return {
     ...actual,
-    Dialog: Object.assign(vi.fn().mockResolvedValue("confirm"), {
-      install: vi.fn(),
-    }),
+    Dialog: Object.assign(dialog, { install: vi.fn() }),
   };
 });
 
@@ -34,6 +40,8 @@ const discussion = {
         body: "Post body",
         nsfw: false,
         score: 1,
+        upvotes: 2,
+        downvotes: 1,
         comments: 2,
       },
       creator: { id: 4, name: "alice", display_name: "Alice" },
@@ -51,6 +59,8 @@ const discussion = {
           path: "0.1",
           content: "Parent comment",
           score: 1,
+          upvotes: 2,
+          downvotes: 1,
           distinguished: false,
           deleted: false,
           removed: false,
@@ -67,6 +77,8 @@ const discussion = {
           path: "0.1.2",
           content: "Nested reply",
           score: 1,
+          upvotes: 2,
+          downvotes: 1,
           distinguished: false,
           deleted: false,
           removed: false,
@@ -88,6 +100,8 @@ describe("post discussion", () => {
     localStorage.removeItem("video_muted");
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    dialog.mockReset().mockResolvedValue("confirm");
+    clearSession();
   });
 
   async function mount(routeData = discussion) {
@@ -147,6 +161,88 @@ describe("post discussion", () => {
     await vi.waitFor(() =>
       expect(host.querySelector("#comment-13")).not.toBeNull(),
     );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("applies account media, avatar, NSFW, and link preferences", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ success: true }), { status: 200 }),
+        ),
+    );
+    await validateSession();
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "success",
+      data: {
+        local_user_view: {
+          local_user: {
+            show_avatars: false,
+            show_media: false,
+            show_nsfw: false,
+            blur_nsfw: false,
+            open_links_in_new_tab: true,
+            show_bot_accounts: true,
+            collapse_bot_comments: true,
+            show_score: false,
+            show_upvotes: false,
+            show_downvotes: "hide",
+          },
+        },
+      },
+    } as never);
+    await loadCurrentUser();
+
+    const sensitiveDiscussion = {
+      ...discussion,
+      post: {
+        ...discussion.post,
+        post_view: {
+          ...discussion.post.post_view,
+          post: { ...discussion.post.post_view.post, nsfw: true },
+          community: { ...discussion.post.post_view.community, nsfw: false },
+        },
+      },
+      comments: {
+        ...discussion.comments,
+        items: [
+          discussion.comments.items[0],
+          {
+            ...discussion.comments.items[1],
+            creator: {
+              ...discussion.comments.items[1].creator,
+              bot_account: true,
+            },
+          },
+        ],
+      },
+    };
+    const { app, host, router } = await mount(sensitiveDiscussion);
+    expect(host.textContent).not.toContain("Post body");
+    expect(host.querySelector("video, audio, iframe, .post-image")).toBeNull();
+    const revealButton = Array.from(host.querySelectorAll("button")).find(
+      button => button.textContent?.includes("Show NSFW content"),
+    );
+    expect(revealButton).toBeDefined();
+    revealButton?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Post body"));
+    expect(host.textContent).not.toContain("Nested reply");
+    const showBotComment = Array.from(host.querySelectorAll("button")).find(
+      button => button.textContent?.includes("Show bot comment"),
+    );
+    expect(showBotComment).toBeDefined();
+    showBotComment?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Nested reply"));
+    expect(host.querySelector(".post-heading")?.textContent).not.toContain(
+      "points",
+    );
+    expect(
+      host.querySelector<HTMLAnchorElement>('a[href="https://example.test"]')
+        ?.target,
+    ).toBe("_blank");
     app.unmount();
     router.options.history.destroy();
   });
@@ -493,6 +589,70 @@ describe("post discussion", () => {
         comment_id: 12,
         distinguished: true,
       }),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("allows moderators to edit posts and admins to purge content with confirmation and a reason", async () => {
+    const modDiscussion = structuredClone(discussion) as any;
+    modDiscussion.post.post_view.can_mod = true;
+    modDiscussion.myUser.local_user_view.person.id = 99;
+    modDiscussion.myUser.local_user_view.local_user = { admin: true };
+    modDiscussion.comments.items[0].can_mod = true;
+    const purgeComment = vi
+      .spyOn(lemmyApi, "purgeComment")
+      .mockResolvedValue(success({ success: true }));
+    const purgePost = vi
+      .spyOn(lemmyApi, "purgePost")
+      .mockResolvedValue(success({ success: true }));
+    const { app, host, router } = await mount(modDiscussion);
+    expect(
+      Array.from(host.querySelectorAll("button")).some(
+        button => button.textContent?.trim() === "Edit as mod",
+      ),
+    ).toBe(true);
+    const reason = host.querySelector<HTMLInputElement>(
+      ".post-body .moderation-actions input, .post-body .moderation-actions textarea",
+    );
+    if (reason) {
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(reason, "spam investigation");
+      reason.dispatchEvent(new Event("input", { bubbles: true }));
+      reason.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    await nextTick();
+    const commentPurgeButton = Array.from(
+      host.querySelectorAll<HTMLButtonElement>(
+        "#comment-12 .moderation-actions button",
+      ),
+    ).find(button => button.textContent?.includes("Purge comment"));
+    commentPurgeButton?.click();
+    await vi.waitFor(() =>
+      expect(purgeComment).toHaveBeenCalledWith({
+        comment_id: 12,
+        reason: "spam investigation",
+      }),
+    );
+    const purgeButton = Array.from(host.querySelectorAll("button")).find(
+      button => button.textContent?.includes("Purge post"),
+    );
+    expect(purgeButton?.disabled).toBe(false);
+    dialog.mockResolvedValueOnce("cancel");
+    purgeButton?.click();
+    await vi.waitFor(() => expect(dialog).toHaveBeenCalledTimes(2));
+    expect(purgePost).not.toHaveBeenCalled();
+    purgeButton?.click();
+    await vi.waitFor(() =>
+      expect(purgePost).toHaveBeenCalledWith({
+        post_id: 11,
+        reason: "spam investigation",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe("/c/news"),
     );
     app.unmount();
     router.options.history.destroy();

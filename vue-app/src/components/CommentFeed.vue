@@ -1,7 +1,7 @@
 <template>
-  <div v-if="comments.length" class="comment-feed">
+  <div v-if="visibleComments.length" class="comment-feed">
     <SpacedVarCard
-      v-for="item in comments"
+      v-for="item in visibleComments"
       :key="item.comment.id"
       class="comment-card"
     >
@@ -39,35 +39,87 @@
           </div>
         </div>
       </template>
+      <var-button
+        v-if="isBotCommentCollapsed(item)"
+        type="default"
+        text
+        @click="revealBotComment(item.comment.id)"
+      >
+        {{ t("show", { defaultValue: "Show bot comment" }) }}
+      </var-button>
       <MarkdownContent
+        v-else
         class="markdown comment-content"
         :source="item.comment.content"
       />
-      <template #extra
-        ><RouterLink :to="`/post/${item.post.id}/${item.comment.id}`">{{
+      <FeedItemActions :item="item" />
+      <template #extra>
+        <RouterLink :to="`/post/${item.post.id}/${item.comment.id}`">{{
           t("view_discussion", { defaultValue: "View discussion" })
-        }}</RouterLink
-        ><span>
+        }}</RouterLink>
+        <span v-if="effectiveUserPreferences.show_scores">
           · {{ item.comment.score }}
           {{ t("points", { defaultValue: "points" }) }}</span
-        ></template
-      >
+        >
+        <span v-if="effectiveUserPreferences.show_upvotes">
+          · {{ item.comment.upvotes }}
+          {{
+            t("number_of_upvotes", {
+              count: item.comment.upvotes,
+              formattedCount: item.comment.upvotes,
+              defaultValue: "upvotes",
+            })
+          }}
+        </span>
+        <span v-if="shouldShowDownvotes(item.creator.id)">
+          · {{ item.comment.downvotes }}
+          {{
+            t("number_of_downvotes", {
+              count: item.comment.downvotes,
+              formattedCount: item.comment.downvotes,
+              defaultValue: "downvotes",
+            })
+          }}
+        </span>
+      </template>
     </SpacedVarCard>
   </div>
   <SpacedVarCard v-else
-    ><p>{{ emptyText }}</p></SpacedVarCard
+    ><p>{{ props.emptyText }}</p></SpacedVarCard
   >
 </template>
 
 <script setup lang="ts">
+import { computed, ref } from "vue";
 import type { CommentView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import MarkdownContent from "./MarkdownContent.vue";
+import FeedItemActions from "./FeedItemActions.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { personIdentity } from "../services/person";
+import {
+  effectiveUserPreferences,
+  shouldShowDownvotes,
+} from "../services/session";
 
-defineProps<{ comments: CommentView[]; emptyText: string }>();
+const props = defineProps<{ comments: CommentView[]; emptyText: string }>();
 const { formatDateTime, t } = useLocalization();
+const visibleComments = computed(() =>
+  effectiveUserPreferences.value.show_bot_accounts
+    ? props.comments
+    : props.comments.filter(item => !item.creator.bot_account),
+);
+const expandedBotComments = ref(new Set<number>());
+function isBotCommentCollapsed(item: CommentView) {
+  return (
+    item.creator.bot_account &&
+    effectiveUserPreferences.value.collapse_bot_comments &&
+    !expandedBotComments.value.has(item.comment.id)
+  );
+}
+function revealBotComment(commentId: number) {
+  expandedBotComments.value = new Set(expandedBotComments.value).add(commentId);
+}
 </script>
 
 <style scoped>

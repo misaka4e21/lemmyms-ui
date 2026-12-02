@@ -1,0 +1,104 @@
+<template>
+  <div v-if="isAdmin" class="vote-details">
+    <var-button type="default" text :disabled="loading" @click="toggle">
+      {{ t("votes", { defaultValue: "Votes" }) }}
+    </var-button>
+    <section
+      v-if="open"
+      class="vote-panel"
+      :aria-label="t('votes', { defaultValue: 'Votes' })"
+    >
+      <p v-if="error" role="alert">{{ error }}</p>
+      <p v-if="loading" role="status">
+        {{ t("loading", { defaultValue: "Loading votes…" }) }}
+      </p>
+      <ul v-else>
+        <li v-for="vote in page?.items ?? []" :key="vote.creator.id">
+          <RouterLink :to="`/u/${vote.creator.name}`">{{
+            vote.creator.display_name || vote.creator.name
+          }}</RouterLink>
+          <span :aria-label="vote.is_upvote ? t('upvote') : t('downvote')">{{
+            vote.is_upvote ? "▲" : "▼"
+          }}</span>
+        </li>
+      </ul>
+      <CursorPagination
+        :previous="page?.prev_page"
+        :next="page?.next_page"
+        @change="load"
+      />
+    </section>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import type { PagedResponse, VoteView } from "lemmy-js-client";
+import { RouterLink } from "vue-router";
+import CursorPagination from "./CursorPagination.vue";
+import { useLocalization } from "../composables/useLocalization";
+import { currentUser } from "../services/session";
+import { lemmyApi, requestError } from "../services/api";
+
+const props = defineProps<{ kind: "post" | "comment"; id: number }>();
+const { t } = useLocalization();
+const isAdmin = computed(
+  () => currentUser.value?.local_user_view.local_user.admin === true,
+);
+const open = ref(false);
+const loading = ref(false);
+const error = ref("");
+const page = ref<PagedResponse<VoteView>>();
+async function load(cursor?: string) {
+  loading.value = true;
+  error.value = "";
+  try {
+    const result =
+      props.kind === "post"
+        ? await lemmyApi.listPostLikes({
+            post_id: props.id,
+            page_cursor: cursor,
+            limit: 20,
+          })
+        : await lemmyApi.listCommentLikes({
+            comment_id: props.id,
+            page_cursor: cursor,
+            limit: 20,
+          });
+    if (result.state !== "success") throw requestError(result);
+    page.value = result.data;
+  } catch (cause) {
+    error.value =
+      cause instanceof Error ? cause.message : "Unable to load vote details.";
+  } finally {
+    loading.value = false;
+  }
+}
+function toggle() {
+  open.value = !open.value;
+  if (open.value) void load();
+}
+</script>
+
+<style scoped>
+.vote-panel {
+  display: grid;
+  gap: 0.5rem;
+  min-width: min(100%, 20rem);
+  padding: 0.75rem;
+  background: var(--color-surface-container-low);
+  border-radius: 0.5rem;
+}
+.vote-panel ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vote-panel li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+</style>

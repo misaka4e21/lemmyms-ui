@@ -41,6 +41,7 @@ import {
   loadRegistrationApplications,
   loadPostEmbed,
   loadAdminSettings,
+  loadLegalInformation,
 } from "./services/routeLoaders";
 
 const placeholder = () => import("./views/RoutePlaceholder.vue");
@@ -232,7 +233,12 @@ export const routeRecords: RouteRecordRaw[] = [
     component: () => import("./views/Instances.vue"),
     meta: { load: loadInstances },
   },
-  { path: "/legal", name: "legal", component: placeholder },
+  {
+    path: "/legal",
+    name: "legal",
+    component: () => import("./views/LegalInformation.vue"),
+    meta: { load: loadLegalInformation },
+  },
   {
     path: "/activitypub/externalInteraction",
     name: "external-interaction",
@@ -277,10 +283,7 @@ function nextCursor(value: unknown): string | undefined {
   return undefined;
 }
 
-function mergeCursorPages(
-  previous: unknown,
-  next: unknown,
-): unknown {
+function mergeCursorPages(previous: unknown, next: unknown): unknown {
   if (!isRecord(previous) || !isRecord(next)) return next;
 
   const isPagedResponse =
@@ -376,10 +379,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     routes: routeRecords,
     scrollBehavior: (to, from, savedPosition) => {
       if (savedPosition) return savedPosition;
-      if (
-        sameRouteFilters(from, to) &&
-        from.query.cursor !== to.query.cursor
-      ) {
+      if (sameRouteFilters(from, to) && from.query.cursor !== to.query.cursor) {
         return false;
       }
       return { top: 0 };

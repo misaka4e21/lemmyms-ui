@@ -1,6 +1,7 @@
 import { computed, shallowRef } from "vue";
 import type { MyUserInfo } from "lemmy-js-client";
 
+import { sharedSiteSettings } from "./site";
 import {
   ApiError,
   apiFetch,
@@ -22,6 +23,65 @@ export const sessionState = computed(() => state.value);
 export const isAuthenticated = computed(() => state.value === "authenticated");
 export const currentUser = computed(() => user.value);
 export const currentUserStatus = computed(() => userStatus.value);
+
+/**
+ * Effective account preferences are derived from the current session instead
+ * of being copied into a second cache. Replacing or clearing the session user
+ * therefore immediately replaces the preferences too.
+ */
+export const effectiveUserPreferences = computed(() => {
+  const localUser = user.value?.local_user_view.local_user;
+  return {
+    show_avatars: localUser?.show_avatars ?? true,
+    show_media: localUser?.show_media ?? true,
+    show_nsfw: localUser?.show_nsfw ?? false,
+    blur_nsfw: localUser?.blur_nsfw ?? false,
+    low_bandwidth_mode: localUser?.low_bandwidth_mode ?? "auto",
+    animated_images_enabled: localUser?.animated_images_enabled ?? false,
+    show_bot_accounts: localUser?.show_bot_accounts ?? false,
+    collapse_bot_comments: localUser?.collapse_bot_comments ?? false,
+    show_scores: localUser?.show_score ?? true,
+    show_upvotes: localUser?.show_upvotes ?? true,
+    show_downvotes: localUser?.show_downvotes ?? "show",
+    show_upvote_percentage: localUser?.show_upvote_percentage ?? true,
+    auto_mark_fetched_posts_as_read:
+      localUser?.auto_mark_fetched_posts_as_read ?? false,
+    open_links_in_new_tab: localUser?.open_links_in_new_tab ?? false,
+    default_listing_type:
+      localUser?.default_listing_type ??
+      sharedSiteSettings.value?.default_post_listing_type ??
+      "local",
+    post_listing_mode:
+      localUser?.post_listing_mode ??
+      sharedSiteSettings.value?.default_post_listing_mode ??
+      "list",
+  };
+});
+
+export function shouldShowDownvotes(creatorId: number) {
+  const preference = effectiveUserPreferences.value.show_downvotes;
+  return (
+    preference === "show" ||
+    (preference === "show_for_others" &&
+      user.value?.local_user_view.person.id !== creatorId)
+  );
+}
+
+export function updateCurrentUserSettings(
+  settings: Partial<MyUserInfo["local_user_view"]["local_user"]>,
+) {
+  if (!user.value) return;
+  user.value = {
+    ...user.value,
+    local_user_view: {
+      ...user.value.local_user_view,
+      local_user: {
+        ...user.value.local_user_view.local_user,
+        ...settings,
+      },
+    },
+  };
+}
 
 export async function loadCurrentUser(): Promise<MyUserInfo | undefined> {
   if (userStatus.value === "authenticated") return user.value;

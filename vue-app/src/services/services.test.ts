@@ -5,12 +5,23 @@ import { apiFetch, apiSend, lemmyApi, loginWithCookie } from "./api";
 import { createLocalization, getSiteLanguageName } from "./localization";
 import { renderMarkdown, renderMarkdownWithoutImages } from "./markdown";
 import { getPreference, setPreference } from "./preferences";
-import { login, validateSession } from "./session";
+import {
+  clearSession,
+  currentUserStatus,
+  effectiveUserPreferences,
+  loadCurrentUser,
+  login,
+  logout,
+  validateSession,
+} from "./session";
+import { setSharedSiteSettings } from "./site";
 
 describe("Vue service adapters", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     window.localStorage.clear();
+    clearSession();
+    setSharedSiteSettings(undefined);
   });
 
   it("uses the same-origin API and includes browser-managed credentials", async () => {
@@ -33,20 +44,21 @@ describe("Vue service adapters", () => {
   });
 
   it("keeps lowercase enum values for the Lemmy v4 API", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ items: [], next_page: null }), {
-          status: 200,
-        }),
-      );
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ items: [], next_page: null }), {
+        status: 200,
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(
       lemmyApi.getPosts({ type_: "local", sort: "new" }),
     ).resolves.toMatchObject({ state: "success" });
 
-    const requestUrl = new URL(String(fetchMock.mock.calls[0][0]), window.location.href);
+    const requestUrl = new URL(
+      String(fetchMock.mock.calls[0][0]),
+      window.location.href,
+    );
     expect(requestUrl.pathname).toBe("/api/v4/post/list");
     expect(requestUrl.searchParams.get("type_")).toBe("local");
     expect(requestUrl.searchParams.get("sort")).toBe("new");
@@ -71,6 +83,77 @@ describe("Vue service adapters", () => {
       "/api/v4/account/validate_auth",
       "/api/v4/account/validate_auth",
     ]);
+  });
+
+  it("derives preferences from the loaded account and resets them on logout and account change", async () => {
+    setSharedSiteSettings({
+      default_post_listing_type: "subscribed",
+      default_post_listing_mode: "card",
+    });
+    expect(effectiveUserPreferences.value).toMatchObject({
+      show_avatars: true,
+      show_nsfw: false,
+      default_listing_type: "subscribed",
+      post_listing_mode: "card",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ success: true }), { status: 200 }),
+        ),
+    );
+    await validateSession();
+
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValueOnce({
+      state: "success",
+      data: {
+        local_user_view: {
+          local_user: {
+            show_avatars: false,
+            show_nsfw: true,
+            default_listing_type: "all",
+            post_listing_mode: "small_card",
+            auto_mark_fetched_posts_as_read: true,
+          },
+        },
+      },
+    } as never);
+    await validateSession();
+    await loadCurrentUser();
+    expect(currentUserStatus.value).toBe("authenticated");
+    expect(effectiveUserPreferences.value).toMatchObject({
+      show_avatars: false,
+      show_nsfw: true,
+      default_listing_type: "all",
+      post_listing_mode: "small_card",
+      auto_mark_fetched_posts_as_read: true,
+    });
+
+    vi.spyOn(lemmyApi, "logout").mockResolvedValue({
+      state: "success",
+    } as never);
+    await logout();
+    expect(currentUserStatus.value).toBe("anonymous");
+    expect(effectiveUserPreferences.value).toMatchObject({
+      show_avatars: true,
+      show_nsfw: false,
+      default_listing_type: "subscribed",
+      post_listing_mode: "card",
+    });
+
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValueOnce({
+      state: "success",
+      data: {
+        local_user_view: {
+          local_user: { show_avatars: true, show_nsfw: false },
+        },
+      },
+    } as never);
+    await loadCurrentUser();
+    expect(effectiveUserPreferences.value.show_avatars).toBe(true);
+    expect(effectiveUserPreferences.value.show_nsfw).toBe(false);
   });
 
   it("uses the cookie-setting login compatibility route without exposing a token", async () => {
@@ -179,7 +262,9 @@ describe("Vue service adapters", () => {
     ];
     expect(getSiteLanguageName("en", siteLanguages)).toBe("English");
     expect(getSiteLanguageName("zh-TW", siteLanguages)).toBe("Chinese");
-    expect(getSiteLanguageName("pt_BR", siteLanguages)).toBe("Portuguese (Brazil)");
+    expect(getSiteLanguageName("pt_BR", siteLanguages)).toBe(
+      "Portuguese (Brazil)",
+    );
     expect(getSiteLanguageName("ja", siteLanguages)).toBe("ja");
   });
 

@@ -1,8 +1,8 @@
 <template>
-  <span class="varlet-image-viewer">
+  <span v-if="shouldRender" class="varlet-image-viewer">
     <var-image
       class="content-image"
-      :class="className"
+      :class="[className, { 'content-image-blurred': isBlurred }]"
       :src="src"
       :alt="alt"
       :title="title"
@@ -12,7 +12,7 @@
       :radius="radius"
       :loading="loading"
       :lazy="lazy"
-      @click="previewOpen = true"
+      @click="openImage"
       @error="emit('error', $event)"
     />
     <var-image-preview
@@ -26,6 +26,8 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
+import { effectiveUserPreferences } from "../services/session";
+import { adultConsentRequired } from "../services/consent";
 
 const props = withDefaults(
   defineProps<{
@@ -38,6 +40,7 @@ const props = withDefaults(
     width?: string | number;
     height?: string | number;
     radius?: string | number;
+    sensitive?: boolean;
     loading?: string;
     lazy?: boolean;
   }>(),
@@ -45,16 +48,51 @@ const props = withDefaults(
     fit: "contain",
     loading: "lazy",
     lazy: true,
+    sensitive: false,
   },
 );
 const emit = defineEmits<{ error: [event: Event] }>();
 
 const previewOpen = ref(false);
+const imageRevealed = ref(false);
+const shouldRender = computed(() => {
+  const preferences = effectiveUserPreferences.value;
+  return (
+    preferences.show_media &&
+    !adultConsentRequired.value &&
+    (preferences.animated_images_enabled ||
+      (!isAnimatedImage(props.src) && !isAnimatedImage(props.previewSrc ?? "")))
+  );
+});
+const isBlurred = computed(
+  () =>
+    props.sensitive &&
+    effectiveUserPreferences.value.show_nsfw &&
+    effectiveUserPreferences.value.blur_nsfw &&
+    !imageRevealed.value,
+);
 const resolvedPreviewSrc = computed(() =>
   props.previewSrc && isImageSource(props.previewSrc)
     ? props.previewSrc
     : props.src,
 );
+
+function openImage() {
+  if (isBlurred.value) {
+    imageRevealed.value = true;
+    return;
+  }
+  previewOpen.value = true;
+}
+
+function isAnimatedImage(source: string) {
+  if (!source) return false;
+  try {
+    return /\.gif$/i.test(new URL(source, window.location.href).pathname);
+  } catch {
+    return /\.gif(?:[?#]|$)/i.test(source);
+  }
+}
 
 function isImageSource(source: string) {
   if (source.startsWith("data:image/")) return true;
@@ -76,6 +114,9 @@ function isImageSource(source: string) {
   max-width: 100%;
   max-height: 40rem;
   vertical-align: middle;
+}
+.content-image-blurred {
+  filter: blur(1rem);
 }
 .varlet-image-viewer {
   display: inline-block;

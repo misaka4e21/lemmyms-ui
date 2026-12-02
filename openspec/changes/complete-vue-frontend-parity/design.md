@@ -27,6 +27,8 @@ Use the typed client operations already used by the legacy frontend, check role 
 
 Expose reactive effective preferences from the shared account state, with explicit defaults for anonymous users. Apply them at the shared feed, image, comment, vote, and link rendering boundaries. Define precedence for an explicit local listing selection and the saved account default, and reset account-specific state on logout or account change. Scattered per-page reads would make the same preference behave differently between routes.
 
+Keep `low_bandwidth_mode` as an account setting that is saved and displayed, matching the legacy frontend. The legacy frontend does not use this value to change media requests or rendering, so this change does not add that behavior.
+
 ### Preserve consent and legal behavior
 
 Load the site warning in the shell and require consent before covered content is displayed, using the legacy consent persistence and secure-cookie behavior. Render legal information from site data using the existing safe Markdown renderer. Reuse existing loading and error patterns rather than inferring missing configuration.

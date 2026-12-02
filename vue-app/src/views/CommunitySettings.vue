@@ -104,6 +104,14 @@
         community.community.deleted ? t("restore") : t("delete")
       }}</var-button
     >
+    <CommunityModeratorManagement
+      v-if="community?.can_mod && data?.community"
+      :community="data.community"
+    />
+    <CommunityTagManagement
+      v-if="community?.can_mod && data?.community"
+      :community="data.community"
+    />
   </section>
 </template>
 
@@ -117,6 +125,8 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import ImageUploadPicker from "../components/ImageUploadPicker.vue";
+import CommunityModeratorManagement from "../components/CommunityModeratorManagement.vue";
+import CommunityTagManagement from "../components/CommunityTagManagement.vue";
 import type { ImageUploadFile } from "../components/image-upload";
 import LocalizedButton from "../components/LocalizedButton.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";

@@ -466,6 +466,10 @@ export async function loadAuthSite() {
   return dataOf(lemmyApi.getSite());
 }
 
+export async function loadLegalInformation() {
+  return dataOf(lemmyApi.getSite());
+}
+
 export async function loadSetupOptions() {
   const site = await dataOf(lemmyApi.getSite());
   const myUser = await dataOf(lemmyApi.getMyUser()).catch(() => undefined);

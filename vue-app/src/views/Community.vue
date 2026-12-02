@@ -10,6 +10,7 @@
       </div>
       <div class="header-actions">
         <CommunityFollowButton :community="community" />
+        <CommunityActions :community="community" />
         <RouterLink v-if="community.can_mod" :to="`${route.path}/settings`">{{
           t("settings")
         }}</RouterLink>
@@ -175,6 +176,7 @@ import type {
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
 import CommunityFollowButton from "../components/CommunityFollowButton.vue";
+import CommunityActions from "../components/CommunityActions.vue";
 import CommentFeed from "../components/CommentFeed.vue";
 import PostFeed from "../components/PostFeed.vue";
 import { useLocalization } from "../composables/useLocalization";

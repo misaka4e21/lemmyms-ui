@@ -42,10 +42,74 @@
               : t("block", { defaultValue: "Block" })
           }}</var-button
         >
-        <RouterLink v-if="isMe" to="/settings"><var-button>{{ t("settings") }}</var-button></RouterLink>
+        <RouterLink v-if="isMe" to="/settings"
+          ><var-button>{{ t("settings") }}</var-button></RouterLink
+        >
         <var-button type="default" @click="openRssFeed">RSS</var-button>
       </div>
     </header>
+    <SpacedVarCard v-if="myUser && !isMe" class="profile-admin-actions">
+      <form class="action-form" @submit.prevent="savePersonNote">
+        <label
+          >{{ t("create_user_note", { defaultValue: "Note about this user" }) }}
+          <var-input
+            v-model="personNote"
+            :aria-label="
+              t('create_user_note', { defaultValue: 'Note about this user' })
+            "
+          />
+        </label>
+        <var-button type="primary" native-type="submit" :disabled="busy">{{
+          t("save", { defaultValue: "Save note" })
+        }}</var-button>
+      </form>
+      <div v-if="myUser.local_user_view.local_user.admin" class="action-form">
+        <div class="profile-actions">
+          <var-button
+            type="primary"
+            :disabled="busy"
+            @click="toggleAdministrator"
+          >
+            {{
+              t(
+                profile.person_view.is_admin
+                  ? "remove_as_admin"
+                  : "appoint_as_admin",
+                {
+                  defaultValue: profile.person_view.is_admin
+                    ? "Remove administrator"
+                    : "Make administrator",
+                },
+              )
+            }}
+          </var-button>
+        </div>
+        <form
+          v-if="!profile.person_view.is_admin"
+          class="action-form"
+          @submit.prevent="purgePerson"
+        >
+          <label
+            >{{ t("reason", { defaultValue: "Reason" }) }}
+            <var-input
+              v-model="purgeReason"
+              :aria-label="
+                t('purge_user_reason', { defaultValue: 'Purge reason' })
+              "
+            />
+          </label>
+          <var-button
+            type="danger"
+            native-type="submit"
+            :disabled="busy || !purgeReason.trim()"
+          >
+            {{ t("purge_user", { defaultValue: "Purge user" }) }}
+          </var-button>
+        </form>
+      </div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-if="adminNotice" role="status">{{ adminNotice }}</p>
+    </SpacedVarCard>
     <SpacedVarCard v-if="profile.person_view.person.bio" class="bio">
       <MarkdownContent
         class="markdown"
@@ -64,9 +128,9 @@
       <SpacedVarCard
         ><strong
           ><time :datetime="profile.person_view.person.published_at">{{
-          formatDateTime(profile.person_view.person.published_at, {
-            dateStyle: "medium",
-          })
+            formatDateTime(profile.person_view.person.published_at, {
+              dateStyle: "medium",
+            })
           }}</time></strong
         ><span>{{
           t("joined", { defaultValue: "Joined" })
@@ -144,8 +208,7 @@
         :comments="comments"
         :empty-text="t('no_comments', { defaultValue: 'No comments found.' })"
       />
-      <SpacedVarCard
-        v-if="!posts.length && !comments.length && !uploads.length"
+      <SpacedVarCard v-if="!posts.length && !comments.length && !uploads.length"
         ><p>
           {{ t("no_content", { defaultValue: "No content found." }) }}
         </p></SpacedVarCard
@@ -178,10 +241,12 @@ import LocalizedSelect from "../components/LocalizedSelect.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import PostFeed from "../components/PostFeed.vue";
 import VarletImage from "../components/VarletImage.vue";
+import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
 import { pictrsThumbnail } from "../services/markdown";
+import { confirmWithVarlet } from "../services/confirmation";
 
 type ProfileData = {
   person: GetPersonDetailsResponse;
@@ -220,6 +285,9 @@ const blocked = ref(
 );
 const busy = ref(false);
 const error = ref("");
+const personNote = ref("");
+const purgeReason = ref("");
+const adminNotice = ref("");
 watch(
   profile,
   value => {
@@ -248,8 +316,7 @@ function sendMessage() {
 }
 function openRssFeed() {
   const name = profile.value?.person_view.person.name;
-  if (name)
-    window.location.assign(`/feeds/u/${encodeURIComponent(name)}.xml`);
+  if (name) window.location.assign(`/feeds/u/${encodeURIComponent(name)}.xml`);
 }
 function setQuery(key: string, next: string | number | Array<string | number>) {
   if (typeof next === "string" || typeof next === "number")
@@ -274,6 +341,84 @@ async function toggleBlock() {
         : t("action_failed", {
             defaultValue: "Unable to update block settings.",
           });
+  } finally {
+    busy.value = false;
+  }
+}
+async function savePersonNote() {
+  const person = profile.value?.person_view.person;
+  if (!person) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const result = await lemmyApi.notePerson({
+      person_id: person.id,
+      note: personNote.value,
+    });
+    if (result.state !== "success") throw requestError(result);
+    adminNotice.value = t("user_note_saved", {
+      defaultValue: "User note saved.",
+    });
+  } catch (cause) {
+    error.value =
+      cause instanceof Error ? cause.message : "Unable to save user note.";
+  } finally {
+    busy.value = false;
+  }
+}
+async function toggleAdministrator() {
+  const person = profile.value?.person_view.person;
+  if (!person || !myUser.value?.local_user_view.local_user.admin) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const result = await lemmyApi.addAdmin({
+      person_id: person.id,
+      added: !profile.value!.person_view.is_admin,
+    });
+    if (result.state !== "success") throw requestError(result);
+    profile.value!.person_view.is_admin = !profile.value!.person_view.is_admin;
+    adminNotice.value = t("admin_membership_updated", {
+      defaultValue: "Administrator membership updated.",
+    });
+  } catch (cause) {
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : "Unable to update administrator membership.";
+  } finally {
+    busy.value = false;
+  }
+}
+async function purgePerson() {
+  const person = profile.value?.person_view.person;
+  if (
+    !person ||
+    !myUser.value?.local_user_view.local_user.admin ||
+    !purgeReason.value.trim()
+  )
+    return;
+  const confirmed = await confirmWithVarlet(
+    t("purge_person_confirm", {
+      defaultValue: `Permanently purge ${person.name} and their content?`,
+      name: person.name,
+    }),
+    t("purge", { defaultValue: "Purge" }),
+    t("cancel", { defaultValue: "Cancel" }),
+  );
+  if (!confirmed) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const result = await lemmyApi.purgePerson({
+      person_id: person.id,
+      reason: purgeReason.value.trim(),
+    });
+    if (result.state !== "success") throw requestError(result);
+    await router.replace("/");
+  } catch (cause) {
+    error.value =
+      cause instanceof Error ? cause.message : "Unable to purge user.";
   } finally {
     busy.value = false;
   }
@@ -321,6 +466,15 @@ h1 {
   flex-wrap: wrap;
   gap: 0.75rem;
   align-items: center;
+}
+.profile-admin-actions,
+.action-form {
+  display: grid;
+  gap: 0.75rem;
+}
+.action-form label {
+  display: grid;
+  gap: 0.4rem;
 }
 .stats {
   display: grid;

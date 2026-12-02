@@ -46,6 +46,15 @@
         "
       >
         <var-tab name="site">{{ t("site", { defaultValue: "Site" }) }}</var-tab>
+        <var-tab name="users">{{
+          t("users", { defaultValue: "Users" })
+        }}</var-tab>
+        <var-tab name="media">{{
+          t("uploads", { defaultValue: "Media" })
+        }}</var-tab>
+        <var-tab name="taglines">{{
+          t("taglines", { defaultValue: "Taglines" })
+        }}</var-tab>
         <var-tab name="rate-limits">{{
           t("rate_limiting", { defaultValue: "Rate limits" })
         }}</var-tab>
@@ -538,6 +547,21 @@
         </SpacedVarCard>
       </div>
 
+      <div v-show="activeTab === 'users'" class="settings-tab-panel">
+        <SiteUserManagement
+          :initial-admins="admins"
+          @admins-updated="admins = $event"
+        />
+      </div>
+
+      <div v-show="activeTab === 'media'" class="settings-tab-panel">
+        <SiteMediaManagement />
+      </div>
+
+      <div v-show="activeTab === 'taglines'" class="settings-tab-panel">
+        <SiteTaglineManagement />
+      </div>
+
       <div v-show="activeTab === 'rate-limits'" class="settings-tab-panel">
         <SpacedVarCard
           v-if="rateLimits.length"
@@ -929,6 +953,7 @@ import type {
   ListCustomEmojisResponse,
   MyUserInfo,
   PagedResponse,
+  PersonView,
 } from "lemmy-js-client";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -938,6 +963,9 @@ import ImageUploadPicker from "../components/ImageUploadPicker.vue";
 import VarletImage from "../components/VarletImage.vue";
 import type { ImageUploadFile } from "../components/image-upload";
 import { uploadImage } from "../services/media";
+import SiteUserManagement from "../components/SiteUserManagement.vue";
+import SiteMediaManagement from "../components/SiteMediaManagement.vue";
+import SiteTaglineManagement from "../components/SiteTaglineManagement.vue";
 
 type AdminData = {
   site: GetSiteResponse;
@@ -948,6 +976,7 @@ type AdminData = {
 const { data } = useRouteData<AdminData>();
 const { t } = useLocalization();
 const site = computed(() => data.value?.site.site_view);
+const admins = ref<PersonView[]>(data.value?.site.admins ?? []);
 const accountResolved = computed(
   () =>
     currentUserStatus.value === "authenticated" ||

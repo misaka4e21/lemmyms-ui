@@ -1,21 +1,35 @@
 import { computed, ref } from "vue";
-import { getPreference, setPreference } from "../services/preferences";
+import { effectiveUserPreferences } from "../services/session";
+import { setPreference } from "../services/preferences";
 
 export type PostListingMode = "list" | "card" | "small_card";
 
-const mode = ref<PostListingMode>(readMode());
+const modeOverride = ref<PostListingMode | undefined>(readModeOverride());
 
-function readMode(): PostListingMode {
-  const saved = getPreference("postListingMode", "list");
-  return saved === "card" || saved === "small_card" ? saved : "list";
+function isPostListingMode(
+  value: string | undefined,
+): value is PostListingMode {
+  return value === "list" || value === "card" || value === "small_card";
+}
+
+function readModeOverride(): PostListingMode | undefined {
+  if (typeof window === "undefined") return undefined;
+  const saved = window.localStorage.getItem("postListingMode") ?? undefined;
+  return isPostListingMode(saved) ? saved : undefined;
 }
 
 export function usePostListingMode() {
+  const mode = computed<PostListingMode>(() => {
+    if (modeOverride.value) return modeOverride.value;
+    const saved = effectiveUserPreferences.value.post_listing_mode;
+    return isPostListingMode(saved) ? saved : "list";
+  });
+
   function setMode(value: string) {
-    if (value !== "list" && value !== "card" && value !== "small_card") return;
-    mode.value = value;
+    if (!isPostListingMode(value)) return;
+    modeOverride.value = value;
     setPreference("postListingMode", value);
   }
 
-  return { mode: computed(() => mode.value), setMode };
+  return { mode, setMode };
 }

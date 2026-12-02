@@ -241,8 +241,10 @@ describe("site administration settings", () => {
 
     expect(host.querySelector("#site-settings")).not.toBeNull();
     expect(host.querySelector("#rate-limits")).not.toBeNull();
-    const forms = host.querySelectorAll("form");
-    forms[0].dispatchEvent(
+    const siteForm = host.querySelector<HTMLFormElement>("#site-settings form");
+    const rateLimitForm =
+      host.querySelector<HTMLFormElement>("#rate-limits form");
+    siteForm?.dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
     );
     await vi.waitFor(() =>
@@ -255,13 +257,13 @@ describe("site administration settings", () => {
     ) as HTMLButtonElement | null;
     expect(iconRemoveButton).not.toBeNull();
     iconRemoveButton?.click();
-    forms[0].dispatchEvent(
+    siteForm?.dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
     );
     await vi.waitFor(() => expect(deleteSiteIcon).toHaveBeenCalledOnce());
     expect(deleteSiteBanner).not.toHaveBeenCalled();
 
-    forms[1].dispatchEvent(
+    rateLimitForm?.dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
     );
     await vi.waitFor(() =>
@@ -273,12 +275,10 @@ describe("site administration settings", () => {
       ),
     );
     const findButton = (label: string, index = 0) =>
-      Array.from(host.querySelectorAll("button"))
-        .filter(button => button.textContent?.includes(label))
-        [index];
-    await vi.waitFor(() =>
-      expect(findButton("Unblock")?.disabled).toBe(false),
-    );
+      Array.from(host.querySelectorAll("button")).filter(button =>
+        button.textContent?.includes(label),
+      )[index];
+    await vi.waitFor(() => expect(findButton("Unblock")?.disabled).toBe(false));
     findButton("Unblock")?.click();
     await vi.waitFor(() =>
       expect(blockInstance).toHaveBeenCalledWith(
@@ -294,12 +294,12 @@ describe("site administration settings", () => {
         expect.objectContaining({ instance: "allowed.example", allow: false }),
       ),
     );
-    await vi.waitFor(() =>
-      expect(findButton("Edit")?.disabled).toBe(false),
-    );
+    await vi.waitFor(() => expect(findButton("Edit")?.disabled).toBe(false));
     findButton("Edit")?.click();
-    const emojiForm = host.querySelectorAll("form")[3];
-    emojiForm.dispatchEvent(
+    const emojiForm = host.querySelector<HTMLFormElement>(
+      "#custom-emojis form",
+    );
+    emojiForm?.dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
     );
     await vi.waitFor(() =>
@@ -311,19 +311,17 @@ describe("site administration settings", () => {
         }),
       ),
     );
-    await vi.waitFor(() =>
-      expect(findButton("Delete")?.disabled).toBe(false),
-    );
+    await vi.waitFor(() => expect(findButton("Delete")?.disabled).toBe(false));
     findButton("Delete")?.click();
     await vi.waitFor(() =>
       expect(deleteEmoji).toHaveBeenCalledWith({ id: 12 }),
     );
-    await vi.waitFor(() =>
-      expect(findButton("Edit")?.disabled).toBe(false),
-    );
+    await vi.waitFor(() => expect(findButton("Edit")?.disabled).toBe(false));
     findButton("Edit")?.click();
-    const oauthForm = host.querySelectorAll("form")[4];
-    oauthForm.dispatchEvent(
+    const oauthForm = host.querySelector<HTMLFormElement>(
+      "#oauth-providers form",
+    );
+    oauthForm?.dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
     );
     await vi.waitFor(() =>
@@ -335,9 +333,7 @@ describe("site administration settings", () => {
         }),
       ),
     );
-    await vi.waitFor(() =>
-      expect(findButton("Delete")?.disabled).toBe(false),
-    );
+    await vi.waitFor(() => expect(findButton("Delete")?.disabled).toBe(false));
     findButton("Delete")?.click();
     await vi.waitFor(() =>
       expect(deleteOAuthProvider).toHaveBeenCalledWith({ id: 20 }),
@@ -346,7 +342,7 @@ describe("site administration settings", () => {
       state: "failed",
       err: new Error("Site settings were rejected"),
     } as never);
-    forms[0].dispatchEvent(
+    siteForm?.dispatchEvent(
       new Event("submit", { bubbles: true, cancelable: true }),
     );
     await vi.waitFor(() =>

@@ -1,9 +1,10 @@
 <template>
-  <RouterView v-if="route.meta.embed" />
+  <RouterView v-if="route.meta.embed && !adultConsentRequired" />
+  <AdultConsentGate v-else-if="adultConsentRequired" />
   <div v-else class="app-shell">
     <a class="skip-link" href="#main-content" @click.prevent="focusMain">{{
       t("jump_to_content", { defaultValue: "Skip to content" })
-    }}</a>
+      }}</a>
     <header class="topbar" role="banner">
       <var-app-bar class="topbar-bar" type="surface" :elevation="4">
         <template #left>
@@ -17,7 +18,7 @@
             <var-space>
               <img v-if="brandIcon" class="brand-icon" :src="brandIcon" alt="site logo"
                 @error="brandIconFailed = true" />
-              <span style="vertical-align: middle;">{{ brandName }}</span>
+              <span style="vertical-align: middle">{{ brandName }}</span>
             </var-space>
           </RouterLink>
         </template>
@@ -33,13 +34,15 @@
             <template v-if="myUser">
               <NotificationMenu :unread-count="unreadCount" />
               <var-space align="center" size="mini">
-                <var-button type="default" text @click="router.push(`/u/${myUser.local_user_view.person.name}`)" round
-                  class="topbar-icon-button">
+                <var-button type="default" text @click="
+                  router.push(`/u/${myUser.local_user_view.person.name}`)
+                  " round class="topbar-icon-button">
                   <UserAvatar :src="myUser.local_user_view.person.avatar"
                     :text="myUser.local_user_view.person.name.slice(0, 1)" size="mini" />
                 </var-button>
-                <var-button class="account-link" type="default" text
-                  @click="router.push(`/u/${myUser.local_user_view.person.name}`)">
+                <var-button class="account-link" type="default" text @click="
+                  router.push(`/u/${myUser.local_user_view.person.name}`)
+                  ">
                   {{ myUser.local_user_view.person.name }}
                 </var-button>
               </var-space>
@@ -57,7 +60,7 @@
             })
               " />
             <var-button v-else-if="currentUserStatus === 'anonymous'" class="account-link" type="default" text
-              @click="router.push('/login')" round>{{ t("login", { defaultValue: "Log in" }) }}</var-button>
+              @click="router.push('/login')">{{ t("login", { defaultValue: "Log in" }) }}</var-button>
           </div>
         </template>
       </var-app-bar>
@@ -114,6 +117,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 
 import { useLocalization } from "./composables/useLocalization";
 import LocalizedButton from "./components/LocalizedButton.vue";
+import AdultConsentGate from "./components/AdultConsentGate.vue";
 import VarletImage from "./components/VarletImage.vue";
 import ThemeToggle from "./components/ThemeToggle.vue";
 import NotificationMenu from "./components/NotificationMenu.vue";
@@ -134,6 +138,8 @@ import {
   loadCurrentUser,
   logout,
 } from "./services/session";
+import { setSharedSiteSettings, sharedSiteSettings } from "./services/site";
+import { adultConsentRequired } from "./services/consent";
 import { applyTheme } from "./services/theme";
 
 const route = useRoute();
@@ -156,7 +162,7 @@ const routeViewKey = computed(() => {
   delete query.cursor;
   return router.resolve({ path: route.path, query, hash: route.hash }).fullPath;
 });
-const localSite = ref<any>();
+const localSite = sharedSiteSettings;
 const siteIdentity = ref<{ name?: string | null; icon?: string | null }>();
 const brandIconFailed = ref(false);
 const brandName = computed(() => siteIdentity.value?.name?.trim() || "LemmyMS");
@@ -164,18 +170,22 @@ const brandIcon = computed(() => {
   const icon = siteIdentity.value?.icon?.trim();
   return icon && !brandIconFailed.value ? icon : undefined;
 });
-watch(brandIcon, (icon) => {
-  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  if (!link) {
-    link = document.createElement("link");
-    link.rel = "icon";
-    document.head.append(link);
-  }
-  link.href = icon || "/assets/icons/favicon.svg";
-  link.type = icon?.toLowerCase().split("?")[0].endsWith(".svg")
-    ? "image/svg+xml"
-    : "image/png";
-}, { immediate: true });
+watch(
+  brandIcon,
+  icon => {
+    let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.append(link);
+    }
+    link.href = icon || "/assets/icons/favicon.svg";
+    link.type = icon?.toLowerCase().split("?")[0].endsWith(".svg")
+      ? "image/svg+xml"
+      : "image/png";
+  },
+  { immediate: true },
+);
 const routeTitle = computed(() => {
   const state = currentRouteState.value;
   if (state?.fullPath !== route.fullPath) return undefined;
@@ -218,10 +228,12 @@ const routeTitle = computed(() => {
   }
 });
 const unreadCount = ref(0);
-const languageOptions = computed(() => supportedLanguages.map(language => ({
-  label: language.name,
-  value: language.code,
-})));
+const languageOptions = computed(() =>
+  supportedLanguages.map(language => ({
+    label: language.name,
+    value: language.code,
+  })),
+);
 const isAdmin = computed(() =>
   Boolean(myUser.value?.local_user_view.local_user.admin),
 );
@@ -403,7 +415,10 @@ async function loadShellData() {
   try {
     const site = await lemmyApi.getSite();
     if (site.state === "success") {
-      localSite.value = site.data.site_view.local_site;
+      setSharedSiteSettings({
+        ...site.data.site_view.local_site,
+        content_warning: site.data.site_view.site.content_warning,
+      });
       siteIdentity.value = site.data.site_view.site;
       brandIconFailed.value = false;
     }
@@ -443,14 +458,11 @@ async function signOut() {
   await router.push("/");
 }
 
-watch(
-  routeViewKey,
-  async () => {
-    await nextTick();
-    const heading = mainContent.value?.querySelector<HTMLElement>("h1");
-    (heading ?? mainContent.value)?.focus();
-  },
-);
+watch(routeViewKey, async () => {
+  await nextTick();
+  const heading = mainContent.value?.querySelector<HTMLElement>("h1");
+  (heading ?? mainContent.value)?.focus();
+});
 
 watch(
   () => route.path,

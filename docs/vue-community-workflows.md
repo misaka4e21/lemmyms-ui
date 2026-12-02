@@ -22,6 +22,23 @@ their controls while a request is pending. Successful content actions reload
 the current discussion from its route loader so the displayed state comes from
 the backend. Delete actions retain a confirmation prompt.
 
+## Restored moderation and feed actions
+
+Community settings include role-gated moderator appointment, removal, leaving
+the team, ownership transfer, and community tag management. Community pages
+provide authenticated community reports and administrator purge confirmation.
+Profile and discussion views expose the authorized user, post, and comment
+purge actions, moderator post editing, user notes, and administrator membership
+controls. Community and post pages include their notification controls.
+
+Feeds expose individual and bulk mark-as-read, vote and save actions, hide and
+report controls, person/community blocking, and applicable moderator controls
+for locking, removing, featuring, and distinguishing items. Vote details are
+available to administrators with pagination. Each action reports request
+failures and refreshes or updates state only after a successful response.
+`vue-parity-backend-verification.md` records the related legacy and client
+operation comparison and the limits of live backend verification.
+
 ## Verification
 
 Run the focused content checks with:
