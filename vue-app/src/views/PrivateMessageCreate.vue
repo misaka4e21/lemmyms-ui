@@ -15,16 +15,19 @@
       </template>
       <template #subtitle>{{ recipient.person_view.person.name }}</template>
       <form class="message-form" @submit.prevent="send">
-        <label>
-          {{ t("message", { defaultValue: "Message" }) }}
-          <var-input
-            v-model="content"
-            textarea
-            :autosize="{ minRows: 6, maxRows: 18 }"
-            maxlength="10000"
-            :disabled="busy"
-          />
-        </label>
+        <MarkdownEditor
+          :key="`private-message:${recipient.person_view.person.id}`"
+          v-model="content"
+          :label="t('message', { defaultValue: 'Message' })"
+          :context-key="`private-message:${recipient.person_view.person.id}`"
+          emoji-enabled
+          :disabled="busy"
+          :max-length="10000"
+          uploads-enabled
+          :upload-disabled="
+            data?.site?.site_view?.local_site?.image_upload_disabled ?? false
+          "
+        />
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <p v-if="sent" class="success" role="status">
           {{ t("message_sent", { defaultValue: "Your message was sent." }) }}
@@ -54,13 +57,19 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { GetPersonDetailsResponse } from "lemmy-js-client";
+import type {
+  GetPersonDetailsResponse,
+  GetSiteResponse,
+} from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
+import MarkdownEditor from "../components/MarkdownEditor.vue";
 
-const { data } = useRouteData<GetPersonDetailsResponse>();
+const { data } = useRouteData<
+  GetPersonDetailsResponse & { site?: GetSiteResponse }
+>();
 const { t } = useLocalization();
 const recipient = computed(() => data.value);
 const content = ref("");

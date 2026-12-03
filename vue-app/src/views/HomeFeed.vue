@@ -15,6 +15,32 @@
         @update:model-value="setMode(String($event))"
       />
     </header>
+    <SpacedVarCard
+      v-if="showDonationReminder"
+      class="donation-reminder"
+      role="status"
+    >
+      <template #title>{{
+        t("donation_dialog_title", { defaultValue: "Support Lemmy" })
+      }}</template>
+      <p>
+        {{
+          t("donation_dialog_message", {
+            defaultValue:
+              "If you enjoy Lemmy, consider supporting its development.",
+          })
+        }}
+      </p>
+      <p v-if="donationError" class="error" role="alert">{{ donationError }}</p>
+      <div class="donation-actions">
+        <var-button type="primary" @click="donate">{{
+          t("donation_dialog_button_donate", { defaultValue: "Donate" })
+        }}</var-button>
+        <var-button type="default" @click="dismissDonation">{{
+          t("donation_dialog_button_hide", { defaultValue: "Dismiss" })
+        }}</var-button>
+      </div>
+    </SpacedVarCard>
     <form class="filter-panel" @submit.prevent>
       <LocalizedSelect
         :label="t('listing_type', { defaultValue: 'Feed' })"
@@ -100,7 +126,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import type {
   CommentView,
   GetSiteResponse,
@@ -116,6 +142,11 @@ import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { usePostListingMode } from "../composables/usePostListingMode";
+import {
+  donationReminderEligible,
+  recordDonationReminderDismissal,
+} from "../services/donation";
+const donateLemmyUrl = "https://join-lemmy.org/donate";
 
 type HomeData = {
   site: GetSiteResponse;
@@ -127,6 +158,8 @@ type HomeData = {
 const { route, data, updateQuery, updateCursor } = useRouteData<HomeData>();
 const { t } = useLocalization();
 const { mode, setMode: setListingMode } = usePostListingMode();
+const donationDismissed = ref(false);
+const donationError = ref("");
 const page = computed(() => data.value?.posts ?? data.value?.comments);
 const posts = computed(() => data.value?.posts?.items ?? []);
 const comments = computed(() => data.value?.comments?.items ?? []);
@@ -134,6 +167,11 @@ const isPostFeed = computed(() => route.query.postOrCommentType !== "comment");
 const siteName = computed(
   () => data.value?.site.site_view.site.name ?? "Lemmy",
 );
+const showDonationReminder = computed(() => {
+  const user = data.value?.myUser?.local_user_view.local_user;
+  if (!user || donationDismissed.value) return false;
+  return donationReminderEligible(user.last_donation_notification_at);
+});
 const defaultListing = computed(
   () =>
     data.value?.myUser?.local_user_view.local_user.default_listing_type ??
@@ -196,6 +234,22 @@ function setFilter(key: string, value?: string) {
 }
 function setMode(nextMode: string) {
   setListingMode(nextMode);
+}
+async function dismissDonation() {
+  donationError.value = "";
+  try {
+    await recordDonationReminderDismissal();
+    donationDismissed.value = true;
+  } catch (cause) {
+    donationError.value =
+      cause instanceof Error
+        ? cause.message
+        : "Unable to save reminder dismissal.";
+  }
+}
+function donate() {
+  window.open(donateLemmyUrl, "_blank", "noopener,noreferrer");
+  void dismissDonation();
 }
 </script>
 

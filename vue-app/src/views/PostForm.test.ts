@@ -29,17 +29,18 @@ const formData = {
 describe("post form", () => {
   afterEach(() => {
     document.body.innerHTML = "";
+    localStorage.removeItem("lemmyms:markdown-draft:post:create");
     vi.restoreAllMocks();
   });
 
-  async function mount() {
+  async function mount(routeData = formData) {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         {
           path: "/create_post",
           component: PostForm,
-          meta: { routeData: { params: {}, query: {}, data: formData } },
+          meta: { routeData: { params: {}, query: {}, data: routeData } },
         },
         { path: "/:pathMatch(.*)*", component: { template: "<div />" } },
       ],
@@ -100,6 +101,139 @@ describe("post form", () => {
     await vi.waitFor(() =>
       expect(router.currentRoute.value.path).toBe("/post/91"),
     );
+    expect(
+      localStorage.getItem("lemmyms:markdown-draft:post:create"),
+    ).toBeNull();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("offers metadata, related posts, and archive tools without blocking composition", async () => {
+    vi.spyOn(lemmyApi, "getSiteMetadata").mockResolvedValue({
+      state: "success",
+      data: { metadata: { title: "Suggested title" } },
+    } as never);
+    vi.spyOn(lemmyApi, "getPosts").mockResolvedValue({
+      state: "success",
+      data: {
+        items: [
+          {
+            post: { id: 44, name: "Related post" },
+            community: { name: "news" },
+          },
+        ],
+      },
+    } as never);
+    const { app, host, router } = await mount();
+    const setInput = (selector: string, value: string) => {
+      const input = host.querySelector<HTMLInputElement>(selector);
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(input, value);
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    setInput('input[aria-label="URL"]', "https://example.test/article");
+    setInput('input[aria-label="Title"]', "Example");
+    await vi.waitFor(
+      () => expect(host.textContent).toContain("Suggested title"),
+      { timeout: 3000 },
+    );
+    expect(host.textContent).toContain("Related post");
+    expect(host.textContent).toContain("archive.org");
+    const submit = Array.from(host.querySelectorAll("button")).find(
+      button => button.textContent?.trim() === "Create post",
+    );
+    expect(submit?.disabled).toBe(false);
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("ignores stale metadata responses when the URL changes", async () => {
+    let resolveOld!: (result: unknown) => void;
+    vi.spyOn(lemmyApi, "getSiteMetadata")
+      .mockImplementationOnce(
+        () => new Promise(resolve => (resolveOld = resolve)) as never,
+      )
+      .mockResolvedValueOnce({
+        state: "success",
+        data: { metadata: { title: "Current title" } },
+      } as never);
+    const { app, host, router } = await mount();
+    const setUrl = (value: string) => {
+      const input = host.querySelector<HTMLInputElement>(
+        'input[aria-label="URL"]',
+      );
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(input, value);
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    setUrl("https://example.test/old");
+    await new Promise(resolve => setTimeout(resolve, 400));
+    setUrl("https://example.test/current");
+    await vi.waitFor(
+      () => expect(lemmyApi.getSiteMetadata).toHaveBeenCalledTimes(2),
+      { timeout: 3000 },
+    );
+    resolveOld({
+      state: "success",
+      data: { metadata: { title: "Stale title" } },
+    });
+    await vi.waitFor(() => expect(host.textContent).toContain("Current title"));
+    expect(host.textContent).not.toContain("Stale title");
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps creation enabled when metadata lookup fails", async () => {
+    vi.spyOn(lemmyApi, "getSiteMetadata").mockResolvedValue({
+      state: "failed",
+      err: new Error("Metadata unavailable."),
+    } as never);
+    vi.spyOn(lemmyApi, "createPost").mockResolvedValue({
+      state: "success",
+      data: { post_view: { post: { id: 92 } } },
+    } as never);
+    const { app, host, router } = await mount();
+    const setInput = (selector: string, value: string) => {
+      const input = host.querySelector<HTMLInputElement>(selector);
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )?.set?.call(input, value);
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    setInput('input[aria-label="URL"]', "https://example.test/unavailable");
+    setInput('input[aria-label="Title"]', "Still publishable");
+    await vi.waitFor(
+      () => expect(host.textContent).toContain("Metadata unavailable."),
+      { timeout: 3000 },
+    );
+    const submit = Array.from(host.querySelectorAll("button")).find(
+      button => button.textContent?.trim() === "Create post",
+    );
+    expect(submit?.disabled).toBe(false);
+    submit?.click();
+    await vi.waitFor(() => expect(lemmyApi.createPost).toHaveBeenCalled());
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("disables inline and standalone uploads when the site blocks uploads", async () => {
+    const data = {
+      ...formData,
+      site: {
+        ...formData.site,
+        site_view: { local_site: { image_upload_disabled: true } },
+      },
+    };
+    const { app, host, router } = await mount(data);
+    expect(
+      host.querySelector<HTMLInputElement>('input[type="file"]')?.disabled,
+    ).toBe(true);
+    expect(host.querySelector(".image-picker")).toBeNull();
     app.unmount();
     router.options.history.destroy();
   });

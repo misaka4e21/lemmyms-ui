@@ -15,6 +15,7 @@
       <MarkdownEditor
         v-model="newContent"
         :label="t('create_tagline', { defaultValue: 'New tagline' })"
+        context-key="tagline:create"
       />
       <var-button type="primary" native-type="submit" :disabled="busy">
         {{ t("create", { defaultValue: "Create" }) }}
@@ -28,6 +29,7 @@
       <MarkdownEditor
         v-model="editedContent[item.id]"
         :label="t('tagline', { defaultValue: 'Tagline' })"
+        :context-key="`tagline:${item.id}`"
       />
       <div class="actions">
         <var-button

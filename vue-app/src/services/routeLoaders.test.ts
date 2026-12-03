@@ -5,6 +5,7 @@ import { lemmyApi } from "./api";
 import {
   loadCommunities,
   loadCommunity,
+  loadCommunitySettings,
   loadHome,
   loadInstances,
   loadMultiCommunities,
@@ -298,7 +299,7 @@ describe("route data loaders", () => {
     } as never);
     await loadModlog(
       route(
-        "/modlog/42?actionType=mod_remove_post&modId=9&userId=11&cursor=modlog-next",
+        "/modlog?communityId=42&actionType=mod_remove_post&modId=9&userId=11&cursor=modlog-next",
       ),
     );
     expect(getModlog).toHaveBeenCalledWith({
@@ -313,6 +314,38 @@ describe("route data loaders", () => {
       limit: 20,
       show_bulk: false,
     });
+  });
+
+  it("loads community followers only for authorized community managers", async () => {
+    vi.spyOn(lemmyApi, "getCommunity").mockResolvedValue(
+      success({ community_view: { community: { id: 8 }, can_mod: true } }),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue(success({ site_view: {} }));
+    const listPersons = vi
+      .spyOn(lemmyApi, "listPersons")
+      .mockResolvedValue(success({ items: [], next_page: "followers-next" }));
+    const result = await loadCommunitySettings(
+      route("/c/news/settings?cursor=followers-cursor"),
+    );
+    expect(listPersons).toHaveBeenCalledWith({
+      community_id: 8,
+      page_cursor: "followers-cursor",
+      limit: 20,
+    });
+    expect(result.followers?.next_page).toBe("followers-next");
+  });
+
+  it("returns follower API errors to the community manager", async () => {
+    vi.spyOn(lemmyApi, "getCommunity").mockResolvedValue(
+      success({ community_view: { community: { id: 8 }, can_mod: true } }),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue(success({ site_view: {} }));
+    vi.spyOn(lemmyApi, "listPersons").mockResolvedValue({
+      state: "failed",
+      err: new Error("Follower list unavailable."),
+    } as never);
+    const result = await loadCommunitySettings(route("/c/news/settings"));
+    expect(result.followersError).toBe("Follower list unavailable.");
   });
 
   it("loads the unread registration application queue for administrators", async () => {
@@ -356,9 +389,15 @@ describe("route data loaders", () => {
     const lookup = vi
       .spyOn(lemmyApi, "getPersonDetails")
       .mockResolvedValue(success({ person_view: { person: { id: 18 } } }));
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "failed",
+    } as never);
     await expect(
       loadPrivateMessageRecipient(route("/create_private_message/18")),
-    ).resolves.toEqual({ person_view: { person: { id: 18 } } });
+    ).resolves.toEqual({
+      person_view: { person: { id: 18 } },
+      site: undefined,
+    });
     expect(lookup).toHaveBeenCalledWith({ person_id: 18 });
   });
 
@@ -398,12 +437,59 @@ describe("route data loaders", () => {
       post_id: 42,
       type_: "all",
       sort: "old",
+      parent_id: 23,
       max_depth: 4,
       page_cursor: "cursor-8",
       limit: 50,
     });
     expect(result.focusCommentId).toBe(23);
     expect(result.comments.items).toEqual([{ comment: { id: 23 } }]);
+  });
+
+  it("loads a flat comment view without a tree depth cap", async () => {
+    vi.spyOn(lemmyApi, "getPost").mockResolvedValue(
+      success({ post_view: { post: { id: 42 } } }),
+    );
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+    } as never);
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "failed",
+    } as never);
+    const getComments = vi
+      .spyOn(lemmyApi, "getComments")
+      .mockResolvedValue(success({ items: [] }));
+    await loadPostDiscussion(route("/post/42?view=Flat&sort=new"));
+    expect(getComments).toHaveBeenCalledWith({
+      post_id: 42,
+      type_: "all",
+      sort: "new",
+      parent_id: undefined,
+      max_depth: undefined,
+      page_cursor: undefined,
+      limit: 50,
+    });
+  });
+
+  it("keeps permalink targets visible when an ancestor is unavailable", async () => {
+    vi.spyOn(lemmyApi, "getPost").mockResolvedValue(
+      success({ post_view: { post: { id: 42 } } }),
+    );
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+    } as never);
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "failed",
+    } as never);
+    vi.spyOn(lemmyApi, "getComments").mockResolvedValue(success({ items: [] }));
+    vi.spyOn(lemmyApi, "getComment")
+      .mockResolvedValueOnce(
+        success({ comment_view: { comment: { id: 23, path: "0.5.23" } } }),
+      )
+      .mockRejectedValueOnce(new Error("Parent was deleted."));
+    const result = await loadPostDiscussion(route("/comment/23"));
+    expect(result.focusCommentId).toBe(23);
+    expect(result.comments.items.map(item => item.comment.id)).toEqual([23]);
   });
 
   it("resolves the target community for a preselected post form", async () => {

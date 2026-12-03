@@ -13,6 +13,8 @@ import type {
 import { lemmyApi, requestError } from "./api";
 import { loadCurrentUser } from "./session";
 
+const commentTreeMaxDepth = 8;
+
 async function dataOf<T>(
   request: Promise<{ state: string; data?: T; error?: Error }>,
 ): Promise<T> {
@@ -195,7 +197,23 @@ export async function loadCommunitySettings(route: RouteLocationNormalized) {
     dataOf(lemmyApi.getCommunity({ name: String(route.params.name ?? "") })),
     dataOf(lemmyApi.getSite()),
   ]);
-  return { community, site };
+  let followers;
+  let followersError = "";
+  if (community.community_view.can_mod) {
+    try {
+      followers = await dataOf(
+        lemmyApi.listPersons({
+          community_id: community.community_view.community.id,
+          page_cursor: cursor(route),
+          limit: 20,
+        }),
+      );
+    } catch (cause) {
+      followersError =
+        cause instanceof Error ? cause.message : "Unable to load followers.";
+    }
+  }
+  return { community, site, followers, followersError };
 }
 
 export async function loadMultiCommunities(route: RouteLocationNormalized) {
@@ -395,34 +413,58 @@ export async function loadPostDiscussion(route: RouteLocationNormalized) {
   const postId = route.params.post_id
     ? Number(route.params.post_id)
     : undefined;
-  const [post, myUser, targetComment] = await Promise.all([
+  const [post, myUser, site, targetComment] = await Promise.all([
     dataOf(lemmyApi.getPost({ id: postId, comment_id: commentId })),
     dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    dataOf(lemmyApi.getSite()).catch(() => undefined),
     commentId
       ? dataOf(lemmyApi.getComment({ id: commentId }))
           .then(response => response.comment_view)
           .catch(() => undefined)
       : Promise.resolve(undefined),
   ]);
+  const view = queryString(route, "view", "Tree");
   const comments = await dataOf(
     lemmyApi.getComments({
       post_id: post.post_view.post.id,
       type_: "all",
       sort: queryString(route, "sort", "old") as CommentSortType,
-      max_depth: Number(route.query.maxDepth) || undefined,
+      parent_id: commentId,
+      max_depth:
+        Number(route.query.maxDepth) ||
+        (view === "Flat" || view === "flat" ? undefined : commentTreeMaxDepth),
       page_cursor: cursor(route),
       limit: 50,
     }),
   );
-  const commentsWithTarget =
-    targetComment &&
-    !comments.items.some(item => item.comment.id === targetComment.comment.id)
-      ? { ...comments, items: [...comments.items, targetComment] }
-      : comments;
+  const contextComments = targetComment
+    ? await Promise.all(
+        (targetComment.comment.path ?? "")
+          .split(".")
+          .slice(1, -1)
+          .map(id => Number(id))
+          .filter(Number.isSafeInteger)
+          .map(id =>
+            dataOf(lemmyApi.getComment({ id }))
+              .then(response => response.comment_view)
+              .catch(() => undefined),
+          ),
+      )
+    : [];
+  const mergedComments = new Map(
+    comments.items.map(item => [item.comment.id, item]),
+  );
+  for (const item of [...contextComments, targetComment])
+    if (item) mergedComments.set(item.comment.id, item);
+  const commentsWithTarget = {
+    ...comments,
+    items: [...mergedComments.values()],
+  };
   return {
     post,
     comments: commentsWithTarget,
     myUser,
+    site,
     focusCommentId: commentId,
   };
 }
@@ -584,5 +626,9 @@ export async function loadPrivateMessageRecipient(
   if (!Number.isInteger(personId) || personId <= 0) {
     throw new Error("The recipient account is invalid.");
   }
-  return dataOf(lemmyApi.getPersonDetails({ person_id: personId }));
+  const [recipient, site] = await Promise.all([
+    dataOf(lemmyApi.getPersonDetails({ person_id: personId })),
+    dataOf(lemmyApi.getSite()).catch(() => undefined),
+  ]);
+  return { ...recipient, site };
 }

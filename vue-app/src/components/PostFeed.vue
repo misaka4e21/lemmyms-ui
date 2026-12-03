@@ -32,26 +32,12 @@
                 >{{ item.post.score }}
                 {{ t("points", { defaultValue: "points" }) }}</span
               >
-              <span v-if="effectiveUserPreferences.show_upvotes"
-                >{{ item.post.upvotes }}
-                {{
-                  t("number_of_upvotes", {
-                    count: item.post.upvotes,
-                    formattedCount: item.post.upvotes,
-                    defaultValue: "upvotes",
-                  })
-                }}</span
-              >
-              <span v-if="shouldShowDownvotes(item.creator.id)"
-                >{{ item.post.downvotes }}
-                {{
-                  t("number_of_downvotes", {
-                    count: item.post.downvotes,
-                    formattedCount: item.post.downvotes,
-                    defaultValue: "downvotes",
-                  })
-                }}</span
-              >
+              <VoteCounts
+                :upvotes="item.post.upvotes"
+                :downvotes="item.post.downvotes"
+                :show-upvotes="effectiveUserPreferences.show_upvotes"
+                :show-downvotes="shouldShowDownvotes(item.creator.id)"
+              />
               <RouterLink :to="`/c/${item.community.name}`">{{
                 item.community.title
               }}</RouterLink>
@@ -157,6 +143,7 @@ import { RouterLink, useRouter } from "vue-router";
 import MarkdownContent from "./MarkdownContent.vue";
 import FeedItemActions from "./FeedItemActions.vue";
 import VarletImage from "./VarletImage.vue";
+import VoteCounts from "./VoteCounts.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { personIdentity } from "../services/person";
 import {

@@ -112,6 +112,30 @@
       v-if="community?.can_mod && data?.community"
       :community="data.community"
     />
+    <SpacedVarCard v-if="community?.can_mod" class="followers-card">
+      <template #title>{{
+        t("followers", { defaultValue: "Followers" })
+      }}</template>
+      <p v-if="data?.followersError" class="error" role="alert">
+        {{ data.followersError }}
+      </p>
+      <p v-else-if="!data?.followers?.items.length" class="hint">
+        {{ t("no_followers", { defaultValue: "No followers found." }) }}
+      </p>
+      <ul v-else>
+        <li v-for="follower in data.followers.items" :key="follower.person.id">
+          <RouterLink :to="`/u/${follower.person.name}`">{{
+            follower.person.display_name || follower.person.name
+          }}</RouterLink>
+        </li>
+      </ul>
+      <CursorPagination
+        v-if="data?.followers"
+        :previous="data.followers.prev_page"
+        :next="data.followers.next_page"
+        @change="updateCursor"
+      />
+    </SpacedVarCard>
   </section>
 </template>
 
@@ -121,10 +145,13 @@ import type {
   CommunityVisibility,
   GetCommunityResponse,
   GetSiteResponse,
+  PagedResponse,
+  PersonView,
   VoteSettings,
 } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import ImageUploadPicker from "../components/ImageUploadPicker.vue";
+import CursorPagination from "../components/CursorPagination.vue";
 import CommunityModeratorManagement from "../components/CommunityModeratorManagement.vue";
 import CommunityTagManagement from "../components/CommunityTagManagement.vue";
 import type { ImageUploadFile } from "../components/image-upload";
@@ -140,8 +167,10 @@ import { confirmWithVarlet } from "../services/confirmation";
 type CommunitySettingsData = {
   community: GetCommunityResponse;
   site: GetSiteResponse;
+  followers?: PagedResponse<PersonView>;
+  followersError?: string;
 };
-const { data } = useRouteData<CommunitySettingsData>();
+const { data, updateCursor } = useRouteData<CommunitySettingsData>();
 const { t } = useLocalization();
 const community = computed(() => data.value?.community.community_view);
 const title = ref("");

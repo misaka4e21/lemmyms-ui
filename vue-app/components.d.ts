@@ -66,6 +66,7 @@ declare module 'vue' {
     VarTimePicker: typeof import('@varlet/ui')['_TimePickerComponent']
     VarTreeMenu: typeof import('@varlet/ui')['_TreeMenuComponent']
     VarUploader: typeof import('@varlet/ui')['_UploaderComponent']
+    VoteCounts: typeof import('./src/components/VoteCounts.vue')['default']
     VoteDetails: typeof import('./src/components/VoteDetails.vue')['default']
   }
 }

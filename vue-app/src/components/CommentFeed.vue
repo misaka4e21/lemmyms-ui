@@ -61,26 +61,12 @@
           · {{ item.comment.score }}
           {{ t("points", { defaultValue: "points" }) }}</span
         >
-        <span v-if="effectiveUserPreferences.show_upvotes">
-          · {{ item.comment.upvotes }}
-          {{
-            t("number_of_upvotes", {
-              count: item.comment.upvotes,
-              formattedCount: item.comment.upvotes,
-              defaultValue: "upvotes",
-            })
-          }}
-        </span>
-        <span v-if="shouldShowDownvotes(item.creator.id)">
-          · {{ item.comment.downvotes }}
-          {{
-            t("number_of_downvotes", {
-              count: item.comment.downvotes,
-              formattedCount: item.comment.downvotes,
-              defaultValue: "downvotes",
-            })
-          }}
-        </span>
+        <VoteCounts
+          :upvotes="item.comment.upvotes"
+          :downvotes="item.comment.downvotes"
+          :show-upvotes="effectiveUserPreferences.show_upvotes"
+          :show-downvotes="shouldShowDownvotes(item.creator.id)"
+        />
       </template>
     </SpacedVarCard>
   </div>
@@ -95,6 +81,7 @@ import type { CommentView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import MarkdownContent from "./MarkdownContent.vue";
 import FeedItemActions from "./FeedItemActions.vue";
+import VoteCounts from "./VoteCounts.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { personIdentity } from "../services/person";
 import {

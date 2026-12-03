@@ -27,26 +27,12 @@
             · {{ postView.post.score }}
             {{ t("points", { defaultValue: "points" }) }}
           </span>
-          <span v-if="effectiveUserPreferences.show_upvotes">
-            · {{ postView.post.upvotes }}
-            {{
-              t("number_of_upvotes", {
-                count: postView.post.upvotes,
-                formattedCount: postView.post.upvotes,
-                defaultValue: "upvotes",
-              })
-            }}
-          </span>
-          <span v-if="shouldShowDownvotes(postView.creator.id)">
-            · {{ postView.post.downvotes }}
-            {{
-              t("number_of_downvotes", {
-                count: postView.post.downvotes,
-                formattedCount: postView.post.downvotes,
-                defaultValue: "downvotes",
-              })
-            }}
-          </span>
+          <VoteCounts
+            :upvotes="postView.post.upvotes"
+            :downvotes="postView.post.downvotes"
+            :show-upvotes="effectiveUserPreferences.show_upvotes"
+            :show-downvotes="shouldShowDownvotes(postView.creator.id)"
+          />
           ·
           {{ postView.post.comments }} {{ t("comments") }} ·
           <time :datetime="postView.post.published_at">{{
@@ -309,11 +295,54 @@
         >
       </section>
       <form v-if="editingPost" class="editor" @submit.prevent="savePostEdit">
-        <LocalizedTextField v-model="postName" label-key="title" />
-        <LocalizedTextField v-model="postUrl" label-key="url" />
-        <MarkdownEditor
-          v-model="postBody"
-          :label="t('body', { defaultValue: 'Body' })"
+        <template v-if="isPostOwner">
+          <LocalizedTextField v-model="postName" label-key="title" />
+          <LocalizedTextField v-model="postUrl" label-key="url" />
+          <MarkdownEditor
+            :key="`post-edit:${postView.post.id}`"
+            v-model="postBody"
+            :label="t('body', { defaultValue: 'Body' })"
+            :context-key="`post:${postView.post.id}:edit`"
+            emoji-enabled
+            uploads-enabled
+            :upload-disabled="
+              discussion?.site?.site_view?.local_site?.image_upload_disabled ??
+              false
+            "
+          />
+          <LocalizedTextField v-model="postAltText" label-key="alt_text" />
+          <LocalizedTextField
+            v-model="postThumbnail"
+            label-key="custom_thumbnail_url"
+          />
+          <LocalizedSelect
+            v-if="siteLanguages.length"
+            :label="t('language', { defaultValue: 'Language' })"
+            :model-value="postLanguageId"
+            :options="siteLanguages"
+            @update:model-value="selectPostLanguage"
+          />
+          <label class="field"
+            >{{
+              t("scheduled_publish_time", {
+                defaultValue: "Schedule publication",
+              })
+            }}<var-input
+              v-model="postScheduledAt"
+              placeholder="YYYY-MM-DDTHH:mm"
+          /></label>
+        </template>
+        <label class="field">
+          <var-checkbox v-model="postNsfw" />
+          {{ t("nsfw", { defaultValue: "Adult content" }) }}
+        </label>
+        <LocalizedSelect
+          v-if="availablePostTags.length"
+          :label="t('tags', { defaultValue: 'Tags' })"
+          :model-value="postTags"
+          :options="availablePostTags"
+          multiple
+          @update:model-value="selectPostTags"
         />
         <var-button native-type="submit" type="primary" :disabled="busy">{{
           t("save")
@@ -357,6 +386,12 @@
       <header class="comment-heading">
         <h2 id="comments-title">{{ t("comments") }} ({{ comments.length }})</h2>
         <LocalizedSelect
+          :label="t('view', { defaultValue: 'View' })"
+          :model-value="commentView"
+          :options="commentViews"
+          @update:model-value="setCommentView"
+        />
+        <LocalizedSelect
           :label="t('sort')"
           :model-value="value('sort', 'old')"
           :options="sortOptions"
@@ -371,6 +406,20 @@
         <MarkdownEditor
           v-model="newComment"
           :label="t('add_comment', { defaultValue: 'Add a comment' })"
+          :context-key="`comment:${postView.post.id}:new`"
+          emoji-enabled
+          uploads-enabled
+          :upload-disabled="
+            discussion?.site?.site_view?.local_site?.image_upload_disabled ??
+            false
+          "
+        />
+        <LocalizedSelect
+          v-if="commentLanguages.length"
+          :label="t('language', { defaultValue: 'Language' })"
+          :model-value="newCommentLanguage"
+          :options="commentLanguages"
+          @update:model-value="selectNewCommentLanguage"
         />
         <var-button
           native-type="submit"
@@ -397,7 +446,12 @@
           :key="item.comment.id"
           class="comment-card"
           :class="{ focused: item.comment.id === focusCommentId }"
-          :style="{ '--depth': Math.min(depth(item.comment.path), 7) }"
+          :style="{
+            '--depth':
+              commentView === 'tree'
+                ? Math.min(depth(item.comment.path), 7)
+                : 0,
+          }"
         >
           <header class="comment-meta">
             <RouterLink
@@ -418,26 +472,12 @@
               · {{ item.comment.score }}
               {{ t("points", { defaultValue: "points" }) }}
             </span>
-            <span v-if="effectiveUserPreferences.show_upvotes">
-              · {{ item.comment.upvotes }}
-              {{
-                t("number_of_upvotes", {
-                  count: item.comment.upvotes,
-                  formattedCount: item.comment.upvotes,
-                  defaultValue: "upvotes",
-                })
-              }}
-            </span>
-            <span v-if="shouldShowDownvotes(item.creator.id)">
-              · {{ item.comment.downvotes }}
-              {{
-                t("number_of_downvotes", {
-                  count: item.comment.downvotes,
-                  formattedCount: item.comment.downvotes,
-                  defaultValue: "downvotes",
-                })
-              }}
-            </span>
+            <VoteCounts
+              :upvotes="item.comment.upvotes"
+              :downvotes="item.comment.downvotes"
+              :show-upvotes="effectiveUserPreferences.show_upvotes"
+              :show-downvotes="shouldShowDownvotes(item.creator.id)"
+            />
             <span v-if="item.comment.distinguished" class="badge">{{
               t("moderator", { defaultValue: "Moderator" })
             }}</span>
@@ -455,6 +495,19 @@
                 collapsedComments.has(item.comment.id)
                   ? t("expand", { defaultValue: "Expand replies" })
                   : t("collapse", { defaultValue: "Collapse replies" })
+              }}</var-button
+            >
+            <var-button
+              v-if="hasMoreReplies(item)"
+              type="default"
+              text
+              size="small"
+              :disabled="loadingReplies.has(item.comment.id)"
+              @click="loadReplies(item)"
+              >{{
+                loadingReplies.has(item.comment.id)
+                  ? t("loading")
+                  : t("load_replies", { defaultValue: "Load replies" })
               }}</var-button
             >
             <RouterLink
@@ -642,7 +695,17 @@
             class="editor"
             @submit.prevent="createComment(item.comment.id)"
           >
-            <MarkdownEditor v-model="replyText" :label="t('reply')" />
+            <MarkdownEditor
+              v-model="replyText"
+              :label="t('reply')"
+              :context-key="`comment:${postView.post.id}:reply:${item.comment.id}`"
+              emoji-enabled
+              uploads-enabled
+              :upload-disabled="
+                discussion?.site?.site_view?.local_site
+                  ?.image_upload_disabled ?? false
+              "
+            />
             <var-button
               native-type="submit"
               type="primary"
@@ -656,8 +719,23 @@
             @submit.prevent="saveCommentEdit(item)"
           >
             <MarkdownEditor
+              :key="`comment-edit:${item.comment.id}`"
               v-model="editedComment"
               :label="t('edit_comment', { defaultValue: 'Edit comment' })"
+              :context-key="`comment:${item.comment.id}:edit`"
+              emoji-enabled
+              uploads-enabled
+              :upload-disabled="
+                discussion?.site?.site_view?.local_site
+                  ?.image_upload_disabled ?? false
+              "
+            />
+            <LocalizedSelect
+              v-if="commentLanguages.length"
+              :label="t('language', { defaultValue: 'Language' })"
+              :model-value="editedCommentLanguage"
+              :options="commentLanguages"
+              @update:model-value="selectEditedCommentLanguage"
             />
             <var-button native-type="submit" type="primary" :disabled="busy">{{
               t("save")
@@ -697,7 +775,9 @@
 import { computed, nextTick, ref, watch } from "vue";
 import type {
   CommentView,
+  CommentSortType,
   GetPostResponse,
+  GetSiteResponse,
   MyUserInfo,
   PagedResponse,
 } from "lemmy-js-client";
@@ -712,6 +792,7 @@ import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
 import MarkdownContent from "../components/MarkdownContent.vue";
+import VoteCounts from "../components/VoteCounts.vue";
 import VarletImage from "../components/VarletImage.vue";
 import { personIdentity } from "../services/person";
 import { getPreference, setPreference } from "../services/preferences";
@@ -727,6 +808,7 @@ type DiscussionData = {
   post: GetPostResponse;
   comments: PagedResponse<CommentView>;
   myUser?: MyUserInfo;
+  site?: GetSiteResponse;
   focusCommentId?: number;
 };
 const { route, data, updateQuery, updateCursor } =
@@ -755,6 +837,20 @@ const iframeSource = computed(() => {
   return source && !isVideo(source) && !isAudio(source) ? source : undefined;
 });
 const comments = computed(() => discussion.value?.comments.items ?? []);
+const commentView = computed(() =>
+  route.query.view === "Flat" || route.query.view === "flat" ? "flat" : "tree",
+);
+const commentViews = ["tree", "flat"].map(value => ({
+  label: t(value, { defaultValue: value }),
+  value,
+}));
+const commentLanguages = computed(
+  () =>
+    discussion.value?.site?.all_languages.map(language => ({
+      label: language.name,
+      value: language.id,
+    })) ?? [],
+);
 const collapsedComments = ref(new Set<number>());
 const expandedBotComments = ref(new Set<number>());
 const visibleComments = computed(() =>
@@ -788,11 +884,33 @@ const editingPost = ref(false);
 const postName = ref("");
 const postUrl = ref("");
 const postBody = ref("");
+const postAltText = ref("");
+const postThumbnail = ref("");
+const postNsfw = ref(false);
+const postLanguageId = ref<number | string>("");
+const postScheduledAt = ref("");
+const postTags = ref<number[]>([]);
+const siteLanguages = computed(
+  () =>
+    discussion.value?.site?.all_languages.map(language => ({
+      label: language.name,
+      value: language.id,
+    })) ?? [],
+);
+const availablePostTags = computed(() =>
+  (discussion.value?.post?.community_view?.tags ?? []).map(tag => ({
+    label: tag.display_name || tag.name,
+    value: tag.id,
+  })),
+);
 const newComment = ref("");
 const replyText = ref("");
 const replyTo = ref<number>();
 const editingComment = ref<number>();
 const editedComment = ref("");
+const newCommentLanguage = ref<number | string>(0);
+const editedCommentLanguage = ref<number | string>(0);
+const loadingReplies = ref(new Set<number>());
 const reportTarget = ref("");
 const reportReason = ref("");
 const moderationReason = ref("");
@@ -809,6 +927,14 @@ watch(
     postName.value = post.post.name;
     postUrl.value = post.post.url ?? "";
     postBody.value = post.post.body ?? "";
+    postAltText.value = post.post.alt_text ?? "";
+    postThumbnail.value = post.post.thumbnail_url ?? "";
+    postNsfw.value = post.post.nsfw;
+    postLanguageId.value = post.post.language_id;
+    postScheduledAt.value = post.post.scheduled_publish_time_at
+      ? new Date(post.post.scheduled_publish_time_at).toISOString().slice(0, 16)
+      : "";
+    postTags.value = (post.tags ?? []).map(tag => tag.id);
   },
   { immediate: true },
 );
@@ -844,7 +970,87 @@ function toggleComment(id: number) {
   collapsedComments.value = next;
 }
 function setSort(value: string | number | Array<string | number>) {
-  if (typeof value === "string") void updateQuery({ sort: value });
+  if (typeof value !== "string") return;
+  const treeOnlySort = !["new", "old"].includes(value);
+  void updateQuery({
+    sort: value,
+    ...(commentView.value === "flat" && treeOnlySort
+      ? { view: undefined }
+      : {}),
+  });
+}
+function setCommentView(value: string | number | Array<string | number>) {
+  if (typeof value !== "string") return;
+  const query: Record<string, string | undefined> = {
+    view: value === "tree" ? undefined : "Flat",
+  };
+  if (value === "flat" && !["new", "old"].includes(String(route.query.sort)))
+    query.sort = "new";
+  void updateQuery(query);
+}
+function selectNewCommentLanguage(
+  value: string | number | Array<string | number>,
+) {
+  if (typeof value === "string" || typeof value === "number")
+    newCommentLanguage.value = value;
+}
+function selectEditedCommentLanguage(
+  value: string | number | Array<string | number>,
+) {
+  if (typeof value === "string" || typeof value === "number")
+    editedCommentLanguage.value = value;
+}
+function hasMoreReplies(item: CommentView) {
+  const current = comments.value.filter(comment =>
+    comment.comment.path.startsWith(`${item.comment.path}.`),
+  ).length;
+  return (item.comment.child_count ?? 0) > current;
+}
+async function loadReplies(item: CommentView) {
+  const loading = new Set(loadingReplies.value).add(item.comment.id);
+  loadingReplies.value = loading;
+  error.value = "";
+  try {
+    const result = await lemmyApi.getComments({
+      post_id: item.comment.post_id,
+      parent_id: item.comment.id,
+      max_depth: 8,
+      sort: value("sort", "old") as CommentSortType,
+      type_: "all",
+    });
+    if (result.state !== "success") throw requestError(result);
+    const merged = new Map(
+      comments.value.map(comment => [comment.comment.id, comment]),
+    );
+    for (const comment of result.data.items)
+      merged.set(comment.comment.id, comment);
+    if (refreshed.value)
+      refreshed.value = {
+        ...refreshed.value,
+        comments: { ...refreshed.value.comments, items: [...merged.values()] },
+      };
+    else if (data.value)
+      refreshed.value = {
+        ...data.value,
+        comments: { ...data.value.comments, items: [...merged.values()] },
+      };
+  } catch (cause) {
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", { defaultValue: "Unable to load replies." });
+  } finally {
+    const next = new Set(loadingReplies.value);
+    next.delete(item.comment.id);
+    loadingReplies.value = next;
+  }
+}
+function selectPostLanguage(value: string | number | Array<string | number>) {
+  if (typeof value === "string" || typeof value === "number")
+    postLanguageId.value = value;
+}
+function selectPostTags(value: string | number | Array<string | number>) {
+  postTags.value = (Array.isArray(value) ? value : [value]).map(Number);
 }
 function restoreMediaPreferences(event: Event) {
   const media = event.currentTarget as HTMLMediaElement;
@@ -914,15 +1120,37 @@ async function hidePost(hide: boolean) {
 async function savePostEdit() {
   if (!postView.value) return;
   await run(async () => {
-    await action(
-      lemmyApi.editPost({
-        post_id: postView.value!.post.id,
-        name: postName.value,
-        url: postUrl.value || undefined,
-        body: postBody.value || undefined,
-      }),
-    );
+    if (isPostOwner.value) {
+      await action(
+        lemmyApi.editPost({
+          post_id: postView.value!.post.id,
+          name: postName.value,
+          url: postUrl.value || undefined,
+          body: postBody.value || undefined,
+          alt_text: postAltText.value || undefined,
+          custom_thumbnail: postThumbnail.value || undefined,
+          nsfw: postNsfw.value,
+          language_id:
+            postLanguageId.value === ""
+              ? undefined
+              : Number(postLanguageId.value),
+          scheduled_publish_time_at: postScheduledAt.value
+            ? Math.floor(new Date(postScheduledAt.value).getTime() / 1000)
+            : undefined,
+          tags: postTags.value,
+        }),
+      );
+    } else {
+      await action(
+        lemmyApi.modEditPost({
+          post_id: postView.value!.post.id,
+          nsfw: postNsfw.value,
+          tags: postTags.value,
+        }),
+      );
+    }
     editingPost.value = false;
+    postBody.value = "";
     await reload();
   });
 }
@@ -1133,6 +1361,9 @@ async function createComment(parentId?: number) {
         post_id: postView.value!.post.id,
         parent_id: parentId,
         content,
+        ...(newCommentLanguage.value
+          ? { language_id: Number(newCommentLanguage.value) }
+          : {}),
       }),
     );
     newComment.value = "";
@@ -1166,6 +1397,7 @@ async function saveComment(item: CommentView) {
 function startEditComment(item: CommentView) {
   editingComment.value = item.comment.id;
   editedComment.value = item.comment.content;
+  editedCommentLanguage.value = item.comment.language_id;
 }
 async function saveCommentEdit(item: CommentView) {
   await run(async () => {
@@ -1173,9 +1405,13 @@ async function saveCommentEdit(item: CommentView) {
       lemmyApi.editComment({
         comment_id: item.comment.id,
         content: editedComment.value,
+        ...(editedCommentLanguage.value
+          ? { language_id: Number(editedCommentLanguage.value) }
+          : {}),
       }),
     );
     editingComment.value = undefined;
+    editedComment.value = "";
     await reload();
   });
 }

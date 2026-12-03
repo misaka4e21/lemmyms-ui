@@ -13,6 +13,30 @@
         :options="actionTypes"
         @update:model-value="setQuery('actionType', $event)"
       />
+      <label class="id-filter"
+        >{{ t("moderator", { defaultValue: "Moderator ID" }) }}
+        <var-input
+          :model-value="value('modId', '')"
+          type="number"
+          @change="setId('modId', $event)"
+        />
+      </label>
+      <label class="id-filter"
+        >{{ t("user", { defaultValue: "User ID" }) }}
+        <var-input
+          :model-value="value('userId', '')"
+          type="number"
+          @change="setId('userId', $event)"
+        />
+      </label>
+      <label class="id-filter"
+        >{{ t("community", { defaultValue: "Community ID" }) }}
+        <var-input
+          :model-value="value('communityId', '')"
+          type="number"
+          @change="setId('communityId', $event)"
+        />
+      </label>
       <label>
         <var-checkbox
           :model-value="value('showBulk', 'false') === 'true'"
@@ -27,39 +51,78 @@
       :next="data?.next_page"
       @change="updateCursor"
     >
-    <SpacedVarCard v-if="!items.length && !error">
-      <p>
-        {{ t("no_modlog", { defaultValue: "No moderation activity found." }) }}
-      </p>
-    </SpacedVarCard>
-    <SpacedVarCard v-for="item in items" :key="item.modlog.id" class="entry">
-      <template #title>
-        <RouterLink v-if="target(item)" :to="target(item)!">
-          {{ actionName(item.modlog.kind) }}
+      <SpacedVarCard v-if="!items.length && !error">
+        <p>
+          {{
+            t("no_modlog", { defaultValue: "No moderation activity found." })
+          }}
+        </p>
+      </SpacedVarCard>
+      <SpacedVarCard v-for="item in items" :key="item.modlog.id" class="entry">
+        <template #title>
+          <RouterLink v-if="target(item)" :to="target(item)!">
+            {{ actionName(item.modlog.kind) }}
+          </RouterLink>
+          <span v-else>{{ actionName(item.modlog.kind) }}</span>
+        </template>
+        <template #subtitle>
+          <span v-if="item.moderator">{{ item.moderator.name }} · </span>
+          <time :datetime="item.modlog.published_at">{{
+            formatDateTime(item.modlog.published_at)
+          }}</time>
+        </template>
+        <p v-if="item.modlog.reason">{{ item.modlog.reason }}</p>
+        <p v-if="item.modlog.is_revert" class="reverted">
+          {{
+            t("reverted_action", { defaultValue: "This action was reversed" })
+          }}
+        </p>
+        <div class="targets">
+          <RouterLink
+            v-if="item.target_person"
+            :to="`/u/${item.target_person.name}`"
+          >
+            {{ item.target_person.display_name || item.target_person.name }}
+          </RouterLink>
+          <RouterLink
+            v-if="item.target_community"
+            :to="`/c/${item.target_community.name}`"
+          >
+            {{ item.target_community.title }}
+          </RouterLink>
+          <RouterLink
+            v-if="item.target_post"
+            :to="`/post/${item.target_post.id}`"
+          >
+            {{ item.target_post.name }}
+          </RouterLink>
+          <RouterLink
+            v-if="item.target_comment"
+            :to="`/comment/${item.target_comment.id}`"
+          >
+            {{
+              item.target_comment.content ||
+              t("comment", { defaultValue: "Comment" })
+            }}
+          </RouterLink>
+        </div>
+        <p v-if="item.modlog.expires_at" class="muted">
+          {{ t("expires", { defaultValue: "Expires" }) }}:
+          {{ formatDateTime(item.modlog.expires_at) }}
+        </p>
+        <RouterLink
+          v-if="item.modlog.child_count > 0"
+          :to="{
+            path: '/modlog',
+            query: { bulkActionParentId: item.modlog.id },
+          }"
+        >
+          {{
+            t("modlog_view_children", { defaultValue: "View related actions" })
+          }}
+          ({{ item.modlog.child_count }})
         </RouterLink>
-        <span v-else>{{ actionName(item.modlog.kind) }}</span>
-      </template>
-      <template #subtitle>
-        <span v-if="item.moderator">{{ item.moderator.name }} · </span>
-        <time :datetime="item.modlog.published_at">{{
-          formatDateTime(item.modlog.published_at)
-        }}</time>
-      </template>
-      <p v-if="item.modlog.reason">{{ item.modlog.reason }}</p>
-      <p v-if="item.modlog.expires_at" class="muted">
-        {{ t("expires", { defaultValue: "Expires" }) }}:
-        {{ formatDateTime(item.modlog.expires_at) }}
-      </p>
-      <RouterLink
-        v-if="item.modlog.child_count > 0"
-        :to="{ path: '/modlog', query: { bulkActionParentId: item.modlog.id } }"
-      >
-        {{
-          t("modlog_view_children", { defaultValue: "View related actions" })
-        }}
-        ({{ item.modlog.child_count }})
-      </RouterLink>
-    </SpacedVarCard>
+      </SpacedVarCard>
     </CursorPagination>
   </section>
 </template>
@@ -123,6 +186,17 @@ function setBoolean(key: string, checked: boolean) {
     [key]: checked ? "true" : "false",
   });
 }
+function setId(key: string, value: string | number | Event) {
+  const raw =
+    value instanceof Event
+      ? (value.currentTarget as HTMLInputElement | null)?.value
+      : value;
+  if (typeof raw !== "string" && typeof raw !== "number") return;
+  const id = Number(raw);
+  void updateQuery({
+    [key]: Number.isSafeInteger(id) && id > 0 ? String(id) : undefined,
+  });
+}
 function actionName(value: string) {
   return t(value, { defaultValue: value.replaceAll("_", " ") });
 }
@@ -159,6 +233,19 @@ h1 {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+}
+.filters .id-filter {
+  display: grid;
+  min-width: 8rem;
+}
+.reverted {
+  color: var(--color-on-surface-variant);
+  font-weight: 600;
+}
+.targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 .entry {
   overflow-wrap: anywhere;

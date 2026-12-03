@@ -4,6 +4,8 @@ import {
   _ButtonComponent as Button,
   _CardComponent as Card,
   _InputComponent as Input,
+  _TabsComponent as Tabs,
+  _TabComponent as Tab,
 } from "@varlet/ui";
 import { createMemoryHistory, createRouter } from "vue-router";
 
@@ -36,6 +38,9 @@ describe("private message composer", () => {
                 person_view: {
                   person: { id: 8, name: "bob", display_name: "Bob" },
                 },
+                site: {
+                  site_view: { local_site: { image_upload_disabled: true } },
+                },
               },
             },
           },
@@ -52,12 +57,17 @@ describe("private message composer", () => {
     app.component("var-button", Button);
     app.component("var-card", Card);
     app.component("var-input", Input);
+    app.component("var-tabs", Tabs);
+    app.component("var-tab", Tab);
     app.provide("i18n", localization);
     app.use(router);
     app.mount(host);
 
     const textarea = host.querySelector("textarea");
     expect(textarea).not.toBeNull();
+    expect(
+      host.querySelector<HTMLInputElement>('input[type="file"]')?.disabled,
+    ).toBe(true);
     if (textarea) {
       textarea.value = "Hello Bob";
       textarea.dispatchEvent(

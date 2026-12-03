@@ -165,6 +165,73 @@ describe("post discussion", () => {
     router.options.history.destroy();
   });
 
+  it("loads overlapping reply branches without duplicating comments and reports failures", async () => {
+    const branchDiscussion = structuredClone(discussion) as any;
+    branchDiscussion.comments.items[0].comment.child_count = 2;
+    const getComments = vi
+      .spyOn(lemmyApi, "getComments")
+      .mockResolvedValueOnce({
+        state: "failed",
+        err: new Error("Reply request failed."),
+      } as never)
+      .mockResolvedValueOnce(
+        success({
+          items: [
+            branchDiscussion.comments.items[1],
+            {
+              ...branchDiscussion.comments.items[1],
+              comment: {
+                ...branchDiscussion.comments.items[1].comment,
+                id: 14,
+                path: "0.1.2.14",
+                content: "New branch",
+              },
+            },
+          ],
+        }),
+      );
+    const { app, host, router } = await mount(branchDiscussion);
+    const loadReplies = () =>
+      Array.from(host.querySelectorAll("button")).find(button =>
+        button.textContent?.includes("Load replies"),
+      );
+    loadReplies()?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Reply request failed.",
+      ),
+    );
+    loadReplies()?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("New branch"));
+    expect(host.querySelectorAll("#comment-13")).toHaveLength(1);
+    expect(getComments).toHaveBeenCalledWith(
+      expect.objectContaining({ post_id: 11, parent_id: 12, max_depth: 8 }),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps comment view and compatible sorting in the route", async () => {
+    const { app, host, router } = await mount();
+    const selectors = host.querySelectorAll<HTMLElement>(
+      ".comment-heading .localized-select",
+    );
+    (selectors[0] as any).__vueParentComponent.emit(
+      "update:modelValue",
+      "flat",
+    );
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query.view).toBe("Flat"),
+    );
+    (selectors[1] as any).__vueParentComponent.emit("update:modelValue", "hot");
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.query.sort).toBe("hot");
+      expect(router.currentRoute.value.query.view).toBeUndefined();
+    });
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("applies account media, avatar, NSFW, and link preferences", async () => {
     vi.stubGlobal(
       "fetch",
@@ -302,12 +369,15 @@ describe("post discussion", () => {
       .querySelector<HTMLFormElement>(".post-body form")
       ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await vi.waitFor(() =>
-      expect(edit).toHaveBeenCalledWith({
-        post_id: 11,
-        name: "Example post",
-        url: "https://example.test",
-        body: "Post body",
-      }),
+      expect(edit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          post_id: 11,
+          name: "Example post",
+          url: "https://example.test",
+          body: "Post body",
+          nsfw: false,
+        }),
+      ),
     );
     await waitForIdle();
     click("Delete");
@@ -345,6 +415,118 @@ describe("post discussion", () => {
       }),
     );
 
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("submits the selected comment language", async () => {
+    const localized = structuredClone(discussion) as any;
+    localized.site = {
+      all_languages: [
+        { id: 1, name: "English" },
+        { id: 2, name: "French" },
+      ],
+      site_view: { local_site: { image_upload_disabled: true } },
+    };
+    const createComment = vi
+      .spyOn(lemmyApi, "createComment")
+      .mockResolvedValue(success({}));
+    const { app, host, router } = await mount(localized);
+    expect(
+      host.querySelector<HTMLInputElement>(".reply-editor input[type='file']")
+        ?.disabled,
+    ).toBe(true);
+    const languageSelect = host.querySelector<HTMLElement>(
+      ".reply-editor .localized-select .var-select",
+    );
+    languageSelect?.click();
+    await nextTick();
+    (languageSelect as any)?.__vueParentComponent?.emit("update:modelValue", 2);
+    await nextTick();
+    const frenchOption = Array.from(
+      document.querySelectorAll<HTMLElement>(".var-option"),
+    ).find(option => option.textContent?.includes("French"));
+    frenchOption?.click();
+    const input = host.querySelector<HTMLTextAreaElement>(
+      'textarea[aria-label="Add a comment"]',
+    );
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )?.set?.call(input, "Bonjour");
+    input?.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(
+        Array.from(
+          host.querySelectorAll<HTMLButtonElement>(".reply-editor button"),
+        ).find(button => button.textContent?.trim() === "Reply")?.disabled,
+      ).toBe(false),
+    );
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Reply")
+      ?.click();
+    await vi.waitFor(() =>
+      expect(createComment).toHaveBeenCalledWith({
+        post_id: 11,
+        parent_id: undefined,
+        content: "Bonjour",
+        language_id: 2,
+      }),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("retains an edited comment's language in the update request", async () => {
+    const localized = structuredClone(discussion) as any;
+    localized.comments.items[0].comment.language_id = 2;
+    localized.site = {
+      all_languages: [
+        { id: 1, name: "English" },
+        { id: 2, name: "French" },
+      ],
+    };
+    const editComment = vi
+      .spyOn(lemmyApi, "editComment")
+      .mockResolvedValue(success({}));
+    const { app, host, router } = await mount(localized);
+    const parent = host.querySelector<HTMLElement>("#comment-12")!;
+    Array.from(parent.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Edit")
+      ?.click();
+    await nextTick();
+    parent
+      .querySelector<HTMLFormElement>("form.editor")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(editComment).toHaveBeenCalledWith({
+        comment_id: 12,
+        content: "Parent comment",
+        language_id: 2,
+      }),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps the edit form available and reports authorization failures", async () => {
+    vi.spyOn(lemmyApi, "editPost").mockResolvedValue({
+      state: "failed",
+      err: new Error("Not authorized to edit this post."),
+    } as never);
+    const { app, host, router } = await mount();
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Edit")
+      ?.click();
+    await nextTick();
+    host
+      .querySelector<HTMLFormElement>(".post-body form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Not authorized to edit this post.",
+      ),
+    );
     app.unmount();
     router.options.history.destroy();
   });
@@ -606,12 +788,32 @@ describe("post discussion", () => {
     const purgePost = vi
       .spyOn(lemmyApi, "purgePost")
       .mockResolvedValue(success({ success: true }));
+    const modEdit = vi
+      .spyOn(lemmyApi, "modEditPost")
+      .mockResolvedValue(success({}));
     const { app, host, router } = await mount(modDiscussion);
     expect(
       Array.from(host.querySelectorAll("button")).some(
         button => button.textContent?.trim() === "Edit as mod",
       ),
     ).toBe(true);
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Edit as mod")
+      ?.click();
+    await nextTick();
+    host
+      .querySelector<HTMLFormElement>(".post-body form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(modEdit).toHaveBeenCalledWith({
+        post_id: 11,
+        nsfw: false,
+        tags: [],
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.meta.load).toHaveBeenCalled(),
+    );
     const reason = host.querySelector<HTMLInputElement>(
       ".post-body .moderation-actions input, .post-body .moderation-actions textarea",
     );

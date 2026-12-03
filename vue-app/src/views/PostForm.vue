@@ -45,11 +45,67 @@
         </label>
         <LocalizedTextField v-model="title" label-key="title" />
         <LocalizedTextField v-model="url" label-key="url" />
+        <div v-if="validPostUrl" class="post-link-tools">
+          <a
+            :href="`https://web.archive.org/save/${encodeURIComponent(url.trim())}`"
+            target="_blank"
+            rel="noopener noreferrer"
+            >archive.org
+            {{ t("archive_link", { defaultValue: "archive link" }) }}</a
+          >
+          <a
+            :href="`https://ghostarchive.org/search?term=${encodeURIComponent(url.trim())}`"
+            target="_blank"
+            rel="noopener noreferrer"
+            >ghostarchive.org
+            {{ t("archive_link", { defaultValue: "archive link" }) }}</a
+          >
+          <a
+            :href="`https://archive.today/?run=1&url=${encodeURIComponent(url.trim())}`"
+            target="_blank"
+            rel="noopener noreferrer"
+            >archive.today
+            {{ t("archive_link", { defaultValue: "archive link" }) }}</a
+          >
+        </div>
+        <p v-if="metadataLoading" role="status">
+          {{ t("loading", { defaultValue: "Loading…" }) }}
+        </p>
+        <button
+          v-if="suggestedTitle && suggestedTitle !== title.trim()"
+          type="button"
+          class="suggestion"
+          @click="title = suggestedTitle"
+        >
+          {{
+            t("copy_suggested_title", { defaultValue: "Use suggested title" })
+          }}: {{ suggestedTitle }}
+        </button>
+        <p v-if="metadataError" class="muted">{{ metadataError }}</p>
+        <SpacedVarCard v-if="relatedPosts.length" class="related-posts">
+          <template #title>{{
+            t("related_posts", { defaultValue: "Related posts" })
+          }}</template>
+          <ul>
+            <li v-for="post in relatedPosts" :key="post.post.id">
+              <RouterLink :to="`/post/${post.post.id}`">{{
+                post.post.name
+              }}</RouterLink>
+            </li>
+          </ul>
+        </SpacedVarCard>
         <MarkdownEditor
           v-model="body"
           :label="t('body', { defaultValue: 'Body' })"
+          context-key="post:create"
+          emoji-enabled
+          uploads-enabled
+          :upload-disabled="
+            data?.site?.site_view?.local_site?.image_upload_disabled ?? false
+          "
         />
         <ImageUploadPicker
+          v-if="!data?.site?.site_view?.local_site?.image_upload_disabled"
           v-model="imageFiles"
           accept="image/*,video/*"
           :label="t('upload_image', { defaultValue: 'Upload image or video' })"
@@ -180,8 +236,22 @@ const imageFiles = ref<ImageUploadFile[]>([]);
 const searching = ref(false);
 const busy = ref(false);
 const error = ref("");
+const suggestedTitle = ref("");
+const relatedPosts = ref<NonNullable<SearchResponse["posts"]>>([]);
+const metadataLoading = ref(false);
+const metadataError = ref("");
+const validPostUrl = computed(() => {
+  try {
+    const parsed = new URL(url.value.trim());
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+});
 let communitySearchTimer: ReturnType<typeof setTimeout> | undefined;
 let communitySearchSequence = 0;
+let compositionSequence = 0;
+let compositionTimer: ReturnType<typeof setTimeout> | undefined;
 const selectedCommunity = computed(() =>
   options.value.find(item => item.community.id === selectedCommunityId.value),
 );
@@ -212,6 +282,20 @@ watch(
     if (isNsfw) nsfw.value = true;
   },
 );
+watch([url, title, selectedCommunityId], () => {
+  if (compositionTimer) clearTimeout(compositionTimer);
+  const sequence = ++compositionSequence;
+  suggestedTitle.value = "";
+  relatedPosts.value = [];
+  metadataError.value = "";
+  if (!validPostUrl.value && !title.value.trim()) {
+    metadataLoading.value = false;
+    return;
+  }
+  compositionTimer = setTimeout(() => {
+    void loadCompositionSuggestions(sequence);
+  }, 350);
+});
 function communityLabel(item: CommunityView) {
   return `${item.community.title} · ${item.community.name}`;
 }
@@ -282,7 +366,54 @@ async function findCommunities(query: string, sequence: number) {
 }
 onBeforeUnmount(() => {
   if (communitySearchTimer) clearTimeout(communitySearchTimer);
+  if (compositionTimer) clearTimeout(compositionTimer);
+  compositionSequence += 1;
 });
+async function loadCompositionSuggestions(sequence: number) {
+  metadataLoading.value = validPostUrl.value;
+  const pending: Promise<void>[] = [];
+  if (validPostUrl.value) {
+    pending.push(
+      lemmyApi
+        .getSiteMetadata({ url: url.value.trim() })
+        .then(result => {
+          if (sequence !== compositionSequence) return;
+          if (result.state === "success")
+            suggestedTitle.value =
+              result.data.metadata.title?.trim().replace(/\s+/g, " ") ?? "";
+          else metadataError.value = requestError(result).message;
+        })
+        .catch(cause => {
+          if (sequence === compositionSequence)
+            metadataError.value =
+              cause instanceof Error
+                ? cause.message
+                : "Metadata lookup failed.";
+        }),
+    );
+  }
+  if (title.value.trim()) {
+    pending.push(
+      lemmyApi
+        .getPosts({
+          search_term: title.value.trim(),
+          search_title_only: true,
+          limit: 5,
+          sort: "top",
+          type_: "all",
+          community_id: selectedCommunityId.value,
+        })
+        .then(result => {
+          if (sequence !== compositionSequence) return;
+          if (result.state === "success")
+            relatedPosts.value = result.data.items;
+        })
+        .catch(() => undefined),
+    );
+  }
+  await Promise.all(pending);
+  if (sequence === compositionSequence) metadataLoading.value = false;
+}
 async function submit() {
   if (!selectedCommunityId.value) return;
   busy.value = true;
@@ -307,6 +438,7 @@ async function submit() {
         languageId.value === "" ? undefined : Number(languageId.value),
     });
     if (result.state !== "success") throw requestError(result);
+    body.value = "";
     await router.push(`/post/${result.data.post_view.post.id}`);
   } catch (cause) {
     error.value =
