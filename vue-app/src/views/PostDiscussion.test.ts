@@ -134,6 +134,149 @@ describe("post discussion", () => {
     return { app, host, router };
   }
 
+  it("hides other users' deleted leaf comments while retaining the author's own", async () => {
+    const data = structuredClone(discussion) as any;
+    data.comments.items[0].comment.deleted = true;
+    data.comments.items[0].comment.child_count = 0;
+    data.comments.items[1].comment.deleted = true;
+    data.comments.items[1].comment.child_count = 0;
+    const { app, host, router } = await mount(data);
+    expect(host.querySelector("#comment-12")).not.toBeNull();
+    expect(host.querySelector("#comment-12")?.textContent).not.toContain(
+      "Parent comment",
+    );
+    expect(host.querySelector("#comment-13")).toBeNull();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("opens and minimizes the docked comment editor without losing the draft", async () => {
+    const { app, host, router } = await mount();
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Add a comment")!
+      .click();
+    await nextTick();
+    const dock = host.querySelector<HTMLElement>(".comment-dock")!;
+    const input = dock.querySelector<HTMLTextAreaElement>("textarea")!;
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    )?.set?.call(input, "Draft");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dock
+      .querySelector<HTMLButtonElement>('button[aria-label="Minimize"]')!
+      .click();
+    await nextTick();
+    expect(dock.classList.contains("minimized")).toBe(true);
+    expect(input.value).toBe("Draft");
+    app.unmount();
+    localStorage.removeItem("lemmyms:markdown-draft:comment:11:new");
+    router.options.history.destroy();
+  });
+
+  it("keeps an unfinished top-level draft after submitting a reply", async () => {
+    vi.spyOn(lemmyApi, "createComment").mockResolvedValue(success({}));
+    const { app, host, router } = await mount();
+    const write = (input: HTMLTextAreaElement, value: string) => {
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Add a comment")!
+      .click();
+    await nextTick();
+    const top = host.querySelector<HTMLTextAreaElement>(
+      ".reply-editor textarea",
+    )!;
+    write(top, "Unfinished top-level draft");
+    const parent = host.querySelector("#comment-12")!;
+    Array.from(parent.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Reply")!
+      .click();
+    await nextTick();
+    const reply = document.querySelector<HTMLTextAreaElement>(
+      '.comment-dock textarea[aria-label="Reply"]',
+    )!;
+    write(reply, "A reply");
+    const submit = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".comment-dock button"),
+    ).find(button => button.textContent?.trim() === "Submit")!;
+    await vi.waitFor(() => expect(submit.disabled).toBe(false));
+    submit.click();
+    await vi.waitFor(() => expect(lemmyApi.createComment).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(top.value).toBe("Unfinished top-level draft"),
+    );
+    app.unmount();
+    localStorage.removeItem("lemmyms:markdown-draft:comment:11:new");
+    router.options.history.destroy();
+  });
+
+  it("keeps separate drafts when switching reply targets", async () => {
+    const { app, host, router } = await mount();
+    const openReply = async (id: number) => {
+      const parent = host.querySelector(`#comment-${id}`)!;
+      Array.from(parent.querySelectorAll("button"))
+        .find(button => button.textContent?.trim() === "Reply")!
+        .click();
+      await nextTick();
+    };
+    const setDraft = async (value: string) => {
+      const textarea = document.querySelector<HTMLTextAreaElement>(
+        '.comment-dock textarea[aria-label="Reply"]',
+      )!;
+      Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        "value",
+      )?.set?.call(textarea, value);
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+      await nextTick();
+    };
+    await openReply(12);
+    await setDraft("First reply draft");
+    await openReply(13);
+    await setDraft("Second reply draft");
+    await openReply(12);
+    expect(
+      document.querySelector<HTMLTextAreaElement>(
+        '.comment-dock textarea[aria-label="Reply"]',
+      )?.value,
+    ).toBe("First reply draft");
+    await openReply(13);
+    expect(
+      document.querySelector<HTMLTextAreaElement>(
+        '.comment-dock textarea[aria-label="Reply"]',
+      )?.value,
+    ).toBe("Second reply draft");
+    app.unmount();
+    localStorage.removeItem("lemmyms:markdown-draft:comment:11:reply:12");
+    localStorage.removeItem("lemmyms:markdown-draft:comment:11:reply:13");
+    router.options.history.destroy();
+  });
+
+  it("blocks replies to locked discussions except for authorized moderators", async () => {
+    const data = structuredClone(discussion) as any;
+    data.post.post_view.post.locked = true;
+    data.comments.items[1].can_mod = true;
+    const create = vi.spyOn(lemmyApi, "createComment");
+    const { app, host, router } = await mount(data);
+    const reply = (id: number) =>
+      Array.from(
+        host.querySelectorAll<HTMLButtonElement>(`#comment-${id} button`),
+      ).find(button => button.textContent?.trim() === "Reply")!;
+    expect(reply(12).disabled).toBe(true);
+    expect(reply(13).disabled).toBe(false);
+    host
+      .querySelector<HTMLFormElement>("form.reply-editor")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(create).not.toHaveBeenCalled();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("collapses nested replies and restores them on expand", async () => {
     const { app, host, router } = await mount();
     expect(host.querySelector("#comment-12")).not.toBeNull();
@@ -206,6 +349,40 @@ describe("post discussion", () => {
     expect(host.querySelectorAll("#comment-13")).toHaveLength(1);
     expect(getComments).toHaveBeenCalledWith(
       expect.objectContaining({ post_id: 11, parent_id: 12, max_depth: 8 }),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("loads subsequent pages of a reply branch using its cursor", async () => {
+    const data = structuredClone(discussion) as any;
+    data.comments.items[0].comment.child_count = 3;
+    const child = (id: number) => ({
+      ...data.comments.items[1],
+      comment: { ...data.comments.items[1].comment, id, path: `0.1.2.${id}` },
+    });
+    const getComments = vi
+      .spyOn(lemmyApi, "getComments")
+      .mockResolvedValueOnce(
+        success({ items: [child(14)], next_page: "next-replies" }),
+      )
+      .mockResolvedValueOnce(success({ items: [child(15)] }));
+    const { app, host, router } = await mount(data);
+    const load = () =>
+      Array.from(host.querySelectorAll("button")).find(button =>
+        button.textContent?.includes("Load replies"),
+      );
+    load()!.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector("#comment-14")).not.toBeNull(),
+    );
+    await vi.waitFor(() => expect(load()?.disabled).toBe(false));
+    load()!.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector("#comment-15")).not.toBeNull(),
+    );
+    expect(getComments).toHaveBeenLastCalledWith(
+      expect.objectContaining({ parent_id: 12, page_cursor: "next-replies" }),
     );
     app.unmount();
     router.options.history.destroy();
@@ -290,8 +467,9 @@ describe("post discussion", () => {
     const { app, host, router } = await mount(sensitiveDiscussion);
     expect(host.textContent).not.toContain("Post body");
     expect(host.querySelector("video, audio, iframe, .post-image")).toBeNull();
+    const showSensitiveLabel = (await createLocalization("en")).t("show_nsfw");
     const revealButton = Array.from(host.querySelectorAll("button")).find(
-      button => button.textContent?.includes("Show NSFW content"),
+      button => button.textContent?.includes(showSensitiveLabel),
     );
     expect(revealButton).toBeDefined();
     revealButton?.click();
@@ -537,6 +715,10 @@ describe("post discussion", () => {
       err: new Error("Comment rejected"),
     } as never);
     const { app, host, router } = await mount();
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Add a comment")!
+      .click();
+    await nextTick();
     const input = host.querySelector<HTMLTextAreaElement>(
       'textarea[aria-label="Add a comment"]',
     );
@@ -555,6 +737,7 @@ describe("post discussion", () => {
         "Comment rejected",
       ),
     );
+    expect(input?.value).toBe("Rejected comment");
     app.unmount();
     router.options.history.destroy();
   });
@@ -575,7 +758,7 @@ describe("post discussion", () => {
       .find(button => button.textContent?.trim() === "Reply")
       ?.click();
     await nextTick();
-    const replyEditor = parent.querySelector<HTMLTextAreaElement>(
+    const replyEditor = document.querySelector<HTMLTextAreaElement>(
       'textarea[aria-label="Reply"]',
     );
     Object.getOwnPropertyDescriptor(
@@ -583,9 +766,9 @@ describe("post discussion", () => {
       "value",
     )?.set?.call(replyEditor, "A nested reply");
     replyEditor?.dispatchEvent(new Event("input", { bubbles: true }));
-    const submitReply = Array.from(parent.querySelectorAll("button")).find(
-      button => button.textContent?.trim() === "Submit",
-    );
+    const submitReply = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".comment-dock button"),
+    ).find(button => button.textContent?.trim() === "Submit");
     await vi.waitFor(() => expect(submitReply?.disabled).toBe(false));
     submitReply?.click();
     await vi.waitFor(() =>
@@ -652,7 +835,7 @@ describe("post discussion", () => {
       Array.from(buttons.querySelectorAll("button"))
         .find(button => button.textContent?.trim() === label)
         ?.click();
-    click(host.querySelector(".post-body")!, "report");
+    click(host.querySelector(".post-body")!, "Report");
     await nextTick();
     const postForm = host.querySelector<HTMLFormElement>(".post-body form");
     const postReason = postForm?.querySelector<HTMLTextAreaElement>("textarea");
@@ -675,11 +858,11 @@ describe("post discussion", () => {
     await vi.waitFor(() =>
       expect(
         Array.from(parent.querySelectorAll<HTMLButtonElement>("button")).find(
-          button => button.textContent?.trim() === "report",
+          button => button.textContent?.trim() === "Report",
         )?.disabled,
       ).toBe(false),
     );
-    click(parent, "report");
+    click(parent, "Report");
     await nextTick();
     const commentForm = parent.querySelector<HTMLFormElement>("form.editor");
     const commentReason =
@@ -724,6 +907,13 @@ describe("post discussion", () => {
       .spyOn(lemmyApi, "distinguishComment")
       .mockResolvedValue(success({}));
     const { app, host, router } = await mount(modDiscussion);
+    host
+      .querySelector<HTMLButtonElement>(".post-moderation-menu button")
+      ?.click();
+    const postMenu = document.querySelector<HTMLElement>(".post-moderation")!;
+    const commentMenu = document.querySelector<HTMLElement>(
+      '.comment-moderation[data-comment-id="12"]',
+    )!;
     const clickMod = (root: ParentNode, index: number) =>
       root
         .querySelectorAll<HTMLButtonElement>(".moderation-actions button")
@@ -736,7 +926,7 @@ describe("post discussion", () => {
         ).toBe(false),
       );
 
-    clickMod(host.querySelector(".post-body")!, 0);
+    clickMod(postMenu.parentElement!, 0);
     await vi.waitFor(() =>
       expect(lockPost).toHaveBeenCalledWith({
         post_id: 11,
@@ -744,8 +934,8 @@ describe("post discussion", () => {
         reason: "",
       }),
     );
-    await waitForModerationIdle(host.querySelector(".post-body")!);
-    clickMod(host.querySelector(".post-body")!, 2);
+    await waitForModerationIdle(postMenu.parentElement!);
+    clickMod(postMenu.parentElement!, 2);
     await vi.waitFor(() =>
       expect(featurePost).toHaveBeenCalledWith({
         post_id: 11,
@@ -754,7 +944,12 @@ describe("post discussion", () => {
       }),
     );
 
-    const comment = host.querySelector<HTMLElement>("#comment-12")!;
+    const comment = commentMenu.parentElement!;
+    host
+      .querySelector<HTMLButtonElement>(
+        "#comment-12 .comment-moderation-menu button",
+      )
+      ?.click();
     await waitForModerationIdle(comment);
     clickMod(comment, 0);
     await vi.waitFor(() =>
@@ -792,6 +987,9 @@ describe("post discussion", () => {
       .spyOn(lemmyApi, "modEditPost")
       .mockResolvedValue(success({}));
     const { app, host, router } = await mount(modDiscussion);
+    host
+      .querySelector<HTMLButtonElement>(".post-moderation-menu button")
+      ?.click();
     expect(
       Array.from(host.querySelectorAll("button")).some(
         button => button.textContent?.trim() === "Edit as mod",
@@ -814,8 +1012,8 @@ describe("post discussion", () => {
     await vi.waitFor(() =>
       expect(router.currentRoute.value.meta.load).toHaveBeenCalled(),
     );
-    const reason = host.querySelector<HTMLInputElement>(
-      ".post-body .moderation-actions input, .post-body .moderation-actions textarea",
+    const reason = document.querySelector<HTMLInputElement>(
+      ".post-moderation input, .post-moderation textarea",
     );
     if (reason) {
       Object.getOwnPropertyDescriptor(
@@ -826,9 +1024,14 @@ describe("post discussion", () => {
       reason.dispatchEvent(new Event("change", { bubbles: true }));
     }
     await nextTick();
+    host
+      .querySelector<HTMLButtonElement>(
+        "#comment-12 .comment-moderation-menu button",
+      )
+      ?.click();
     const commentPurgeButton = Array.from(
-      host.querySelectorAll<HTMLButtonElement>(
-        "#comment-12 .moderation-actions button",
+      document.querySelectorAll<HTMLButtonElement>(
+        '.comment-moderation[data-comment-id="12"] button',
       ),
     ).find(button => button.textContent?.includes("Purge comment"));
     commentPurgeButton?.click();
@@ -838,9 +1041,12 @@ describe("post discussion", () => {
         reason: "spam investigation",
       }),
     );
-    const purgeButton = Array.from(host.querySelectorAll("button")).find(
-      button => button.textContent?.includes("Purge post"),
-    );
+    host
+      .querySelector<HTMLButtonElement>(".post-moderation-menu button")
+      ?.click();
+    const purgeButton = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".post-moderation button"),
+    ).find(button => button.textContent?.includes("Purge post"));
     expect(purgeButton?.disabled).toBe(false);
     dialog.mockResolvedValueOnce("cancel");
     purgeButton?.click();

@@ -35,9 +35,12 @@
     "*.{css, scss}": [
       "prettier --write"
     ],
-    "*.{ts,tsx,js}": [
+    "src/**/*.{ts,tsx,js}": [
       "prettier --write",
       "eslint --fix"
+    ],
+    "{vue-app/**/*,*.config}.{ts,tsx,js}": [
+      "prettier --write"
     ],
     "package.json": [
       "prettier --write"

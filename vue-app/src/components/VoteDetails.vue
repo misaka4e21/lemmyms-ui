@@ -14,7 +14,7 @@
       </p>
       <ul v-else>
         <li v-for="vote in page?.items ?? []" :key="vote.creator.id">
-          <RouterLink :to="`/u/${vote.creator.name}`">{{
+          <RouterLink :to="objectPath('person', vote.creator)">{{
             vote.creator.display_name || vote.creator.name
           }}</RouterLink>
           <span :aria-label="vote.is_upvote ? t('upvote') : t('downvote')">{{
@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref } from "vue";
 import type { PagedResponse, VoteView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";

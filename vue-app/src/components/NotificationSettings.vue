@@ -1,22 +1,19 @@
 <template>
   <div class="notification-settings">
-    <label>
-      {{ t("notifications", { defaultValue: "Notifications" }) }}
-      <select
-        :aria-label="t('notifications', { defaultValue: 'Notifications' })"
-        :value="mode"
-        :disabled="busy"
-        @change="changeMode"
-      >
-        <option v-for="option in options" :key="option" :value="option">
-          {{
-            t(`notification_mode_${option}`, {
-              defaultValue: optionLabel(option),
-            })
-          }}
-        </option>
-      </select>
-    </label>
+    <LocalizedSelect
+      :label="t('notifications', { defaultValue: 'Notifications' })"
+      :model-value="mode"
+      :disabled="busy"
+      :options="
+        options.map(option => ({
+          value: option,
+          label: t(`notification_mode_${option}`, {
+            defaultValue: optionLabel(option),
+          }),
+        }))
+      "
+      @update:model-value="changeMode(String($event))"
+    />
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
   </div>
@@ -30,6 +27,7 @@ import type {
 } from "lemmy-js-client";
 import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi, requestError } from "../services/api";
+import LocalizedSelect from "./LocalizedSelect.vue";
 
 const props = defineProps<{
   kind: "community" | "post";
@@ -59,9 +57,8 @@ function defaultMode() {
 function optionLabel(value: string) {
   return value.replaceAll("_", " ");
 }
-async function changeMode(event: Event) {
-  const next = (event.target as HTMLSelectElement).value as
-    CommunityNotificationsMode | PostNotificationsMode;
+async function changeMode(value: string) {
+  const next = value as CommunityNotificationsMode | PostNotificationsMode;
   busy.value = true;
   error.value = "";
   notice.value = "";
@@ -95,18 +92,6 @@ async function changeMode(event: Event) {
 </script>
 
 <style scoped>
-.notification-settings label {
-  display: grid;
-  gap: 0.35rem;
-}
-.notification-settings select {
-  min-width: 12rem;
-  padding: 0.45rem 0.6rem;
-  color: var(--color-text);
-  background: var(--color-surface);
-  border: 1px solid var(--color-outline, #888);
-  border-radius: 0.35rem;
-}
 .notification-settings p {
   margin: 0.25rem 0 0;
 }

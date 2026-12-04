@@ -108,6 +108,89 @@ describe("post form", () => {
     router.options.history.destroy();
   });
 
+  it("previews an image URL and reminds the author to add alt text", async () => {
+    const { app, host, router } = await mount();
+    const url = host.querySelector<HTMLInputElement>(
+      'input[aria-label="URL"]',
+    )!;
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(url, "https://example.test/photo.png");
+    url.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('img[src="https://example.test/photo.png"]'),
+      ).not.toBeNull(),
+    );
+    expect(host.querySelector(".media-warning")).not.toBeNull();
+    const alt = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Alt text"]',
+    )!;
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(alt, "A cat");
+    alt.dispatchEvent(new Event("input", { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(host.querySelector(".media-warning")).toBeNull(),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps scheduling controls in a dialog and submits the selected time", async () => {
+    const createPost = vi.spyOn(lemmyApi, "createPost").mockResolvedValue({
+      state: "success",
+      data: { post_view: { post: { id: 91 } } },
+    } as never);
+    const { app, host, router } = await mount();
+    const title = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Title"]',
+    )!;
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(title, "Scheduled post");
+    title.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(host.querySelector(".var-date-picker")).toBeNull();
+    const schedule = Array.from(host.querySelectorAll("button")).find(button =>
+      button.textContent?.includes("Schedule"),
+    );
+    expect(schedule).toBeDefined();
+    schedule!.click();
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector(".schedule-dialog .var-date-picker"),
+      ).not.toBeNull(),
+    );
+    const date = document.querySelector<HTMLElement>(
+      ".schedule-dialog .var-date-picker",
+    )!;
+    const time = document.querySelector<HTMLElement>(
+      ".schedule-dialog .var-time-picker",
+    )!;
+    (date as any).__vueParentComponent.emit("update:modelValue", "2099-01-02");
+    (time as any).__vueParentComponent.emit("update:modelValue", "12:30");
+    await vi.waitFor(() =>
+      expect(schedule!.textContent).toContain("2099-01-02"),
+    );
+    host
+      .querySelector<HTMLFormElement>("form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(createPost).toHaveBeenCalledWith(
+        expect.objectContaining({
+          scheduled_publish_time_at: Math.floor(
+            new Date("2099-01-02T12:30").getTime() / 1000,
+          ),
+        }),
+      ),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("offers metadata, related posts, and archive tools without blocking composition", async () => {
     vi.spyOn(lemmyApi, "getSiteMetadata").mockResolvedValue({
       state: "success",

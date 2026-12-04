@@ -187,7 +187,7 @@
             :options="downvoteOptions"
             @update:model-value="setSetting('show_downvotes', $event)"
           />
-          <LocalizedSelect
+          <DiscussionLanguageSelect
             :label="
               t('discussion_languages', {
                 defaultValue: 'Discussion languages',
@@ -195,7 +195,6 @@
             "
             :model-value="form.discussion_languages ?? []"
             :options="discussionLanguageOptions"
-            multiple
             @update:model-value="setSetting('discussion_languages', $event)"
           />
           <label
@@ -209,12 +208,13 @@
                 form.default_items_per_page = Number($event)
               "
           /></label>
-          <LocalizedSelect
-            :label="t('time_range', { defaultValue: 'Default time range' })"
-            :model-value="form.default_post_time_range_seconds ?? 0"
-            :options="timeRangeOptions"
+          <TimeRangeFilter
+            :model-value="`${form.default_post_time_range_seconds ?? 0}seconds`"
             @update:model-value="
-              setSetting('default_post_time_range_seconds', $event)
+              setSetting(
+                'default_post_time_range_seconds',
+                durationSeconds($event),
+              )
             "
           />
         </div>
@@ -330,6 +330,8 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import type { Language, MyUserInfo, SaveUserSettings } from "lemmy-js-client";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
+import DiscussionLanguageSelect from "../components/DiscussionLanguageSelect.vue";
+import TimeRangeFilter from "../components/TimeRangeFilter.vue";
 import InvitationManager from "../components/InvitationManager.vue";
 import AccountSecurity from "../components/AccountSecurity.vue";
 import PersonalBlocks from "../components/PersonalBlocks.vue";
@@ -340,6 +342,7 @@ import { useRouteData } from "../composables/useRouteData";
 import { apiSend, lemmyApi, requestError } from "../services/api";
 import { supportedLanguages } from "../services/localization";
 import { setPreference } from "../services/preferences";
+import { durationSeconds } from "../services/timeRange";
 import {
   clearSession,
   setInfiniteScrollEnabled,
@@ -484,13 +487,6 @@ const postSortOptions = [
 const commentSortOptions = ["hot", "top", "new", "old", "controversial"].map(
   value => ({ label: t(value, { defaultValue: value }), value }),
 );
-const timeRangeOptions = [
-  { label: t("all_time", { defaultValue: "All time" }), value: 0 },
-  { label: t("day", { defaultValue: "Past day" }), value: 86400 },
-  { label: t("week", { defaultValue: "Past week" }), value: 604800 },
-  { label: t("month", { defaultValue: "Past month" }), value: 2592000 },
-  { label: t("year", { defaultValue: "Past year" }), value: 31536000 },
-];
 const bandwidthOptions = ["auto", "never", "always"].map(value => ({
   label: t(value, { defaultValue: value }),
   value,
@@ -507,8 +503,8 @@ const discussionLanguageOptions = computed(() =>
 );
 const preferenceToggles = computed(() =>
   [
-    ["show_nsfw", "Show NSFW content"],
-    ["blur_nsfw", "Blur NSFW content"],
+    ["show_nsfw", "Show content with warnings"],
+    ["blur_nsfw", "Blur content with warnings"],
     ["show_avatars", "Show avatars"],
     ["show_media", "Show media"],
     ["show_read_posts", "Show read posts"],

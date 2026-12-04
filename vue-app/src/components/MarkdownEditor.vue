@@ -11,41 +11,110 @@
     </var-tabs>
     <div v-if="mode === 'write'" ref="editorRoot" class="editor-input">
       <div class="editor-tools">
-        <details v-if="emojiEnabled" class="emoji-picker">
-          <summary>{{ t("emoji", { defaultValue: "Emoji" }) }}</summary>
+        <var-button
+          v-for="tool in formatTools"
+          :key="tool"
+          native-type="button"
+          size="small"
+          :disabled="disabled"
+          :aria-label="t(tool)"
+          :title="t(tool)"
+          @mousedown.prevent
+          @click="format(tool)"
+          ><svg class="format-icon" aria-hidden="true">
+            <use
+              :href="`/assets/symbols.svg#icon-${tool === 'quote' ? 'format_quote' : tool === 'spoiler' ? 'alert-triangle' : tool}`"
+            /></svg
+        ></var-button>
+        <var-button
+          v-if="emojiEnabled"
+          ref="emojiTrigger"
+          native-type="button"
+          size="small"
+          :disabled="disabled"
+          :title="t('emoji', { defaultValue: 'Emoji' })"
+          :aria-label="t('emoji', { defaultValue: 'Emoji' })"
+          @mousedown.prevent
+          @click="openEmojiPicker"
+          ><svg class="format-icon" aria-hidden="true">
+            <use :href="'/assets/symbols.svg#icon-smile'" /></svg
+        ></var-button>
+        <var-uploader
+          v-if="uploadsEnabled"
+          ref="uploader"
+          style="display: none"
+          :model-value="[]"
+          accept="image/*,video/*"
+          multiple
+          hide-list
+          :disabled="disabled || uploadDisabled || uploading"
+          :on-before-filter="filterUploads"
+          :aria-label="t('upload_image')"
+        />
+        <var-button
+          v-if="uploadsEnabled"
+          native-type="button"
+          size="small"
+          :disabled="disabled || uploadDisabled || uploading"
+          :title="t('upload_image', { defaultValue: 'Upload image or video' })"
+          :aria-label="
+            t('upload_image', { defaultValue: 'Upload image or video' })
+          "
+          @mousedown.prevent
+          @click="uploader?.chooseFile()"
+          ><var-icon name="image" aria-hidden="true"
+        /></var-button>
+        <var-link
+          href="https://join-lemmy.org/docs/en/users/02-media.html"
+          target="_blank"
+          rel="noopener noreferrer"
+          :title="t('formatting_help')"
+          :aria-label="t('formatting_help')"
+          ><var-icon name="help-circle-outline" aria-hidden="true"
+        /></var-link>
+      </div>
+      <var-popup
+        v-if="emojiEnabled"
+        v-model:show="emojiPickerOpen"
+        position="center"
+        @closed="restoreEmojiFocus"
+      >
+        <div
+          class="emoji-panel"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="t('emoji')"
+        >
           <div class="emoji-options">
-            <button
+            <var-button
               v-for="emoji in standardEmojis"
               :key="emoji"
-              type="button"
-              @click="insertAtCursor(emoji)"
+              native-type="button"
+              text
+              @click="selectEmoji(emoji)"
+              >{{ emoji }}</var-button
             >
-              {{ emoji }}
-            </button>
-            <button
+            <var-button
               v-for="emoji in customEmojis"
               :key="emoji.custom_emoji.id"
-              type="button"
+              native-type="button"
+              text
               :title="emoji.custom_emoji.shortcode"
-              @click="insertCustomEmoji(emoji)"
+              @click="selectCustomEmoji(emoji)"
             >
               <img
                 :src="emoji.custom_emoji.image_url"
                 :alt="emoji.custom_emoji.alt_text"
               />
-            </button>
+            </var-button>
           </div>
-        </details>
-        <label v-if="uploadsEnabled" class="upload-control">
-          {{ t("upload_image", { defaultValue: "Upload image or video" }) }}
-          <input
-            type="file"
-            accept="image/*,video/*"
-            :disabled="uploadDisabled || uploading"
-            @change="uploadSelected"
-          />
-        </label>
-      </div>
+          <div ref="emojiPickerRoot"></div>
+          <p v-if="emojiPickerError" role="alert">{{ emojiPickerError }}</p>
+          <var-button native-type="button" @click="emojiPickerOpen = false">{{
+            t("close")
+          }}</var-button>
+        </div>
+      </var-popup>
       <var-input
         :model-value="model"
         textarea
@@ -55,9 +124,11 @@
         :maxlength="maxLength"
         @update:model-value="setValue"
         @paste="pasteMedia"
+        @keydown="handleShortcut"
       />
       <p v-if="uploading" role="status">
         {{ t("uploading", { defaultValue: "Uploading…" }) }}
+        {{ uploadedCount }}/{{ uploadTotal }}
       </p>
       <p v-if="uploadError" class="upload-error" role="alert">
         {{ uploadError }}
@@ -80,8 +151,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, watch } from "vue";
+import { nextTick, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import type { CustomEmojiView } from "lemmy-js-client";
+import type { VarFile } from "@varlet/ui";
 import MarkdownContent from "./MarkdownContent.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi } from "../services/api";
@@ -111,14 +183,41 @@ const model = defineModel<string>({ default: "" });
 const { t } = useLocalization();
 const mode = ref<"write" | "preview">("write");
 const editorRoot = ref<HTMLElement>();
+const uploader = ref<{ chooseFile: () => void }>();
+const emojiPickerRoot = ref<HTMLElement>();
+const emojiPickerOpen = ref(false);
+const emojiTrigger = ref<{ $el: HTMLElement }>();
+let emojiSelected = false;
+const emojiPickerError = ref("");
+let emojiPickerLoading = false;
 const customEmojis = ref<CustomEmojiView[]>([]);
 const uploading = ref(false);
+const uploadedCount = ref(0);
+const uploadTotal = ref(0);
 const uploadError = ref("");
 const standardEmojis = ["😀", "🙂", "😂", "🎉", "❤️", "👍", "👎", "🚀"];
+const formatTools = [
+  "bold",
+  "italic",
+  "link",
+  "header",
+  "strikethrough",
+  "quote",
+  "list",
+  "code",
+  "subscript",
+  "superscript",
+  "spoiler",
+] as const;
+type FormatTool = (typeof formatTools)[number];
 const draftKey = props.contextKey
   ? `lemmyms:markdown-draft:${props.contextKey}`
   : undefined;
 let mounted = false;
+let tribute:
+  | { attach: (element: Element) => void; detach: (element: Element) => void }
+  | undefined;
+let tributeElement: HTMLTextAreaElement | undefined;
 function setValue(value: string | number | Array<string | number>) {
   model.value = String(value);
 }
@@ -132,24 +231,292 @@ function insertAtCursor(value: string, range?: { start: number; end: number }) {
     textarea?.setSelectionRange(start + value.length, start + value.length);
   });
 }
+function format(tool: FormatTool) {
+  if (props.disabled) return;
+  const textarea = editorRoot.value?.querySelector("textarea");
+  const start = textarea?.selectionStart ?? model.value.length;
+  const end = textarea?.selectionEnd ?? start;
+  let selected = model.value.slice(start, end);
+  let before = "",
+    after = "";
+  switch (tool) {
+    case "bold":
+      before = after = "**";
+      break;
+    case "italic":
+      before = after = "*";
+      break;
+    case "link":
+      before = "[";
+      after = "]()";
+      break;
+    case "header":
+      before = "#";
+      break;
+    case "strikethrough":
+      before = after = "~~";
+      break;
+    case "quote":
+      before = ">";
+      break;
+    case "list":
+      before = selected ? "- " : "-";
+      break;
+    case "code":
+      before = selected.includes("\n") ? "```\n" : "`";
+      after = selected.includes("\n") ? "\n```" : "`";
+      break;
+    case "subscript":
+      before = after = "~";
+      selected = selected.replaceAll(" ", "\\ ");
+      break;
+    case "superscript":
+      before = after = "^";
+      selected = selected.replaceAll(" ", "\\ ");
+      break;
+    case "spoiler":
+      before = `\n::: spoiler ${t("spoiler")}\n`;
+      after = "\n:::\n";
+      break;
+  }
+  const content = selected || (after && tool !== "link" ? "___" : "");
+  const replacement = `${before}${content}${after}`;
+  model.value = `${model.value.slice(0, start)}${replacement}${model.value.slice(end)}`;
+  requestAnimationFrame(() => {
+    textarea?.focus();
+    if (tool === "link") {
+      const position = selected ? start + replacement.length - 1 : start + 1;
+      textarea?.setSelectionRange(position, position);
+    } else {
+      const selectionStart = start + before.length;
+      textarea?.setSelectionRange(
+        selectionStart,
+        selectionStart + content.length,
+      );
+    }
+  });
+}
+function handleShortcut(event: KeyboardEvent) {
+  if (!(event.ctrlKey || event.metaKey)) return;
+  if (event.key === "Enter") {
+    if (!props.disabled) {
+      event.preventDefault();
+      editorRoot.value?.closest("form")?.requestSubmit();
+    }
+    return;
+  }
+  const shortcuts: Record<string, FormatTool> = {
+    b: "bold",
+    i: "italic",
+    k: "link",
+    e: "code",
+    "8": "list",
+    s: "spoiler",
+    ".": "quote",
+  };
+  if (event.key.toLowerCase() === "p") {
+    event.preventDefault();
+    mode.value = "preview";
+  } else {
+    const tool = shortcuts[event.key.toLowerCase()];
+    if (tool) {
+      event.preventDefault();
+      format(tool);
+    }
+  }
+}
 function insertCustomEmoji(emoji: CustomEmojiView) {
   insertAtCursor(
     `![${emoji.custom_emoji.alt_text}](${emoji.custom_emoji.image_url} "emoji ${emoji.custom_emoji.shortcode}")`,
   );
 }
-async function upload(file: File) {
-  if (!props.uploadsEnabled || props.uploadDisabled || uploading.value) return;
+function selectEmoji(emoji: string) {
+  emojiSelected = true;
+  emojiPickerOpen.value = false;
+  insertAtCursor(emoji);
+}
+function selectCustomEmoji(emoji: CustomEmojiView) {
+  emojiSelected = true;
+  emojiPickerOpen.value = false;
+  insertCustomEmoji(emoji);
+}
+function restoreEmojiFocus() {
+  if (!emojiSelected) emojiTrigger.value?.$el.focus();
+  emojiSelected = false;
+}
+async function openEmojiPicker() {
+  emojiSelected = false;
+  emojiPickerOpen.value = true;
+  await nextTick();
+  if (emojiPickerLoading || emojiPickerRoot.value?.childElementCount) return;
+  emojiPickerLoading = true;
+  try {
+    const [{ Picker }, data] = await Promise.all([
+      import("emoji-mart"),
+      import("../../../src/assets/emojis.json"),
+    ]);
+    await nextTick();
+    emojiPickerRoot.value?.appendChild(
+      new Picker({
+        data: data.default,
+        onEmojiSelect: (emoji: { native?: string }) => {
+          if (emoji.native) selectEmoji(emoji.native);
+        },
+      }) as unknown as HTMLElement,
+    );
+  } catch {
+    emojiPickerError.value = t("action_failed", {
+      defaultValue: "Unable to load emoji picker.",
+    });
+  } finally {
+    emojiPickerLoading = false;
+  }
+}
+async function setupAutocomplete() {
+  if (!mounted || mode.value !== "write") return;
   const textarea = editorRoot.value?.querySelector("textarea");
-  const range = {
-    start: textarea?.selectionStart ?? model.value.length,
-    end:
-      textarea?.selectionEnd ?? textarea?.selectionStart ?? model.value.length,
-  };
+  if (!textarea || tributeElement === textarea) return;
+  try {
+    const [{ default: Tribute }, data] = await Promise.all([
+      import("tributejs"),
+      import("../../../src/assets/emojis.json"),
+    ]);
+    if (
+      !mounted ||
+      mode.value !== "write" ||
+      editorRoot.value?.querySelector("textarea") !== textarea
+    )
+      return;
+    if (tribute && tributeElement) tribute.detach(tributeElement);
+    const emojis = Object.values(data.default.emojis).flatMap(emoji =>
+      emoji.skins[0]?.native
+        ? [{ key: emoji.id, value: emoji.skins[0].native }]
+        : [],
+    );
+    const escape = (text: string) =>
+      text
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    tribute = new Tribute({
+      collection: [
+        {
+          trigger: ":",
+          menuShowMinLength: 2,
+          autocompleteMode: true,
+          values: (
+            text: string,
+            done: (values: Array<{ key: string; value: string }>) => void,
+          ) =>
+            done(
+              [
+                ...emojis,
+                ...customEmojis.value.map(item => ({
+                  key: item.custom_emoji.shortcode,
+                  value: `![${item.custom_emoji.alt_text}](${item.custom_emoji.image_url} "emoji ${item.custom_emoji.shortcode}")`,
+                })),
+              ].filter(item =>
+                item.key.toLowerCase().includes(text.toLowerCase()),
+              ),
+            ),
+          menuItemTemplate: item => escape(String(item.original.key)),
+          selectTemplate: item => String(item.original.value),
+        },
+        {
+          trigger: "@",
+          menuShowMinLength: 2,
+          autocompleteMode: true,
+          values: (
+            text: string,
+            done: (values: Array<{ key: string }>) => void,
+          ) => {
+            void lemmyApi
+              .listPersons({
+                search_term: text,
+                sort: "comment_score",
+                type_: "all",
+              })
+              .then(result =>
+                done(
+                  result.state === "success"
+                    ? result.data.items.map(item => ({
+                        key: `@${item.person.name}@${new URL(item.person.ap_id).host}`,
+                      }))
+                    : [],
+                ),
+              )
+              .catch(() => done([]));
+          },
+          menuItemTemplate: item => escape(String(item.original.key)),
+          selectTemplate: item => String(item.original.key),
+        },
+        {
+          trigger: "!",
+          menuShowMinLength: 2,
+          autocompleteMode: true,
+          values: (
+            text: string,
+            done: (values: Array<{ key: string }>) => void,
+          ) => {
+            void lemmyApi
+              .listCommunities({
+                search_term: text,
+                sort: "active_monthly",
+                type_: "all",
+                search_title_only: true,
+              })
+              .then(result =>
+                done(
+                  result.state === "success"
+                    ? result.data.items.map(item => ({
+                        key: `!${item.community.name}@${new URL(item.community.ap_id).host}`,
+                      }))
+                    : [],
+                ),
+              )
+              .catch(() => done([]));
+          },
+          menuItemTemplate: item => escape(String(item.original.key)),
+          selectTemplate: item => String(item.original.key),
+        },
+      ],
+    });
+    tribute.attach(textarea);
+    tributeElement = textarea;
+    textarea.addEventListener("tribute-replaced", syncAutocomplete);
+  } catch {
+    /* The editor remains usable if autocomplete cannot load. */
+  }
+}
+function syncAutocomplete() {
+  if (tributeElement) model.value = tributeElement.value;
+}
+async function upload(files: File[]) {
+  if (!props.uploadsEnabled || props.uploadDisabled || uploading.value) return;
+  if (files.length > 20) {
+    uploadError.value = t("too_many_images_upload", {
+      count: 20,
+      formattedCount: 20,
+    });
+    return;
+  }
+  const textarea = editorRoot.value?.querySelector("textarea");
+  let start = textarea?.selectionStart ?? model.value.length;
+  let end = textarea?.selectionEnd ?? start;
   uploading.value = true;
   uploadError.value = "";
+  uploadedCount.value = 0;
+  uploadTotal.value = files.length;
   try {
-    const url = await uploadImage(file);
-    insertAtCursor(`![${file.name.replace(/[\[\]]/g, "")}](${url})`, range);
+    for (const file of files) {
+      const url = await uploadImage(file);
+      const markdown = `![${file.name.replace(/[\[\]]/g, "")}](${url})`;
+      insertAtCursor(markdown, { start, end });
+      start += markdown.length;
+      end = start;
+      uploadedCount.value++;
+    }
   } catch (cause) {
     uploadError.value =
       cause instanceof Error ? cause.message : "Upload failed.";
@@ -157,20 +524,19 @@ async function upload(file: File) {
     uploading.value = false;
   }
 }
-function uploadSelected(event: Event) {
-  const input = event.currentTarget as HTMLInputElement;
-  const file = input.files?.[0];
-  if (file) void upload(file);
-  input.value = "";
+function filterUploads(items: VarFile[]) {
+  const files = items.flatMap(item => (item.file ? [item.file] : []));
+  if (files.length) void upload(files);
+  return [];
 }
 function pasteMedia(event: ClipboardEvent) {
   if (!props.uploadsEnabled || props.uploadDisabled) return;
-  const file = Array.from(event.clipboardData?.files ?? []).find(
+  const files = Array.from(event.clipboardData?.files ?? []).filter(
     item => item.type.startsWith("image/") || item.type.startsWith("video/"),
   );
-  if (file) {
+  if (files.length) {
     event.preventDefault();
-    void upload(file);
+    void upload(files);
   }
 }
 function clearDraft() {
@@ -183,6 +549,7 @@ function clearDraft() {
 defineExpose({ clearDraft });
 onMounted(() => {
   mounted = true;
+  void setupAutocomplete();
   try {
     if (draftKey && !model.value)
       model.value = localStorage.getItem(draftKey) ?? "";
@@ -197,6 +564,16 @@ onMounted(() => {
           customEmojis.value = result.data.custom_emojis;
       })
       .catch(() => undefined);
+  }
+});
+watch(mode, async value => {
+  if (value === "preview" && tribute && tributeElement) {
+    tributeElement.removeEventListener("tribute-replaced", syncAutocomplete);
+    tribute.detach(tributeElement);
+    tributeElement = undefined;
+  } else if (value === "write") {
+    await nextTick();
+    void setupAutocomplete();
   }
 });
 watch(
@@ -214,6 +591,10 @@ watch(
 );
 onBeforeUnmount(() => {
   mounted = false;
+  if (tribute && tributeElement) {
+    tributeElement.removeEventListener("tribute-replaced", syncAutocomplete);
+    tribute.detach(tributeElement);
+  }
 });
 </script>
 
@@ -243,28 +624,26 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   gap: 0.4rem;
 }
-.emoji-picker summary,
-.upload-control {
-  cursor: pointer;
-  color: var(--color-on-surface-variant);
+.format-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: currentColor;
+}
+.emoji-panel {
+  max-width: min(94vw, 26rem);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 0.75rem;
+  background: var(--color-surface);
 }
 .emoji-options {
   padding: 0.5rem;
   background: var(--color-surface-container);
 }
-.emoji-options button {
-  border: 0;
-  background: transparent;
-  font-size: 1.25rem;
-}
 .emoji-options img {
   width: 1.25rem;
   height: 1.25rem;
   object-fit: contain;
-}
-.upload-control input {
-  max-width: 13rem;
-  margin-inline-start: 0.4rem;
 }
 .upload-error {
   color: var(--color-danger);

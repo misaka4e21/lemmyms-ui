@@ -132,6 +132,7 @@ describe("responsive navigation shell", () => {
     const dialog = host.querySelector<HTMLElement>('[role="dialog"]');
     expect(dialog?.getAttribute("aria-modal")).toBe("true");
     expect(dialog?.querySelector('a[href="/communities"]')).not.toBeNull();
+    expect(dialog?.querySelector('a[href="/site"]')).not.toBeNull();
     expect(host.querySelector("button.account-link")?.textContent).toContain(
       "Login",
     );

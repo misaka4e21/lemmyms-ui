@@ -14,7 +14,7 @@
         <div class="post-heading">
           <RouterLink
             class="creator-avatar-link"
-            :to="`/u/${item.creator.name}`"
+            :to="objectPath('person', item.creator)"
             :aria-label="personIdentity(item.creator)"
           >
             <UserAvatar
@@ -35,13 +35,19 @@
               <VoteCounts
                 :upvotes="item.post.upvotes"
                 :downvotes="item.post.downvotes"
-                :show-upvotes="effectiveUserPreferences.show_upvotes"
-                :show-downvotes="shouldShowDownvotes(item.creator.id)"
+                :show-upvotes="
+                  effectiveUserPreferences.show_upvotes &&
+                  voteEnabled(item.community, currentUser, 'post', true)
+                "
+                :show-downvotes="
+                  shouldShowDownvotes(item.creator.id) &&
+                  voteEnabled(item.community, currentUser, 'post', false)
+                "
               />
-              <RouterLink :to="`/c/${item.community.name}`">{{
+              <RouterLink :to="objectPath('community', item.community)">{{
                 item.community.title
               }}</RouterLink>
-              <RouterLink :to="`/u/${item.creator.name}`">{{
+              <RouterLink :to="objectPath('person', item.creator)">{{
                 personIdentity(item.creator)
               }}</RouterLink>
               <time :datetime="item.post.published_at">{{
@@ -58,7 +64,7 @@
           role="status"
         >
           <span>{{
-            t("show_nsfw", { defaultValue: "Sensitive content" })
+            t("show_nsfw", { defaultValue: "Content with warnings" })
           }}</span>
           <var-button
             type="default"
@@ -137,6 +143,8 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
+import { voteEnabled } from "../services/voting";
 import { computed, ref } from "vue";
 import type { PostView } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";

@@ -116,4 +116,239 @@ describe("profile administration actions", () => {
     app.unmount();
     router.options.history.destroy();
   });
+
+  it("lets administrators view a local user's registration answer", async () => {
+    const request = vi
+      .spyOn(lemmyApi, "getRegistrationApplication")
+      .mockResolvedValue(
+        success({
+          registration_application: {
+            registration_application: { answer: "Hello **moderators**" },
+          },
+        }),
+      );
+    const localData = structuredClone(routeData);
+    Object.assign(localData.data.person.person_view.person, {
+      local: true,
+      matrix_user_id: "@alice:example.test",
+    });
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/u/:name",
+          component: Profile,
+          meta: { routeData: localData },
+        },
+        { path: "/modlog", component: { template: "<div />" } },
+      ],
+    });
+    await router.push("/u/alice");
+    await router.isReady();
+    const app = createApp(Profile);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    expect(host.querySelector('a[href="/modlog?userId=5"]')).not.toBeNull();
+    expect(
+      host.querySelector(
+        'a[href="https://matrix.to/#/%40alice%3Aexample.test"]',
+      ),
+    ).not.toBeNull();
+    const button = Array.from(host.querySelectorAll("button")).find(item =>
+      item.textContent?.includes("View registration"),
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    await vi.waitFor(() =>
+      expect(request).toHaveBeenCalledWith({ person_id: 5 }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector('[role="dialog"] strong')?.textContent,
+      ).toBe("moderators"),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("hides registration for non-admins and reports request failures", async () => {
+    vi.spyOn(lemmyApi, "getRegistrationApplication").mockResolvedValue({
+      state: "failed",
+    } as never);
+    async function mount(admin: boolean, local: boolean) {
+      const data = structuredClone(routeData);
+      data.data.myUser.local_user_view.local_user.admin = admin;
+      Object.assign(data.data.person.person_view.person, { local });
+      const router = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: "/u/:name", component: Profile, meta: { routeData: data } },
+        ],
+      });
+      await router.push("/u/alice");
+      await router.isReady();
+      const app = createApp(Profile);
+      app.provide("i18n", await createLocalization("en"));
+      app.use(router);
+      const host = document.createElement("div");
+      document.body.append(host);
+      app.mount(host);
+      const button = Array.from(host.querySelectorAll("button")).find(item =>
+        item.textContent?.includes("View registration"),
+      );
+      return { app, router, button };
+    }
+    for (const [admin, local] of [
+      [false, true],
+      [true, false],
+    ]) {
+      const instance = await mount(admin, local);
+      expect(instance.button).toBeUndefined();
+      instance.app.unmount();
+      instance.router.options.history.destroy();
+    }
+    const instance = await mount(true, true);
+    instance.button?.click();
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector('[role="dialog"] [role="alert"]')
+          ?.textContent,
+      ).toBeTruthy(),
+    );
+    instance.app.unmount();
+    instance.router.options.history.destroy();
+  });
+
+  it("bans and restores an account using the returned state", async () => {
+    const data = structuredClone(routeData);
+    data.data.person.person_view.is_admin = false;
+    const ban = vi
+      .spyOn(lemmyApi, "banPerson")
+      .mockResolvedValueOnce(
+        success({ person_view: { person, is_admin: false, banned: true } }),
+      )
+      .mockResolvedValueOnce(
+        success({ person_view: { person, is_admin: false, banned: false } }),
+      );
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/u/:name", component: Profile, meta: { routeData: data } },
+      ],
+    });
+    await router.push("/u/alice");
+    await router.isReady();
+    const app = createApp(Profile);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    const reason = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Reason"]',
+    );
+    expect(reason).not.toBeNull();
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(reason, "Spam");
+    reason?.dispatchEvent(new Event("input", { bubbles: true }));
+    reason?.dispatchEvent(new Event("change", { bubbles: true }));
+    const form = reason?.closest("form");
+    form?.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    await vi.waitFor(() =>
+      expect(ban).toHaveBeenCalledWith(
+        expect.objectContaining({ person_id: 5, ban: true, reason: "Spam" }),
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(host.querySelector('input[aria-label="Reason"]')).toBeNull(),
+    );
+    form?.dispatchEvent(
+      new Event("submit", { bubbles: true, cancelable: true }),
+    );
+    await vi.waitFor(() =>
+      expect(ban).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          person_id: 5,
+          ban: false,
+          remove_or_restore_data: true,
+        }),
+      ),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("shows followed communities on the current user's profile", async () => {
+    const data = structuredClone(routeData);
+    data.data.isMe = true;
+    Object.assign(data.data.myUser, {
+      follows: [
+        {
+          community: {
+            id: 8,
+            name: "news",
+            title: "News",
+            local: false,
+            ap_id: "https://remote.test/c/news",
+          },
+        },
+      ],
+    });
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/u/:name", component: Profile, meta: { routeData: data } },
+        { path: "/c/:name", component: { template: "<div />" } },
+        { path: "/settings", component: { template: "<div />" } },
+      ],
+    });
+    await router.push("/u/alice");
+    await router.isReady();
+    const app = createApp(Profile);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    expect(
+      host.querySelector('a[href="/c/news%40remote.test"]')?.textContent,
+    ).toContain("News");
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("loads an existing personal note into the editor", async () => {
+    const data = structuredClone(routeData);
+    Object.assign(data.data.person.person_view, {
+      person_actions: { note: "Existing note" },
+    });
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/u/:name", component: Profile, meta: { routeData: data } },
+      ],
+    });
+    await router.push("/u/alice");
+    await router.isReady();
+    const app = createApp(Profile);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    expect(
+      host.querySelector<HTMLInputElement>(
+        'input[aria-label="Create user note"]',
+      )?.value,
+    ).toBe("Existing note");
+    app.unmount();
+    router.options.history.destroy();
+  });
 });

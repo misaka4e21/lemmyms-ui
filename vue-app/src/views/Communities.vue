@@ -35,6 +35,7 @@
             })
           "
         >
+          <template #selected>{{ t(value('listingType', 'local')) }}</template>
           <var-option
             value="local"
             :disabled="!data?.site.site_view.local_site.federation_enabled"
@@ -68,6 +69,7 @@
           :model-value="value('sort', 'active_monthly')"
           @update:model-value="updateQuery({ sort: $event })"
         >
+          <template #selected>{{ t(value('sort', 'active_monthly')) }}</template>
           <var-option
             v-for="sort in sorts"
             :key="sort"
@@ -98,7 +100,7 @@
         class="community-card"
       >
         <template #title
-          ><RouterLink :to="`/c/${item.community.name}`">{{
+          ><RouterLink :to="objectPath('community', item.community)">{{
             item.community.title
           }}</RouterLink></template
         >
@@ -112,7 +114,7 @@
         />
         <template #extra>
           <div class="card-actions">
-            <RouterLink :to="`/c/${item.community.name}`">
+            <RouterLink :to="objectPath('community', item.community)">
               <var-button>
                 {{ t("view", { defaultValue: "View" }) }}
               </var-button>
@@ -132,6 +134,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref } from "vue";
 import type {
   CommunityView,
@@ -208,7 +211,7 @@ async function visitRandom() {
       type_: value("listingType", "local") as never,
     });
     if (result.state === "success")
-      await router.push(`/c/${result.data.community_view.community.name}`);
+      await router.push(objectPath('community', result.data.community_view.community));
   } finally {
     randomBusy.value = false;
   }

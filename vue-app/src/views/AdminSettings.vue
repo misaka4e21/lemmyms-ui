@@ -121,6 +121,7 @@
             <label
               >{{ t("registration_mode") }}
               <var-select v-model="form.registration_mode">
+                <template #selected>{{ t(form.registration_mode === 'require_invitation' ? 'require_invite' : String(form.registration_mode)) }}</template>
                 <var-option
                   value="open"
                   :label="t('open', { defaultValue: 'Open' })"
@@ -162,7 +163,7 @@
             <label
               >{{ t("default_theme", { defaultValue: "Default theme" }) }}
               <var-select v-model="form.default_theme"
-                ><var-option
+                ><template #selected>{{ form.default_theme === 'browser' ? t('browser') : form.default_theme }}</template><var-option
                   value="browser"
                   :label="t('browser', { defaultValue: 'Browser' })"
                   >{{ t("browser", { defaultValue: "Browser" }) }}</var-option
@@ -191,7 +192,7 @@
             <label
               >{{ t("listing_type", { defaultValue: "Default feed" })
               }}<var-select v-model="form.default_post_listing_type"
-                ><var-option
+                ><template #selected>{{ t(String(form.default_post_listing_type)) }}</template><var-option
                   v-for="item in ['local', 'all', 'subscribed', 'suggested']"
                   :key="item"
                   :value="item"
@@ -203,7 +204,7 @@
             <label
               >{{ t("listing_mode", { defaultValue: "Default listing mode" })
               }}<var-select v-model="form.default_post_listing_mode"
-                ><var-option
+                ><template #selected>{{ t(String(form.default_post_listing_mode)) }}</template><var-option
                   value="list"
                   :label="t('list', { defaultValue: 'List' })"
                   >{{ t("list", { defaultValue: "List" }) }}</var-option
@@ -223,7 +224,7 @@
             <label
               >{{ t("post_sort_type", { defaultValue: "Default post sort" })
               }}<var-select v-model="form.default_post_sort_type"
-                ><var-option
+                ><template #selected>{{ t(String(form.default_post_sort_type)) }}</template><var-option
                   v-for="item in postSorts"
                   :key="item"
                   :value="item"
@@ -238,7 +239,7 @@
                   defaultValue: "Default comment sort",
                 })
               }}<var-select v-model="form.default_comment_sort_type"
-                ><var-option
+                ><template #selected>{{ t(String(form.default_comment_sort_type)) }}</template><var-option
                   v-for="item in commentSorts"
                   :key="item"
                   :value="item"
@@ -288,7 +289,7 @@
             <label
               >{{ t("image_mode", { defaultValue: "Image handling" })
               }}<var-select v-model="form.image_mode"
-                ><var-option
+                ><template #selected>{{ t(String(form.image_mode)) }}</template><var-option
                   value="none"
                   :label="t('none', { defaultValue: 'None' })"
                   >{{ t("none", { defaultValue: "None" }) }}</var-option
@@ -404,22 +405,13 @@
                 })
               }}<var-input v-model="form.slur_filter_regex"
             /></label>
-            <label class="wide"
-              >{{
-                t("discussion_languages", {
-                  defaultValue: "Allowed discussion languages",
-                })
-              }}
-              <var-select v-model="form.discussion_languages" multiple
-                ><var-option
-                  v-for="language in data?.site.all_languages"
-                  :key="language.id"
-                  :value="language.id"
-                  :label="language.name"
-                  >{{ language.name }}</var-option
-                ></var-select
-              >
-            </label>
+            <DiscussionLanguageSelect
+              class="wide"
+              :label="t('discussion_languages', { defaultValue: 'Allowed discussion languages' })"
+              :model-value="form.discussion_languages ?? []"
+              :options="(data?.site.all_languages ?? []).map(language => ({ value: language.id, label: language.name }))"
+              @update:model-value="form.discussion_languages = $event"
+            />
             <fieldset class="wide voting-settings">
               <legend>
                 {{ t("voting", { defaultValue: "Voting defaults" }) }}
@@ -427,7 +419,7 @@
               <label v-for="item in votingDefaults" :key="item.key"
                 >{{ item.label
                 }}<var-select v-model="form[item.key]"
-                  ><var-option
+                  ><template #selected>{{ t(String(form[item.key])) }}</template><var-option
                     v-for="value in voteModes"
                     :key="value"
                     :value="value"
@@ -496,7 +488,7 @@
                 ><var-checkbox v-model="form.nsfw_content_disallowed" />
                 {{
                   t("nsfw_content_disallowed", {
-                    defaultValue: "Disallow adult content",
+                    defaultValue: "Disallow content with warnings",
                   })
                 }}</label
               >
@@ -960,6 +952,7 @@ import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
 import { currentUser, currentUserStatus } from "../services/session";
 import ImageUploadPicker from "../components/ImageUploadPicker.vue";
+import DiscussionLanguageSelect from "../components/DiscussionLanguageSelect.vue";
 import VarletImage from "../components/VarletImage.vue";
 import type { ImageUploadFile } from "../components/image-upload";
 import { uploadImage } from "../services/media";

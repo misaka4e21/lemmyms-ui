@@ -18,6 +18,7 @@
             listingType: $event,
           })
           ">
+          <template #selected>{{ t(value('listingType', 'local')) }}</template>
           <var-option value="local" :disabled="!data?.site.site_view.local_site.federation_enabled" :label="t('local')">
             {{ t("local") }}
           </var-option>
@@ -28,6 +29,7 @@
         </var-select></label>
       <label>{{ t("sort")
       }}<var-select :model-value="value('sort', 'subscribers')" @update:model-value="updateQuery({ sort: $event })">
+          <template #selected>{{ t(value('sort', 'subscribers')) }}</template>
           <var-option v-for="sort in sorts" :key="sort" :value="sort" :label="t(sort, { defaultValue: sort })">
             {{ t(sort, { defaultValue: sort }) }}
           </var-option>
@@ -42,7 +44,7 @@
     <div v-if="items.length" class="community-grid">
       <SpacedVarCard v-for="item in items" :key="item.multi.id" class="community-card">
         <template #title>
-          <RouterLink :to="`/m/${item.multi.name}`">{{
+          <RouterLink :to="objectPath('multi', item.multi)">{{
             item.multi.title || item.multi.name
             }}</RouterLink>
         </template>
@@ -76,6 +78,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref } from "vue";
 import type {
   GetSiteResponse,

@@ -22,6 +22,17 @@ describe("notification settings", () => {
     return { app, host };
   }
 
+  async function choose(host: HTMLElement, label: string) {
+    host.querySelector<HTMLElement>(".var-select")!.click();
+    await vi.waitFor(() => {
+      const option = Array.from(
+        document.querySelectorAll<HTMLElement>(".var-option"),
+      ).find(item => item.textContent?.trim() === label);
+      expect(option).toBeDefined();
+      option!.click();
+    });
+  }
+
   it("loads and saves current post notification settings, preserving state on failure", async () => {
     const edit = vi
       .spyOn(lemmyApi, "editPostNotifications")
@@ -31,17 +42,14 @@ describe("notification settings", () => {
         err: new Error("Notification update denied"),
       } as never);
     const { app, host } = await mount("post", "all_comments");
-    const select = host.querySelector<HTMLSelectElement>("select")!;
-    expect(select.value).toBe("all_comments");
-    select.value = "mute";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(host.textContent).toContain("All comments");
+    await choose(host, "Mute");
     await vi.waitFor(() =>
       expect(edit).toHaveBeenCalledWith({ post_id: 21, mode: "mute" }),
     );
-    await vi.waitFor(() => expect(select.value).toBe("mute"));
+    await vi.waitFor(() => expect(host.textContent).toContain("Mute"));
 
-    select.value = "all_comments";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    await choose(host, "All comments");
     await vi.waitFor(() =>
       expect(host.querySelector('[role="alert"]')?.textContent).toContain(
         "Notification update denied",
@@ -51,7 +59,7 @@ describe("notification settings", () => {
       post_id: 21,
       mode: "all_comments",
     });
-    expect(select.value).toBe("mute");
+    expect(host.textContent).toContain("Mute");
     app.unmount();
   });
 
@@ -60,17 +68,17 @@ describe("notification settings", () => {
       .spyOn(lemmyApi, "editCommunityNotifications")
       .mockResolvedValue(success({ success: true }));
     const { app, host } = await mount("community", "all_posts");
-    const select = host.querySelector<HTMLSelectElement>("select")!;
-    expect(select.value).toBe("all_posts");
-    select.value = "replies_and_mentions";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(host.textContent).toContain("All posts");
+    await choose(host, "Replies and mentions (default)");
     await vi.waitFor(() =>
       expect(edit).toHaveBeenCalledWith({
         community_id: 21,
         mode: "replies_and_mentions",
       }),
     );
-    await vi.waitFor(() => expect(select.value).toBe("replies_and_mentions"));
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Replies and mentions (default)"),
+    );
     app.unmount();
   });
 });

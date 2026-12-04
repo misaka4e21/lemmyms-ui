@@ -10,7 +10,7 @@
         class="moderator-row"
       >
         <div>
-          <RouterLink :to="`/u/${mod.moderator.name}`">
+          <RouterLink :to="objectPath('person', mod.moderator)">
             {{ mod.moderator.display_name || mod.moderator.name }}
           </RouterLink>
           <time :datetime="mod.moderator.published_at">{{
@@ -73,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref, watch } from "vue";
 import type {
   CommunityModeratorView,
@@ -159,7 +160,7 @@ async function run(
     notice.value = message;
     if (leave)
       await router.replace(
-        `/c/${props.community.community_view.community.name}`,
+        objectPath('community', props.community.community_view.community),
       );
   } catch (cause) {
     error.value =

@@ -39,7 +39,7 @@
         class="application-card"
       >
         <template #title>
-          <RouterLink :to="`/u/${application.creator.name}`">
+          <RouterLink :to="objectPath('person', application.creator)">
             {{ application.creator.display_name || application.creator.name }}
           </RouterLink>
         </template>
@@ -93,6 +93,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, reactive, ref } from "vue";
 import type { MyUserInfo, RegistrationApplicationView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";

@@ -6,6 +6,17 @@ This capability defines how the Lemmy client loads and navigates as a static sin
 
 ## ADDED Requirements
 
+### Requirement: The Vue frontend preserves legacy functionality
+The Vue frontend MUST provide every user-facing function of the legacy frontend, including routes, actions, permission-dependent behavior, preferences, navigation, and frontend resources. Its visual styling MAY differ from the legacy frontend.
+
+#### Scenario: Use a legacy frontend function
+- **WHEN** a user performs a supported legacy frontend action under the same applicable conditions
+- **THEN** the Vue frontend provides the corresponding behavior, including the relevant success, loading, empty, permission, and error states
+
+#### Scenario: Open a legacy route
+- **WHEN** a user opens a supported legacy route with its parameters
+- **THEN** the Vue frontend presents the corresponding function and preserves its route state
+
 ### Requirement: The client supports direct navigation to its routes
 The frontend MUST render its client routes when opened directly or refreshed, preserve path and query parameters, and provide browser history navigation without requiring server-side rendering.
 

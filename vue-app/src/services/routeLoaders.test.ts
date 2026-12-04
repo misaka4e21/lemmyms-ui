@@ -31,6 +31,7 @@ const router = createRouter({
   routes: [
     { path: "/:pathMatch(.*)*", component: { template: "<div />" } },
     { path: "/c/:name", component: { template: "<div />" } },
+    { path: "/m/:name", component: { template: "<div />" } },
     { path: "/comment/:comment_id", component: { template: "<div />" } },
     { path: "/u/:username", component: { template: "<div />" } },
     {
@@ -57,6 +58,34 @@ function success<T>(data: T) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("route data loaders", () => {
+  it("uses the account or site default post sort on the home feed", async () => {
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue(
+      success({ site_view: { local_site: { default_post_sort_type: "hot" } } }),
+    );
+    const getUser = vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue(
+      success({
+        local_user_view: { local_user: { default_post_sort_type: "top" } },
+      }),
+    );
+    const posts = vi
+      .spyOn(lemmyApi, "getPosts")
+      .mockResolvedValue(success({ items: [] }));
+
+    await loadHome(route("/"));
+    expect(posts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort: "top" }),
+    );
+    getUser.mockResolvedValue({ state: "failed" } as never);
+    await loadHome(route("/"));
+    expect(posts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort: "hot" }),
+    );
+    await loadHome(route("/?sort=old"));
+    expect(posts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sort: "old" }),
+    );
+  });
+
   it("loads home comments using URL scope, sort, time range, and cursor", async () => {
     vi.spyOn(lemmyApi, "getSite").mockResolvedValue(
       success({ site_view: { local_site: {} } }),
@@ -107,6 +136,93 @@ describe("route data loaders", () => {
         time_range_seconds: 21600,
         page_cursor: "cursor-2",
         limit: 20,
+      }),
+    );
+  });
+
+  it("passes the community tag filter to the post listing", async () => {
+    vi.spyOn(lemmyApi, "getCommunity").mockResolvedValue(
+      success({ community_view: {} }),
+    );
+    const getPosts = vi
+      .spyOn(lemmyApi, "getPosts")
+      .mockResolvedValue(success({ items: [] }));
+    await loadCommunity(route("/c/fediverse?tagId=7"));
+    expect(getPosts).toHaveBeenCalledWith(
+      expect.objectContaining({ community_name: "fediverse", tag_id: 7 }),
+    );
+  });
+
+  it("uses saved community feed preferences when the URL has no overrides", async () => {
+    vi.spyOn(lemmyApi, "getCommunity").mockResolvedValue(
+      success({ community_view: {} }),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue(
+      success({ site_view: { local_site: { default_post_sort_type: "hot" } } }),
+    );
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue(
+      success({
+        local_user_view: {
+          local_user: {
+            default_post_sort_type: "top",
+            default_post_time_range_seconds: 3600,
+            show_read_posts: false,
+            hide_posts_with_media: true,
+          },
+        },
+      }),
+    );
+    const getPosts = vi
+      .spyOn(lemmyApi, "getPosts")
+      .mockResolvedValue(success({ items: [] }));
+    await loadCommunity(route("/c/fediverse"));
+    expect(getPosts).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sort: "top",
+        time_range_seconds: 3600,
+        show_read: false,
+        hide_posts_with_media: true,
+      }),
+    );
+    await loadCommunity(
+      route("/c/fediverse?sort=old&showRead=true&hidePostsWithMedia=false"),
+    );
+    expect(getPosts).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        sort: "old",
+        show_read: true,
+        hide_posts_with_media: false,
+      }),
+    );
+  });
+
+  it("uses saved multi-community feed sort and time defaults", async () => {
+    vi.spyOn(lemmyApi, "getMultiCommunity").mockResolvedValue(
+      success({ multi_community_view: {} }),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue(
+      success({ site_view: { local_site: { default_post_sort_type: "hot" } } }),
+    );
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue(
+      success({
+        local_user_view: {
+          local_user: {
+            default_post_sort_type: "top",
+            default_post_time_range_seconds: 3600,
+          },
+        },
+      }),
+    );
+    const getPosts = vi
+      .spyOn(lemmyApi, "getPosts")
+      .mockResolvedValue(success({ items: [] }));
+    const { loadMultiCommunity } = await import("./routeLoaders");
+    await loadMultiCommunity(route("/m/news"));
+    expect(getPosts).toHaveBeenCalledWith(
+      expect.objectContaining({
+        multi_community_name: "news",
+        sort: "top",
+        time_range_seconds: 3600,
       }),
     );
   });

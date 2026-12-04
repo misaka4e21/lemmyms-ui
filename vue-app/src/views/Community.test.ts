@@ -1,0 +1,150 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "vue";
+import { createMemoryHistory, createRouter } from "vue-router";
+import Community from "./Community.vue";
+import { createLocalization } from "../services/localization";
+import { currentRouteState } from "../router";
+
+describe("community feed", () => {
+  afterEach(() => {
+    currentRouteState.value = undefined;
+    document.body.innerHTML = "";
+  });
+
+  it("offers the community's tags as a post filter", async () => {
+    const data = {
+      community: {
+        community_view: {
+          community: { id: 1, name: "news", title: "News" },
+          tags: [{ id: 7, name: "questions", display_name: "Questions" }],
+        },
+      },
+      posts: { items: [] },
+    };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/c/:name",
+          component: Community,
+          meta: { routeData: { data } },
+        },
+      ],
+    });
+    await router.push("/c/news?tagId=7");
+    await router.isReady();
+    const app = createApp(Community);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    expect(host.textContent).toContain("Tags");
+    expect(host.textContent).toContain("Questions");
+    const tagLabel = Array.from(host.querySelectorAll("label")).find(label =>
+      label.textContent?.includes("Tags"),
+    );
+    (tagLabel?.querySelector(".var-select") as HTMLElement | null)?.click();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Questions"),
+    );
+    const allOption = Array.from(
+      document.body.querySelectorAll(".var-option"),
+    ).find(option => option.textContent?.trim() === "All");
+    (allOption as HTMLElement | undefined)?.click();
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query.tagId).toBeUndefined(),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("provides community search, moderation history, posting and moderator links", async () => {
+    const data = {
+      community: {
+        community_view: {
+          can_mod: true,
+          community: {
+            id: 1,
+            name: "news",
+            title: "News",
+            visibility: "public",
+            posting_restricted_to_mods: false,
+          },
+          tags: [],
+        },
+        moderators: [{ moderator: { id: 3, name: "mod", local: true } }],
+      },
+      myUser: {
+        local_user_view: { banned: false, local_user: { admin: false } },
+      },
+      posts: { items: [] },
+    };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/c/:name",
+          component: Community,
+          meta: { routeData: { data } },
+        },
+        { path: "/modlog", component: { template: "<div />" } },
+        { path: "/c/:name/settings", component: { template: "<div />" } },
+        { path: "/create_post", component: { template: "<div />" } },
+        { path: "/search", component: { template: "<div />" } },
+        { path: "/u/:name", component: { template: "<div />" } },
+      ],
+    });
+    await router.push("/c/news");
+    await router.isReady();
+    const app = createApp(Community);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    expect(host.querySelector('a[href="/modlog?communityId=1"]')).toBeNull();
+    expect(host.querySelector('a[href="/c/news/settings"]')).toBeNull();
+    const more = Array.from(host.querySelectorAll("button")).find(
+      button => button.textContent?.trim() === "More",
+    );
+    expect(more).toBeDefined();
+    more?.click();
+    await vi.waitFor(() => {
+      const menu = document.querySelector<HTMLElement>(
+        ".community-actions-menu",
+      );
+      expect(
+        menu?.closest<HTMLElement>(".var-menu__menu")?.style.display,
+      ).not.toBe("none");
+    });
+    expect(
+      document.querySelector('a[href="/modlog?communityId=1"]'),
+    ).not.toBeNull();
+    expect(document.querySelector('a[href="/c/news/settings"]')).not.toBeNull();
+    expect(
+      Array.from(host.querySelectorAll("button")).some(
+        button => button.textContent?.trim() === "Create post",
+      ),
+    ).toBe(true);
+    expect(host.querySelector('a[href="/u/mod"]')).not.toBeNull();
+    const input = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Search"]',
+    )!;
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(input, "topic");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input
+      .closest("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.fullPath).toBe(
+        "/search?q=topic&communityId=1",
+      ),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+});

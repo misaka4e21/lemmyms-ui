@@ -15,6 +15,7 @@
         <label>
           {{ t("filter", { defaultValue: "User status" }) }}
           <var-select v-model="filter">
+            <template #selected>{{ t(filter) }}</template>
             <var-option value="all" :label="t('all', { defaultValue: 'All' })">
               {{ t("all", { defaultValue: "All" }) }}
             </var-option>
@@ -67,7 +68,7 @@
         <tbody>
           <tr v-for="user in visibleUsers" :key="user.person.id">
             <td>
-              <RouterLink :to="`/u/${user.person.name}`">
+              <RouterLink :to="objectPath('person', user.person)">
                 {{ user.person.display_name || user.person.name }}
               </RouterLink>
               <span v-if="user.banned" class="status-badge">
@@ -112,7 +113,7 @@
       </template>
       <ul class="admin-list">
         <li v-for="admin in admins" :key="admin.person.id">
-          <RouterLink :to="`/u/${admin.person.name}`">
+          <RouterLink :to="objectPath('person', admin.person)">
             {{ admin.person.display_name || admin.person.name }}
           </RouterLink>
         </li>
@@ -122,6 +123,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, onMounted, ref, watch } from "vue";
 import type { LocalUserView, PagedResponse, PersonView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";

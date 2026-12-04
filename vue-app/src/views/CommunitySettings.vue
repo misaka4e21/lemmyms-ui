@@ -1,9 +1,11 @@
 <template>
   <section class="form-page" aria-labelledby="page-title">
     <p class="eyebrow">
-      <RouterLink :to="`/c/${community?.community.name}`">{{
-        community?.community.title
-      }}</RouterLink>
+      <RouterLink
+        v-if="community"
+        :to="objectPath('community', community.community)"
+        >{{ community?.community.title }}</RouterLink
+      >
     </p>
     <h1 id="page-title" tabindex="-1">
       {{ t("community_settings", { defaultValue: "Community settings" }) }}
@@ -37,9 +39,8 @@
           ><span>{{ t("sidebar") }}</span
           ><var-input textarea v-model="sidebar" rows="8" />
         </label>
-        <LocalizedSelect
+        <DiscussionLanguageSelect
           v-model="discussionLanguages"
-          multiple
           :label="
             t('language_plural', { defaultValue: 'Discussion languages' })
           "
@@ -47,7 +48,7 @@
         />
         <label class="check"
           ><var-checkbox v-model="nsfw" />{{
-            t("nsfw", { defaultValue: "Adult content" })
+            t("nsfw", { defaultValue: "Content warning" })
           }}</label
         >
         <LocalizedSelect
@@ -124,7 +125,7 @@
       </p>
       <ul v-else>
         <li v-for="follower in data.followers.items" :key="follower.person.id">
-          <RouterLink :to="`/u/${follower.person.name}`">{{
+          <RouterLink :to="objectPath('person', follower.person)">{{
             follower.person.display_name || follower.person.name
           }}</RouterLink>
         </li>
@@ -140,6 +141,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref, watch } from "vue";
 import type {
   CommunityVisibility,
@@ -158,6 +160,7 @@ import type { ImageUploadFile } from "../components/image-upload";
 import LocalizedButton from "../components/LocalizedButton.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
+import DiscussionLanguageSelect from "../components/DiscussionLanguageSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";

@@ -23,14 +23,14 @@
       <template #title>{{
         t("donation_dialog_title", { defaultValue: "Support Lemmy" })
       }}</template>
-      <p>
-        {{
-          t("donation_dialog_message", {
+      <MarkdownContent
+        :source="
+          t('donation_dialog_message', {
             defaultValue:
-              "If you enjoy Lemmy, consider supporting its development.",
+              'If you enjoy Lemmy, consider supporting its development.',
           })
-        }}
-      </p>
+        "
+      />
       <p v-if="donationError" class="error" role="alert">{{ donationError }}</p>
       <div class="donation-actions">
         <var-button type="primary" @click="donate">{{
@@ -41,6 +41,14 @@
         }}</var-button>
       </div>
     </SpacedVarCard>
+    <SpacedVarCard v-if="data?.myUser?.local_user_view.banned" role="alert">
+      <template #title>{{ banTitle }}</template>
+      <p>{{ t("banned_dialog_body") }}</p>
+    </SpacedVarCard>
+    <MarkdownContent
+      v-if="data?.site.tagline?.content"
+      :source="data.site.tagline.content"
+    />
     <form class="filter-panel" @submit.prevent>
       <LocalizedSelect
         :label="t('listing_type', { defaultValue: 'Feed' })"
@@ -60,10 +68,8 @@
         :options="sortOptions"
         @update:model-value="setFilter('sort', String($event))"
       />
-      <LocalizedSelect
-        :label="t('time_range', { defaultValue: 'Time range' })"
+      <TimeRangeFilter
         :model-value="value('time', defaultTime)"
-        :options="timeOptions"
         @update:model-value="setFilter('time', String($event))"
       />
       <div
@@ -139,6 +145,8 @@ import CommentFeed from "../components/CommentFeed.vue";
 import CursorPagination from "../components/CursorPagination.vue";
 import PostFeed from "../components/PostFeed.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
+import MarkdownContent from "../components/MarkdownContent.vue";
+import TimeRangeFilter from "../components/TimeRangeFilter.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { usePostListingMode } from "../composables/usePostListingMode";
@@ -146,6 +154,7 @@ import {
   donationReminderEligible,
   recordDonationReminderDismissal,
 } from "../services/donation";
+import { formatRelativeDate } from "../services/date";
 const donateLemmyUrl = "https://join-lemmy.org/donate";
 
 type HomeData = {
@@ -167,6 +176,14 @@ const isPostFeed = computed(() => route.query.postOrCommentType !== "comment");
 const siteName = computed(
   () => data.value?.site.site_view.site.name ?? "Lemmy",
 );
+const banTitle = computed(() => {
+  const expires = data.value?.myUser?.local_user_view.ban_expires_at;
+  return expires
+    ? t("banned_dialog_title_temporary", {
+        expires: formatRelativeDate(expires),
+      })
+    : t("banned_dialog_title_permanent");
+});
 const showDonationReminder = computed(() => {
   const user = data.value?.myUser?.local_user_view.local_user;
   if (!user || donationDismissed.value) return false;
@@ -178,7 +195,12 @@ const defaultListing = computed(
     data.value?.site.site_view.local_site.default_post_listing_type ??
     "local",
 );
-const defaultSort = "new";
+const defaultSort = computed(
+  () =>
+    data.value?.myUser?.local_user_view.local_user.default_post_sort_type ??
+    data.value?.site.site_view.local_site.default_post_sort_type ??
+    "new",
+);
 const defaultShowRead = computed(() =>
   (data.value?.myUser?.local_user_view.local_user.show_read_posts ?? true)
     ? "true"
@@ -192,7 +214,7 @@ const defaultHideMedia = computed(() =>
 );
 const defaultTime = computed(
   () =>
-    `${data.value?.myUser?.local_user_view.local_user.default_post_time_range_seconds ?? data.value?.site.site_view.local_site.default_post_time_range_seconds ?? 0}seconds`,
+    `${data.value?.myUser?.local_user_view.local_user.default_post_time_range_seconds ?? 0}seconds`,
 );
 const sorts = [
   "active",
@@ -205,25 +227,12 @@ const sorts = [
   "controversial",
   "scaled",
 ];
-const times = [
-  "0days",
-  "1hours",
-  "6hours",
-  "12hours",
-  "1days",
-  "1weeks",
-  "1months",
-  "3months",
-  "6months",
-  "1years",
-];
 const options = (values: string[]) =>
   values.map(item => ({ value: item, label: t(item, { defaultValue: item }) }));
 const modeOptions = options(["list", "card", "small_card"]);
 const listingOptions = options(["local", "all", "subscribed"]);
 const contentOptions = options(["post", "comment"]);
 const sortOptions = options(sorts);
-const timeOptions = options(times);
 
 function value(key: string, fallback: string) {
   const current = route.query[key];

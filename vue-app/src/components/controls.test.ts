@@ -8,6 +8,7 @@ import {
 
 import LocalizedButton from "./LocalizedButton.vue";
 import LocalizedTextField from "./LocalizedTextField.vue";
+import LocalizedSelect from "./LocalizedSelect.vue";
 import {
   changeLocalizationLanguage,
   createLocalization,
@@ -22,6 +23,22 @@ describe("MD2 themes and localized controls", () => {
     document.querySelector("#varlet-style-vars")?.remove();
     document.querySelector("#lemmy-custom-theme")?.remove();
     vi.restoreAllMocks();
+  });
+
+  it("displays the selected option before its menu is opened", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(LocalizedSelect, {
+      label: "Sort",
+      modelValue: "hot",
+      options: [
+        { value: "hot", label: "Hot" },
+        { value: "new", label: "New" },
+      ],
+    });
+    app.mount(host);
+    expect(host.textContent).toContain("Hot");
+    app.unmount();
   });
 
   it("switches between light and dark MD2 tokens", () => {

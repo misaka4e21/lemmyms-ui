@@ -7,10 +7,40 @@ import {
   loadCursorPage,
   routeRecords,
 } from "./router";
+import { lemmyApi } from "./services/api";
 
 describe("Vue route table", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("routes users according to setup and registration state", async () => {
+    const site = vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: false } }, admins: [] },
+    } as never);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("", { status: 401 })),
+    );
+    const router = createAppRouter(createWebHistory());
+    await router.push("/communities");
+    expect(router.currentRoute.value.path).toBe("/setup");
+    site.mockResolvedValue({
+      state: "success",
+      data: {
+        site_view: {
+          local_site: { site_setup: true, registration_mode: "closed" },
+        },
+        admins: [{}],
+      },
+    } as never);
+    await router.push("/signup");
+    expect(router.currentRoute.value.path).toBe("/");
+    await router.push("/setup");
+    expect(router.currentRoute.value.path).toBe("/");
+    router.options.history.destroy();
   });
 
   it("contains every page path from the current client route table", () => {
@@ -18,7 +48,8 @@ describe("Vue route table", () => {
       .filter(route => route.name !== "not-found")
       .map(route => route.path);
 
-    expect(paths).toHaveLength(33);
+    expect(paths).toHaveLength(34);
+    expect(paths).toContain("/site");
     expect(paths).toContain("/post/:post_id/:comment_id?");
     expect(paths).toContain("/embed/post/:post_id");
     expect(paths).toContain("/activitypub/externalInteraction");
@@ -81,6 +112,34 @@ describe("Vue route table", () => {
     router.options.history.destroy();
   });
 
+  it("keeps the successful data when repeated post navigation is interrupted", async () => {
+    const post = routeRecords.find(route => route.name === "post")!;
+    const originalMeta = post.meta;
+    const resolvers: Array<(value: unknown) => void> = [];
+    post.meta = {
+      ...post.meta,
+      load: () => new Promise(resolve => resolvers.push(resolve)),
+    };
+    const router = createAppRouter(createWebHistory());
+    try {
+      const first = router.push("/post/42");
+      await vi.waitFor(() => expect(resolvers).toHaveLength(1));
+      const second = router.push("/post/42");
+      await vi.waitFor(() => expect(resolvers).toHaveLength(2));
+      resolvers[1]({ post: "loaded" });
+      await second;
+      resolvers[0]({ post: "outdated" });
+      await first;
+      expect(currentRouteState.value).toMatchObject({
+        fullPath: "/post/42",
+        data: { post: "loaded" },
+      });
+    } finally {
+      post.meta = originalMeta;
+      router.options.history.destroy();
+    }
+  });
+
   it("appends cursor pages when infinite scrolling is enabled", async () => {
     const homeRoute = routeRecords.find(route => route.name === "home");
     if (!homeRoute) throw new Error("Home route is missing");
@@ -120,4 +179,51 @@ describe("Vue route table", () => {
     homeRoute.meta = { ...homeRoute.meta, load: originalLoader };
     router.options.history.destroy();
   });
+
+  it.each(["success", "error"])(
+    "does not let a late cursor %s overwrite a new route",
+    async outcome => {
+      const home = routeRecords.find(route => route.name === "home")!;
+      const community = routeRecords.find(route => route.name === "community")!;
+      const homeMeta = home.meta;
+      const communityMeta = community.meta;
+      let finish!: (value: unknown) => void;
+      let fail!: (reason: Error) => void;
+      const pending = new Promise((resolve, reject) => {
+        finish = resolve;
+        fail = reject;
+      });
+      home.meta = {
+        ...home.meta,
+        load: async route =>
+          route.query.cursor
+            ? pending
+            : {
+                posts: { items: ["first"], next_page: "next" },
+              },
+      };
+      community.meta = {
+        ...community.meta,
+        load: async () => ({ community: "destination" }),
+      };
+      const router = createAppRouter(createWebHistory());
+      try {
+        await router.push("/");
+        const page = loadCursorPage(router, router.currentRoute.value, "next");
+        await router.push("/c/destination");
+        if (outcome === "success") finish({ posts: { items: ["late"] } });
+        else fail(new Error("late failure"));
+        await page;
+        expect(currentRouteState.value).toMatchObject({
+          fullPath: "/c/destination",
+          data: { community: "destination" },
+        });
+        expect(currentRouteState.value?.loadError).toBeUndefined();
+      } finally {
+        home.meta = homeMeta;
+        community.meta = communityMeta;
+        router.options.history.destroy();
+      }
+    },
+  );
 });

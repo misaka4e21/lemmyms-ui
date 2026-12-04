@@ -13,7 +13,8 @@ The current client is built from Inferno TSX components and webpack, while the p
 - Serve the built SPA from Nginx in the primary Docker image, with Nginx also reverse-proxying backend paths to a runtime-configurable LemmyMultisite upstream while preserving host-based tenant selection and cookie authentication.
 - Track `lemmy-translations` from `https://github.com/misaka4e21/lemmyms-translations` and add a GitHub Actions workflow that builds pull requests and publishes branch, version-tag, and commit-tagged images to GHCR.
 - Replace or relocate UI server handlers that currently provide RSS redirects, post embeds, theme assets, manifests, service worker, and related resources so their user-visible behavior remains available in the target deployment.
-- Keep authentication compatible with the backend's cookie and OAuth flows, and verify API behavior against the LemmyMultisite version used by this deployment.
+- Keep frontend authentication compatible with the backend's cookie and OAuth flows. Verify frontend behavior with local fixtures and mocked responses; live backend acceptance is outside this change.
+- Compare every legacy frontend feature with the Vue implementation, record evidence, and fix missing behavior. Visual styling may differ from the legacy frontend.
 
 ## Capabilities
 
@@ -34,4 +35,4 @@ None. The repository has no existing OpenSpec capabilities.
 - Reworks UI integration with `lemmy-js-client`, existing service modules, localization, themes, Markdown rendering, media handling, OAuth, and persisted user preferences.
 - Replaces the current Express-rendered page flow and its UI-specific handlers with static SPA delivery and compatible resource handling. The LemmyMultisite backend and reverse proxy remain responsible for API, media, and federated protocol traffic.
 - Updates the `lemmy-translations` submodule source, the primary Dockerfile and Nginx runtime configuration, and GitHub Actions image publishing configuration for GHCR.
-- Requires a feature-parity inventory and verification against the target backend, including overlapping browser and ActivityPub paths and cookie-based authentication.
+- Requires a feature-parity inventory and frontend verification. Deployment, production cutover, rollback, and live backend acceptance are outside this change's completion criteria.

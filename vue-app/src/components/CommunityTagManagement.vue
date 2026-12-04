@@ -33,6 +33,7 @@
           v-model="newTag.color"
           :aria-label="t('color', { defaultValue: 'Color' })"
         >
+          <template #selected>{{ newTag.color }}</template>
           <var-option
             v-for="color in colors"
             :key="color"
@@ -71,6 +72,7 @@
           v-model="edited[tag.id].color"
           :aria-label="`${t('color', { defaultValue: 'Color' })} ${tag.name}`"
         >
+          <template #selected>{{ edited[tag.id].color }}</template>
           <var-option
             v-for="color in colors"
             :key="color"

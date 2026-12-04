@@ -9,13 +9,79 @@
         <p>{{ community.community.name }}</p>
       </div>
       <div class="header-actions">
-        <CommunityFollowButton :community="community" />
-        <CommunityActions :community="community" />
-        <RouterLink v-if="community.can_mod" :to="`${route.path}/settings`">{{
-          t("settings")
-        }}</RouterLink>
+        <CommunityFollowButton
+          v-if="!community.community_actions?.received_ban_at"
+          :community="community"
+        />
+        <var-button
+          v-if="canPost && canView"
+          native-type="button"
+          type="primary"
+          text
+          @click="
+            openPostComposer(router, { communityId: community.community.id })
+          "
+          >{{ t("create_post") }}</var-button
+        >
+        <var-menu
+          ref="actionsMenu"
+          trigger="click"
+          placement="bottom-end"
+          :offset-y="8"
+        >
+          <var-button native-type="button">{{
+            t("more", { defaultValue: "More" })
+          }}</var-button>
+          <template #menu>
+            <section
+              class="community-actions-menu"
+              :aria-label="t('community', { defaultValue: 'Community' })"
+            >
+              <div class="community-action-links">
+                <var-link
+                  :to="{
+                    path: '/modlog',
+                    query: { communityId: community.community.id },
+                  }"
+                  @click="actionsMenu?.close()"
+                  >{{ t("modlog") }}</var-link
+                >
+                <RouterLink
+                  v-if="community.can_mod"
+                  :to="`${route.path}/settings`"
+                  @click="actionsMenu?.close()"
+                  >{{ t("settings") }}</RouterLink
+                >
+              </div>
+              <CommunityActions
+                :community="community"
+                @updated="updatedCommunity = $event"
+              />
+            </section>
+          </template>
+        </var-menu>
       </div>
     </header>
+    <p v-if="community.community_actions?.received_ban_at" role="alert">
+      {{ t("banned_from_community_blurb").replace(/<\/?\d+>/g, "") }}
+    </p>
+    <p v-if="community.community.visibility">
+      {{ t("community_visibility") }}:
+      {{ t(`community_visibility_${community.community.visibility}`) }}
+    </p>
+    <p v-if="community.community.visibility">
+      {{ t(`community_visibility_${community.community.visibility}_desc`) }}
+    </p>
+    <form v-if="canView" class="filters" @submit.prevent="searchCommunity">
+      <var-input
+        v-model="communitySearch"
+        :aria-label="t('search')"
+        :placeholder="t('search')"
+      />
+      <var-button native-type="submit" :disabled="!communitySearch.trim()">{{
+        t("search")
+      }}</var-button>
+    </form>
     <SpacedVarCard
       v-if="community.community.summary || community.community.sidebar"
       class="community-description"
@@ -40,6 +106,18 @@
         ><span>{{ t("posts") }}</span></SpacedVarCard
       >
     </div>
+    <section
+      v-if="data?.community.moderators?.length"
+      class="community-moderators"
+    >
+      <h2>{{ t("moderators") }}</h2>
+      <var-link
+        v-for="mod in data.community.moderators"
+        :key="mod.moderator.id"
+        :to="objectPath('person', mod.moderator)"
+        >{{ mod.moderator.display_name || mod.moderator.name }}</var-link
+      >
+    </section>
     <div class="filters">
       <label
         >{{ t("type", { defaultValue: "Content" })
@@ -51,6 +129,13 @@
             })
           "
         >
+          <template #selected>{{
+            t(
+              value("postOrCommentType", "post") === "post"
+                ? "posts"
+                : "comments",
+            )
+          }}</template>
           <var-option value="post" :label="t('posts')">{{
             t("posts")
           }}</var-option>
@@ -62,6 +147,7 @@
       <label v-if="isPostFeed"
         >{{ t("view", { defaultValue: "View" })
         }}<var-select :model-value="mode" @update:model-value="setMode($event)">
+          <template #selected>{{ t(mode) }}</template>
           <var-option value="list" :label="t('list')">{{
             t("list")
           }}</var-option>
@@ -76,9 +162,10 @@
       <label
         >{{ t("sort")
         }}<var-select
-          :model-value="value('sort', 'new')"
+          :model-value="value('sort', defaultSort)"
           @update:model-value="updateQuery({ sort: $event })"
         >
+          <template #selected>{{ t(value("sort", defaultSort)) }}</template>
           <var-option
             v-for="sort in sorts"
             :key="sort"
@@ -89,22 +176,30 @@
           </var-option>
         </var-select></label
       >
-      <label
-        >{{ t("time_range", { defaultValue: "Time range" })
-        }}<var-select
-          :model-value="value('time', '0days')"
-          @update:model-value="updateQuery({ time: $event })"
+      <label v-if="isPostFeed && community.tags?.length">
+        {{ t("tags") }}
+        <var-select
+          :model-value="value('tagId', '0')"
+          @update:model-value="
+            updateQuery({ tagId: $event === '0' ? undefined : String($event) })
+          "
         >
+          <template #selected>{{ selectedTagLabel }}</template>
+          <var-option value="0" :label="t('all')">{{ t("all") }}</var-option>
           <var-option
-            v-for="time in times"
-            :key="time"
-            :value="time"
-            :label="t(time, { defaultValue: time })"
+            v-for="tag in community.tags"
+            :key="tag.id"
+            :value="String(tag.id)"
+            :label="tag.display_name || tag.name"
           >
-            {{ t(time, { defaultValue: time }) }}
+            {{ tag.display_name || tag.name }}
           </var-option>
-        </var-select></label
-      >
+        </var-select>
+      </label>
+      <TimeRangeFilter
+        :model-value="value('time', defaultTime)"
+        @update:model-value="updateQuery({ time: $event })"
+      />
       <label class="check-filter"
         ><var-checkbox
           :model-value="value('showHidden', 'false') === 'true'"
@@ -117,7 +212,7 @@
       >
       <label class="check-filter"
         ><var-checkbox
-          :model-value="value('showRead', 'true') !== 'false'"
+          :model-value="value('showRead', defaultShowRead) !== 'false'"
           @update:model-value="
             updateQuery({
               showRead: $event ? 'true' : 'false',
@@ -127,7 +222,9 @@
       >
       <label class="check-filter"
         ><var-checkbox
-          :model-value="value('hidePostsWithMedia', 'false') === 'true'"
+          :model-value="
+            value('hidePostsWithMedia', defaultHideMedia) === 'true'
+          "
           @update:model-value="
             updateQuery({
               hidePostsWithMedia: $event ? 'true' : 'false',
@@ -164,16 +261,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 import type {
   CommentView,
   CommunityView,
   GetCommunityResponse,
+  GetSiteResponse,
+  MyUserInfo,
   PagedResponse,
   PostSortType,
   PostView,
 } from "lemmy-js-client";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
+import { objectPath } from "../services/objectPath";
+import { openPostComposer } from "../services/postComposer";
 import CursorPagination from "../components/CursorPagination.vue";
 import CommunityFollowButton from "../components/CommunityFollowButton.vue";
 import CommunityActions from "../components/CommunityActions.vue";
@@ -183,23 +284,89 @@ import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { usePostListingMode } from "../composables/usePostListingMode";
 import MarkdownContent from "../components/MarkdownContent.vue";
+import TimeRangeFilter from "../components/TimeRangeFilter.vue";
 
 type CommunityPageData = {
   community: GetCommunityResponse;
+  site?: GetSiteResponse;
+  myUser?: MyUserInfo;
   posts?: PagedResponse<PostView>;
   comments?: PagedResponse<CommentView>;
 };
 const { route, data, updateQuery, updateCursor } =
   useRouteData<CommunityPageData>();
+const router = useRouter();
+const actionsMenu = ref<{ close: () => void }>();
+const communitySearch = ref("");
 const { t } = useLocalization();
 const { mode, setMode } = usePostListingMode();
-const community = computed<CommunityView | undefined>(
+const updatedCommunity = ref<CommunityView>();
+watch(
   () => data.value?.community.community_view,
+  () => {
+    updatedCommunity.value = undefined;
+  },
 );
+const community = computed<CommunityView | undefined>(
+  () => updatedCommunity.value ?? data.value?.community.community_view,
+);
+const canView = computed(
+  () =>
+    community.value?.community.visibility !== "private" ||
+    community.value?.community_actions?.follow_state === "accepted" ||
+    community.value?.can_mod === true,
+);
+const canPost = computed(() => {
+  const view = community.value;
+  const user = data.value?.myUser;
+  return Boolean(
+    view &&
+    user &&
+    !user.local_user_view.banned &&
+    !view.community_actions?.received_ban_at &&
+    !view.community.deleted &&
+    !view.community.removed &&
+    (!view.community.posting_restricted_to_mods ||
+      view.can_mod ||
+      user.local_user_view.local_user.admin),
+  );
+});
+function searchCommunity() {
+  const q = communitySearch.value.trim();
+  if (q && community.value)
+    void router.push({
+      path: "/search",
+      query: { q, communityId: community.value.community.id },
+    });
+}
 const posts = computed(() => data.value?.posts?.items ?? []);
 const comments = computed(() => data.value?.comments?.items ?? []);
 const page = computed(() => data.value?.posts ?? data.value?.comments);
 const isPostFeed = computed(() => route.query.postOrCommentType !== "comment");
+const selectedTagLabel = computed(() => {
+  const tag = community.value?.tags?.find(
+    item => String(item.id) === route.query.tagId,
+  );
+  return tag ? tag.display_name || tag.name : t("all");
+});
+const localUser = computed(
+  () => data.value?.myUser?.local_user_view.local_user,
+);
+const defaultSort = computed(
+  () =>
+    localUser.value?.default_post_sort_type ??
+    data.value?.site?.site_view.local_site.default_post_sort_type ??
+    "new",
+);
+const defaultTime = computed(
+  () => `${localUser.value?.default_post_time_range_seconds ?? 0}seconds`,
+);
+const defaultShowRead = computed(() =>
+  (localUser.value?.show_read_posts ?? true) ? "true" : "false",
+);
+const defaultHideMedia = computed(() =>
+  (localUser.value?.hide_posts_with_media ?? false) ? "true" : "false",
+);
 const sorts: PostSortType[] = [
   "active",
   "hot",
@@ -211,19 +378,6 @@ const sorts: PostSortType[] = [
   "controversial",
   "scaled",
 ];
-const times = [
-  "0days",
-  "1hours",
-  "6hours",
-  "12hours",
-  "1days",
-  "1weeks",
-  "1months",
-  "3months",
-  "6months",
-  "1years",
-];
-
 function value(key: string, fallback: string) {
   const current = route.query[key];
   return typeof current === "string" ? current : fallback;
@@ -253,8 +407,35 @@ h1 {
 }
 .header-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 0.75rem;
+  max-width: 100%;
+}
+.community-actions-menu {
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(70vh, 36rem);
+  overflow-y: auto;
+  padding: 1rem;
+}
+.community-action-links {
+  display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
+  margin-bottom: 1rem;
+}
+.community-actions-menu :deep(.community-actions) {
+  align-items: stretch;
+  flex-direction: column;
+}
+.community-moderators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.community-moderators h2 {
+  flex-basis: 100%;
+  margin-bottom: 0;
 }
 .community-description {
   --card-padding: 1rem;

@@ -82,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { ref } from "vue";
 import type { NotificationView } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
@@ -151,7 +152,7 @@ function itemPath(item: NotificationView) {
     return `/create_private_message/${data.creator.id}`;
   if (data.target_post) return `/post/${data.target_post.id}`;
   if (data.target_comment) return `/comment/${data.target_comment.id}`;
-  if (data.target_community) return `/c/${data.target_community.name}`;
+  if (data.target_community) return objectPath('community', data.target_community);
   return "/modlog";
 }
 

@@ -23,9 +23,8 @@
           ><span>{{ t("sidebar") }}</span
           ><var-input textarea v-model="sidebar" rows="8" />
         </label>
-        <LocalizedSelect
+        <DiscussionLanguageSelect
           v-model="discussionLanguages"
-          multiple
           :label="
             t('language_plural', { defaultValue: 'Discussion languages' })
           "
@@ -33,7 +32,7 @@
         />
         <label class="check"
           ><var-checkbox v-model="nsfw" />{{
-            t("nsfw", { defaultValue: "Adult content" })
+            t("nsfw", { defaultValue: "Content warning" })
           }}</label
         >
         <LocalizedSelect
@@ -108,6 +107,7 @@ import type { ImageUploadFile } from "../components/image-upload";
 import LocalizedButton from "../components/LocalizedButton.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
+import DiscussionLanguageSelect from "../components/DiscussionLanguageSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";

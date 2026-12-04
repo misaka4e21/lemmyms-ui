@@ -110,7 +110,7 @@
         <h2>{{ t("communities") }}</h2>
         <SpacedVarCard v-for="item in communities" :key="item.community.id">
           <template #title
-            ><RouterLink :to="`/c/${item.community.name}`">{{
+            ><RouterLink :to="objectPath('community', item.community)">{{
               item.community.title
             }}</RouterLink></template
           >
@@ -129,7 +129,7 @@
         <h2>{{ t("multi_communities") }}</h2>
         <SpacedVarCard v-for="item in multiCommunities" :key="item.multi.id">
           <template #title
-            ><RouterLink :to="`/m/${item.multi.name}`">{{
+            ><RouterLink :to="objectPath('multi', item.multi)">{{
               item.multi.title || item.multi.name
             }}</RouterLink></template
           >
@@ -142,7 +142,7 @@
         <h2>{{ t("users") }}</h2>
         <SpacedVarCard v-for="item in persons" :key="item.person.id">
           <template #title
-            ><RouterLink :to="`/u/${item.person.name}`">{{
+            ><RouterLink :to="objectPath('person', item.person)">{{
               item.person.display_name || item.person.name
             }}</RouterLink></template
           >
@@ -175,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref, watch } from "vue";
 import type {
   CommunityView,
@@ -295,9 +296,9 @@ const resolvedPath = computed(() => {
   if (resolved.type_ === "post") return `/post/${resolved.post.id}`;
   if (resolved.type_ === "comment")
     return `/post/${resolved.post.id}/${resolved.comment.id}`;
-  if (resolved.type_ === "person") return `/u/${resolved.person.name}`;
-  if (resolved.type_ === "community") return `/c/${resolved.community.name}`;
-  return `/m/${resolved.multi.name}`;
+  if (resolved.type_ === "person") return objectPath('person', resolved.person);
+  if (resolved.type_ === "community") return objectPath('community', resolved.community);
+  return objectPath('multi', resolved.multi);
 });
 watch(
   () => route.query.q,

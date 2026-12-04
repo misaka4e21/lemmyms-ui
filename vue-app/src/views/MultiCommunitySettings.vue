@@ -2,7 +2,7 @@
   <section class="settings-page" aria-labelledby="page-title">
     <header>
       <p class="eyebrow">
-        <RouterLink :to="`/m/${multi?.name}`">{{
+        <RouterLink v-if="multi" :to="objectPath('multi', multi)">{{
           multi?.title || multi?.name
         }}</RouterLink>
       </p>
@@ -45,7 +45,7 @@
         <template #title>{{ t("communities") }}</template>
         <ul>
           <li v-for="item in communities" :key="item.community.id">
-            <RouterLink :to="`/c/${item.community.name}`">{{
+            <RouterLink :to="objectPath('community', item.community)">{{
               item.community.title
             }}</RouterLink
             ><var-button
@@ -77,7 +77,7 @@
         </form>
         <ul v-if="searchResults.length" class="search-results">
           <li v-for="item in searchResults" :key="item.community.id">
-            <RouterLink :to="`/c/${item.community.name}`">{{
+            <RouterLink :to="objectPath('community', item.community)">{{
               item.community.title
             }}</RouterLink
             ><var-button
@@ -102,6 +102,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref, watch } from "vue";
 import type {
   CommunityView,

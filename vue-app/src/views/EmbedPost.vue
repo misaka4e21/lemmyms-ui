@@ -6,7 +6,7 @@
         <span>{{ t("by", { defaultValue: "by" }) }}</span>
         <a :href="postView.creator.ap_id">{{ postView.creator.name }}</a>
         <span v-if="postView.post.nsfw" class="nsfw">{{
-          t("nsfw", { defaultValue: "Sensitive" })
+          t("nsfw", { defaultValue: "Content warning" })
         }}</span>
       </header>
       <h1>
@@ -41,8 +41,8 @@
       </footer>
     </SpacedVarCard>
   </main>
-  <main v-else-if="route.meta.loadError" class="embed-error" role="alert">
-    {{ route.meta.loadError }}
+  <main v-else-if="loadError" class="embed-error" role="alert">
+    {{ loadError }}
   </main>
   <main v-else class="embed-error" role="alert">
     {{ t("not_found", { defaultValue: "Post not found." }) }}
@@ -55,9 +55,15 @@ import type { GetPostResponse } from "lemmy-js-client";
 import VarletImage from "../components/VarletImage.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { currentRouteState } from "../router";
 import { renderMarkdownWithoutImages } from "../services/markdown";
 
 const { route, data } = useRouteData<GetPostResponse>();
+const loadError = computed(() =>
+  currentRouteState.value?.fullPath === route.fullPath
+    ? currentRouteState.value.loadError
+    : undefined,
+);
 const { formatDateTime, t } = useLocalization();
 const postView = computed(() => data.value?.post_view);
 const instanceName = computed(() => {

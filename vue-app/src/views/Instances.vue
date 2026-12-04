@@ -14,6 +14,7 @@
           :model-value="value('kind', 'all')"
           @update:model-value="updateQuery({ kind: $event })"
         >
+          <template #selected>{{ t(value('kind', 'all')) }}</template>
           <var-option value="all" :label="t('all')">{{ t("all") }}</var-option>
           <var-option
             value="linked"

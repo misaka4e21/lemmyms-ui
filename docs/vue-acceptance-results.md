@@ -1,5 +1,16 @@
 # Vue frontend acceptance results
 
+## Public target recheck (2026-12-03)
+
+The read-only staging script was rerun against `https://bbs.limonnur.party`
+with post 1. Home and fingerprinted assets, direct-route fallback and missing
+assets, PWA/theme resources, the tenant site API, and embed framing passed.
+RSS redirects passed, but `/feeds/local.xml` again timed out after 15 seconds.
+ActivityPub negotiation was skipped because the target reports federation
+disabled. The target uses a self-signed certificate, so this one-off probe
+disabled Node TLS verification. This does not complete the authenticated
+route/action checks or staging cutover and rollback verification below.
+
 Acceptance was run on 2026-11-24 against a freshly built static Vue artifact in
 an isolated temporary Nginx server. Same-origin API and media requests passed
 through the running Vite proxy to the configured LemmyMultisite target. Feed,

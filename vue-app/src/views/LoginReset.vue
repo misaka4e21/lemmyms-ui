@@ -33,7 +33,7 @@
         <var-button
           native-type="submit"
           type="primary"
-          :disabled="busy || !email.includes('@')"
+          :disabled="busy || !validEmail(email.trim())"
           >{{
             busy
               ? t("loading")
@@ -52,6 +52,7 @@ import { RouterLink } from "vue-router";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi, requestError } from "../services/api";
+import { validEmail } from "../services/validation";
 
 const { t } = useLocalization();
 const email = ref("");
@@ -59,6 +60,7 @@ const busy = ref(false);
 const sent = ref(false);
 const error = ref("");
 async function submit() {
+  if (busy.value || !validEmail(email.value.trim())) return;
   busy.value = true;
   sent.value = false;
   error.value = "";

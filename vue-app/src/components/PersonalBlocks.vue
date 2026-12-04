@@ -30,7 +30,7 @@
       >
       <ul v-if="people.length">
         <li v-for="person in people" :key="person.id">
-          <RouterLink :to="'/u/' + person.name">{{
+          <RouterLink :to="objectPath('person', person)">{{
             person.display_name || person.name
           }}</RouterLink
           ><var-button
@@ -77,7 +77,7 @@
       >
       <ul v-if="communities.length">
         <li v-for="community in communities" :key="community.id">
-          <RouterLink :to="'/c/' + community.name">{{
+          <RouterLink :to="objectPath('community', community)">{{
             community.title
           }}</RouterLink
           ><var-button
@@ -216,6 +216,7 @@ import { RouterLink } from "vue-router";
 import LocalizedSelect from "./LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi, requestError } from "../services/api";
+import { objectPath } from "../services/objectPath";
 
 const props = defineProps<{ user: MyUserInfo }>();
 const { t } = useLocalization();

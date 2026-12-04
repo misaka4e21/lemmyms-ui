@@ -1,12 +1,34 @@
 <template>
   <div v-if="currentUser" class="feed-item-actions">
     <div class="user-actions">
-      <var-button :disabled="busy" @click="vote(true)">{{
-        t("upvote", { defaultValue: "Upvote" })
-      }}</var-button>
-      <var-button :disabled="busy" @click="vote(false)">{{
-        t("downvote", { defaultValue: "Downvote" })
-      }}</var-button>
+      <var-button
+        v-if="
+          voteEnabled(
+            item.community,
+            currentUser,
+            isPost ? 'post' : 'comment',
+            true,
+          )
+        "
+        :disabled="voteDisabled"
+        :aria-pressed="voteState.voted && voteState.up === true"
+        @click="vote(true)"
+        >{{ t("upvote", { defaultValue: "Upvote" }) }}</var-button
+      >
+      <var-button
+        v-if="
+          voteEnabled(
+            item.community,
+            currentUser,
+            isPost ? 'post' : 'comment',
+            false,
+          )
+        "
+        :disabled="voteDisabled"
+        :aria-pressed="voteState.voted && voteState.up === false"
+        @click="vote(false)"
+        >{{ t("downvote", { defaultValue: "Downvote" }) }}</var-button
+      >
       <var-button :disabled="busy" @click="saveItem">{{
         saved
           ? t("unsave", { defaultValue: "Unsave" })
@@ -121,11 +143,20 @@ import type { CommentView, PostView } from "lemmy-js-client";
 import { useLocalization } from "../composables/useLocalization";
 import { currentUser } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
+import { voteEnabled } from "../services/voting";
 
 const props = defineProps<{ item: PostView | CommentView }>();
 const { t } = useLocalization();
 const isPost = computed(() => !("comment" in props.item));
 const busy = ref(false);
+const voteDisabled = computed(
+  () =>
+    busy.value ||
+    Boolean(
+      currentUser.value?.local_user_view.banned ||
+      props.item.community_actions?.received_ban_at,
+    ),
+);
 const error = ref("");
 const reportOpen = ref(false);
 const reportReason = ref("");

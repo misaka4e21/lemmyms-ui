@@ -37,7 +37,7 @@
           /></label>
           <label class="check"
             ><var-checkbox v-model="showNsfw" />{{
-              t("show_nsfw", { defaultValue: "Show adult content" })
+              t("show_nsfw", { defaultValue: "Show content with warnings" })
             }}</label
           >
         </template>

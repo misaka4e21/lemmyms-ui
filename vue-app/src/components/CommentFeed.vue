@@ -9,7 +9,7 @@
         <div class="comment-heading">
           <RouterLink
             class="creator-avatar-link"
-            :to="`/u/${item.creator.name}`"
+            :to="objectPath('person', item.creator)"
             :aria-label="personIdentity(item.creator)"
           >
             <UserAvatar
@@ -25,11 +25,11 @@
               >{{ item.post.name }}</RouterLink
             >
             <div class="comment-meta">
-              <RouterLink :to="`/u/${item.creator.name}`">{{
+              <RouterLink :to="objectPath('person', item.creator)">{{
                 personIdentity(item.creator)
               }}</RouterLink>
               ·
-              <RouterLink :to="`/c/${item.community.name}`">{{
+              <RouterLink :to="objectPath('community', item.community)">{{
                 item.community.title
               }}</RouterLink>
               <time :datetime="item.comment.published_at">{{
@@ -39,13 +39,19 @@
           </div>
         </div>
       </template>
+      <p
+        v-if="item.comment.removed || item.comment.deleted"
+        class="removed-comment"
+      >
+        {{ item.comment.removed ? t("removed") : t("deleted") }}
+      </p>
       <var-button
-        v-if="isBotCommentCollapsed(item)"
+        v-else-if="isBotCommentCollapsed(item)"
         type="default"
         text
         @click="revealBotComment(item.comment.id)"
       >
-        {{ t("show", { defaultValue: "Show bot comment" }) }}
+        {{ t("show_bot_comment", { defaultValue: "Show bot comment" }) }}
       </var-button>
       <MarkdownContent
         v-else
@@ -64,8 +70,14 @@
         <VoteCounts
           :upvotes="item.comment.upvotes"
           :downvotes="item.comment.downvotes"
-          :show-upvotes="effectiveUserPreferences.show_upvotes"
-          :show-downvotes="shouldShowDownvotes(item.creator.id)"
+          :show-upvotes="
+            effectiveUserPreferences.show_upvotes &&
+            voteEnabled(item.community, currentUser, 'comment', true)
+          "
+          :show-downvotes="
+            shouldShowDownvotes(item.creator.id) &&
+            voteEnabled(item.community, currentUser, 'comment', false)
+          "
         />
       </template>
     </SpacedVarCard>
@@ -76,6 +88,8 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
+import { voteEnabled } from "../services/voting";
 import { computed, ref } from "vue";
 import type { CommentView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
@@ -85,6 +99,7 @@ import VoteCounts from "./VoteCounts.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { personIdentity } from "../services/person";
 import {
+  currentUser,
   effectiveUserPreferences,
   shouldShowDownvotes,
 } from "../services/session";
@@ -92,9 +107,16 @@ import {
 const props = defineProps<{ comments: CommentView[]; emptyText: string }>();
 const { formatDateTime, t } = useLocalization();
 const visibleComments = computed(() =>
-  effectiveUserPreferences.value.show_bot_accounts
-    ? props.comments
-    : props.comments.filter(item => !item.creator.bot_account),
+  props.comments.filter(
+    item =>
+      (effectiveUserPreferences.value.show_bot_accounts ||
+        !item.creator.bot_account) &&
+      !(
+        item.comment.deleted &&
+        item.comment.child_count === 0 &&
+        item.creator.id !== currentUser.value?.local_user_view.person.id
+      ),
+  ),
 );
 const expandedBotComments = ref(new Set<number>());
 function isBotCommentCollapsed(item: CommentView) {
@@ -116,6 +138,10 @@ function revealBotComment(commentId: number) {
 }
 .comment-content {
   overflow-wrap: anywhere;
+}
+.removed-comment {
+  color: var(--color-on-surface-variant);
+  font-style: italic;
 }
 .comment-meta {
   display: flex;

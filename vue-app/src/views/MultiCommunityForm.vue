@@ -25,6 +25,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import LocalizedButton from "../components/LocalizedButton.vue";
@@ -52,7 +53,7 @@ async function submit() {
       sidebar: sidebar.value || undefined,
     });
     if (response.state !== "success") throw requestError(response);
-    await router.push(`/m/${response.data.multi_community_view.multi.name}`);
+    await router.push(objectPath('multi', response.data.multi_community_view.multi));
   } catch (cause) {
     error.value =
       cause instanceof Error

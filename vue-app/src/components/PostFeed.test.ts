@@ -71,6 +71,46 @@ describe("post feed display preferences", () => {
     setSharedSiteSettings(undefined);
   });
 
+  it("links remote authors and communities to their qualified routes", async () => {
+    const remote = structuredClone(post as object) as {
+      creator: object;
+      community: object;
+    };
+    Object.assign(remote.creator, {
+      local: false,
+      ap_id: "https://elsewhere.test/u/alice",
+    });
+    Object.assign(remote.community, {
+      local: false,
+      ap_id: "https://elsewhere.test/c/news",
+    });
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/", component: { template: "<div />" } },
+        { path: "/u/:name", component: { template: "<div />" } },
+        { path: "/c/:name", component: { template: "<div />" } },
+        { path: "/post/:id", component: { template: "<div />" } },
+      ],
+    });
+    await router.push("/");
+    await router.isReady();
+    const app = createApp(PostFeed, { posts: [remote as never], mode: "list" });
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    expect(
+      host.querySelector('a[href="/u/alice%40elsewhere.test"]'),
+    ).not.toBeNull();
+    expect(
+      host.querySelector('a[href="/c/news%40elsewhere.test"]'),
+    ).not.toBeNull();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("hides sensitive media, disabled avatars, and animated images in feed cards", async () => {
     vi.stubGlobal(
       "fetch",
@@ -180,7 +220,9 @@ describe("post feed display preferences", () => {
     expect(
       host.querySelector(".user-avatar img")?.getAttribute("src"),
     ).toBeUndefined();
-    expect(host.textContent).toContain("Show NSFW content");
+    expect(host.textContent).toContain(
+      (await createLocalization("en")).t("show_nsfw"),
+    );
     expect(host.textContent).not.toContain("Sensitive body");
     expect(host.textContent).not.toContain("Bot post");
     expect(host.textContent).not.toContain("points");

@@ -52,9 +52,15 @@
 - [x] 6.6 Update the primary Dockerfile to build the SPA and serve it with Nginx, including runtime-configurable LemmyMultisite proxy upstreams, preserved host/cookie/forwarding headers, and ActivityPub content negotiation; verify SPA routes, assets, and proxied backend paths.
 - [x] 6.7 Add a GitHub Actions workflow that builds pull requests without publishing and publishes branch and `v*` tag images to `ghcr.io/misaka4e21/lemmyms-ui` with branch/version and commit SHA tags; verify workflow permissions, submodule checkout, build, and tag metadata.
 
-## 7. Cutover and cleanup
+## 7. Deployment documentation completed during migration
 
-- [ ] 7.1 Run the full feature parity checks against the route/action inventory on the target backend, including authentication, tenant host selection, feeds, embeds, resource fallbacks, and federation content negotiation; record results and resolve regressions.
-- [ ] 7.2 Switch the production frontend entry and image to the Vue/Vite GHCR image with a prior release available for rollback; verify deep links, browser navigation, static asset caching, runtime backend upstream configuration, and rollback procedure in staging.
-- [ ] 7.3 Remove Inferno, Inferno Router, obsolete SSR handlers, and webpack-only client/server build dependencies after the Vue entry is active; verify production build, type checking, linting, and retained resource routes.
 - [x] 7.4 Update deployment and contributor documentation for the final Nginx frontend image, GHCR tags, translation submodule, and LemmyMultisite integration; verify all documented build and deployment steps match the released artifact.
+
+## 8. Frontend feature parity
+
+- [ ] 8.1 Reconcile the legacy route table, pages, shared components, and existing inventory; record every user-facing route, action, conditional permission and preference state, navigation path, and frontend resource with its legacy source location and Vue mapping. Verify the inventory against the source, including conditional branches and shared controls.
+- [ ] 8.2 Compare community, feed, search, post, comment, media, and multi-community features against the inventory; fix gaps and record Vue source and focused test evidence for each item, including request payloads and success, loading, empty, permission, and error states with local fixtures.
+- [ ] 8.3 Compare authentication, profile, account settings, preferences, notifications, messages, invites, and personal content features against the inventory; fix gaps and record Vue source and focused test evidence for each item using local fixtures and mocked responses.
+- [ ] 8.4 Compare moderation, reports, community management, and site administration features against the inventory; fix gaps and record Vue source and focused test evidence for each item, including role-dependent controls and failure states using local fixtures.
+- [ ] 8.5 Compare shared navigation, localization, themes, accessibility, Markdown, uploads, display modes, and frontend resources against the inventory; fix gaps and record Vue source and focused test evidence for each item. Visual styling may differ from the legacy frontend.
+- [ ] 8.6 Review the completed inventory for unmapped or unverified features and resolve every remaining frontend gap; run the Vue test suite, type check, and production build and record the results. Live backend acceptance, deployment, production cutover, rollback, and legacy-stack removal are outside this change.

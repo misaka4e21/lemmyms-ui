@@ -12,6 +12,7 @@
         :model-value="viewState"
         @update:model-value="updateQuery({ viewState: $event })"
       >
+        <template #selected>{{ t(viewState) }}</template>
         <var-option value="unread" :label="t('unread')">{{
           t("unread")
         }}</var-option>
@@ -32,12 +33,12 @@
         :key="`${item.community.id}-${item.person.id}`"
       >
         <template #title
-          ><RouterLink :to="`/c/${item.community.name}`">{{
+          ><RouterLink :to="objectPath('community', item.community)">{{
             item.community.title
           }}</RouterLink></template
         >
         <template #subtitle
-          ><RouterLink :to="`/u/${item.person.name}`">{{
+          ><RouterLink :to="objectPath('person', item.person)">{{
             item.person.display_name || item.person.name
           }}</RouterLink
           ><span> · {{ item.person.ap_id }}</span></template
@@ -82,6 +83,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref } from "vue";
 import type { PagedResponse, PendingFollowerView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";

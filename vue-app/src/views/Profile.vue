@@ -25,6 +25,25 @@
         <p class="meta">{{ profile.person_view.person.ap_id }}</p>
       </div>
       <div class="profile-actions">
+        <var-link
+          v-if="myUser?.local_user_view.local_user.admin && !isMe"
+          :to="{
+            path: '/modlog',
+            query: { userId: profile.person_view.person.id },
+          }"
+          >{{
+            t("user_moderation_history", {
+              user: profile.person_view.person.name,
+            })
+          }}</var-link
+        >
+        <var-link
+          v-if="myUser && !isMe && matrixLink"
+          :href="matrixLink"
+          target="_blank"
+          rel="noopener noreferrer"
+          >{{ t("send_secure_message") }}</var-link
+        >
         <var-button
           v-if="myUser && !isMe"
           type="default"
@@ -45,9 +64,54 @@
         <RouterLink v-if="isMe" to="/settings"
           ><var-button>{{ t("settings") }}</var-button></RouterLink
         >
-        <var-button type="default" @click="openRssFeed">RSS</var-button>
+        <var-button
+          v-if="
+            myUser?.local_user_view.local_user.admin &&
+            profile.person_view.person.local
+          "
+          type="default"
+          @click="viewRegistration"
+          >{{ t("view_registration") }}</var-button
+        >
+        <var-button
+          v-if="value('viewType', 'all') === 'all'"
+          type="default"
+          @click="openRssFeed"
+          >RSS</var-button
+        >
       </div>
     </header>
+    <var-popup v-model:show="registrationOpen">
+      <SpacedVarCard
+        class="registration-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="registration-title"
+      >
+        <template #title
+          ><span id="registration-title">{{
+            t("registration_for_user", {
+              name:
+                profile.person_view.person.display_name ||
+                profile.person_view.person.name,
+            })
+          }}</span></template
+        >
+        <p v-if="registrationLoading" role="status">
+          {{ t("loading_registration") }}
+        </p>
+        <p v-else-if="registrationError" role="alert">
+          {{ registrationError }}
+        </p>
+        <MarkdownContent
+          v-else-if="registrationAnswer !== undefined"
+          :source="registrationAnswer"
+        />
+        <var-button @click="registrationOpen = false">{{
+          t("close")
+        }}</var-button>
+      </SpacedVarCard>
+    </var-popup>
     <SpacedVarCard v-if="myUser && !isMe" class="profile-admin-actions">
       <form class="action-form" @submit.prevent="savePersonNote">
         <label
@@ -84,6 +148,37 @@
             }}
           </var-button>
         </div>
+        <form
+          v-if="!profile.person_view.is_admin"
+          class="action-form"
+          @submit.prevent="updateBan"
+        >
+          <template v-if="!profile.person_view.banned">
+            <var-input
+              v-model="banReason"
+              :label="t('reason')"
+              :aria-label="t('reason')"
+            />
+            <var-input
+              v-model="banDays"
+              type="number"
+              :label="t('number_of_days')"
+              :aria-label="t('number_of_days')"
+            />
+            <var-checkbox v-model="removeBanContent">{{
+              t("remove_content")
+            }}</var-checkbox>
+          </template>
+          <var-button
+            type="danger"
+            native-type="submit"
+            :disabled="
+              busy || (!profile.person_view.banned && !banReason.trim())
+            "
+          >
+            {{ profile.person_view.banned ? t("unban") : t("ban") }}
+          </var-button>
+        </form>
         <form
           v-if="!profile.person_view.is_admin"
           class="action-form"
@@ -160,9 +255,21 @@
         <RouterLink
           v-for="item in moderates"
           :key="item.community.id"
-          :to="`/c/${item.community.name}`"
+          :to="objectPath('community', item.community)"
           >{{ item.community.title }}</RouterLink
         >
+      </div>
+    </section>
+    <section v-if="isMe && myUser?.follows?.length" class="profile-section">
+      <h2>{{ t("subscribed") }}</h2>
+      <div class="link-list">
+        <RouterLink
+          v-for="item in myUser.follows"
+          :key="item.community.id"
+          :to="objectPath('community', item.community)"
+        >
+          {{ item.community.title || item.community.name }}
+        </RouterLink>
       </div>
     </section>
     <section v-if="multiCommunities.length" class="profile-section">
@@ -173,7 +280,7 @@
         <RouterLink
           v-for="item in multiCommunities"
           :key="item.multi.id"
-          :to="`/m/${item.multi.name}`"
+          :to="objectPath('multi', item.multi)"
           >{{ item.multi.title || item.multi.name }}</RouterLink
         >
       </div>
@@ -224,6 +331,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref, watch } from "vue";
 import type {
   GetPersonDetailsResponse,
@@ -261,6 +369,12 @@ const { route, data, updateQuery, updateCursor } = useRouteData<ProfileData>();
 const router = useRouter();
 const { t, formatDateTime } = useLocalization();
 const profile = computed(() => data.value?.person);
+const matrixLink = computed(() => {
+  const matrixId = profile.value?.person_view.person.matrix_user_id;
+  return matrixId
+    ? `https://matrix.to/#/${encodeURIComponent(matrixId)}`
+    : undefined;
+});
 const myUser = computed(() => data.value?.myUser);
 const isMe = computed(() => data.value?.isMe ?? false);
 const page = computed(() => data.value?.items ?? data.value?.uploads);
@@ -287,11 +401,25 @@ const busy = ref(false);
 const error = ref("");
 const personNote = ref("");
 const purgeReason = ref("");
+const banReason = ref("");
+const banDays = ref("");
+const removeBanContent = ref(false);
 const adminNotice = ref("");
+const registrationOpen = ref(false);
+const registrationLoading = ref(false);
+const registrationError = ref("");
+const registrationAnswer = ref<string>();
+let registrationRequest = 0;
 watch(
   profile,
   value => {
     blocked.value = Boolean(value?.person_view.person_actions?.blocked_at);
+    personNote.value = value?.person_view.person_actions?.note ?? "";
+    registrationRequest++;
+    registrationOpen.value = false;
+    registrationLoading.value = false;
+    registrationAnswer.value = undefined;
+    registrationError.value = "";
   },
   { immediate: true },
 );
@@ -315,8 +443,34 @@ function sendMessage() {
   if (personId) void router.push(`/create_private_message/${personId}`);
 }
 function openRssFeed() {
-  const name = profile.value?.person_view.person.name;
+  const name =
+    typeof route.params.username === "string"
+      ? route.params.username
+      : undefined;
   if (name) window.location.assign(`/feeds/u/${encodeURIComponent(name)}.xml`);
+}
+async function viewRegistration() {
+  const person = profile.value?.person_view.person;
+  if (!person?.local || !myUser.value?.local_user_view.local_user.admin) return;
+  registrationOpen.value = true;
+  registrationLoading.value = true;
+  registrationError.value = "";
+  registrationAnswer.value = undefined;
+  const requestId = ++registrationRequest;
+  try {
+    const result = await lemmyApi.getRegistrationApplication({
+      person_id: person.id,
+    });
+    if (result.state !== "success") throw requestError(result);
+    if (requestId === registrationRequest)
+      registrationAnswer.value =
+        result.data.registration_application.registration_application.answer;
+  } catch {
+    if (requestId === registrationRequest)
+      registrationError.value = t("fetch_registration_error");
+  } finally {
+    if (requestId === registrationRequest) registrationLoading.value = false;
+  }
 }
 function setQuery(key: string, next: string | number | Array<string | number>) {
   if (typeof next === "string" || typeof next === "number")
@@ -390,6 +544,49 @@ async function toggleAdministrator() {
     busy.value = false;
   }
 }
+async function updateBan() {
+  const personView = profile.value?.person_view;
+  if (
+    !personView ||
+    isMe.value ||
+    personView.is_admin ||
+    !myUser.value?.local_user_view.local_user.admin
+  )
+    return;
+  const ban = !personView.banned;
+  if (ban && !banReason.value.trim()) return;
+  const days = Number(banDays.value);
+  if (banDays.value && (!Number.isFinite(days) || days < 0)) {
+    error.value = t("invalid", { defaultValue: "Invalid value" });
+    return;
+  }
+  busy.value = true;
+  error.value = "";
+  try {
+    const result = await lemmyApi.banPerson({
+      person_id: personView.person.id,
+      ban,
+      reason: banReason.value.trim(),
+      remove_or_restore_data: ban ? removeBanContent.value : true,
+      expires_at:
+        ban && days > 0
+          ? Math.floor(Date.now() / 1000 + days * 86400)
+          : undefined,
+    });
+    if (result.state !== "success") throw requestError(result);
+    profile.value!.person_view = result.data.person_view;
+    banReason.value = "";
+    banDays.value = "";
+    removeBanContent.value = false;
+  } catch (cause) {
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", { defaultValue: "Unable to update ban." });
+  } finally {
+    busy.value = false;
+  }
+}
 async function purgePerson() {
   const person = profile.value?.person_view.person;
   if (
@@ -426,6 +623,10 @@ async function purgePerson() {
 </script>
 
 <style scoped>
+.registration-dialog {
+  width: min(36rem, 90vw);
+  padding: 1rem;
+}
 .profile-page {
   display: grid;
   gap: 1.25rem;

@@ -52,7 +52,7 @@
         />
         <label class="toggle"
           ><var-checkbox v-model="showNsfw" />{{
-            t("show_nsfw", { defaultValue: "Show adult content" })
+            t("show_nsfw", { defaultValue: "Show content with warnings" })
           }}</label
         >
         <div v-if="captcha?.ok" class="captcha">

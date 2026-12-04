@@ -1,9 +1,11 @@
 <template>
   <section class="form-page" aria-labelledby="page-title">
-    <p class="eyebrow">
+    <p v-if="!composerData" class="eyebrow">
       {{ t("create_post", { defaultValue: "Create post" }) }}
     </p>
-    <h1 id="page-title" tabindex="-1">{{ t("create_post") }}</h1>
+    <h1 v-if="!composerData" id="page-title" tabindex="-1">
+      {{ t("create_post") }}
+    </h1>
     <SpacedVarCard v-if="crossPost" class="cross-post-source">
       <template #title>{{
         t("cross_post", { defaultValue: "Cross-post" })
@@ -21,7 +23,11 @@
       }}</RouterLink>
     </SpacedVarCard>
     <SpacedVarCard class="form-card"
-      ><form class="form-content" @submit.prevent="submit">
+      ><form
+        :id="composerData ? 'post-composer-form' : undefined"
+        class="form-content"
+        @submit.prevent="submit"
+      >
         <label class="community-search">
           <span>{{ t("community", { defaultValue: "Community" }) }}</span>
           <var-auto-complete
@@ -45,6 +51,24 @@
         </label>
         <LocalizedTextField v-model="title" label-key="title" />
         <LocalizedTextField v-model="url" label-key="url" />
+        <p
+          v-if="url && isMedia(url) && !altText.trim()"
+          class="media-warning"
+          role="status"
+        >
+          {{ t("missing_alt_text") }}
+        </p>
+        <VarletImage
+          v-if="
+            url &&
+            isImage(url) &&
+            !data?.site?.site_view?.local_site?.image_upload_disabled
+          "
+          class="url-preview"
+          :src="url"
+          :alt="altText || ''"
+          :lazy="false"
+        />
         <div v-if="validPostUrl" class="post-link-tools">
           <a
             :href="`https://web.archive.org/save/${encodeURIComponent(url.trim())}`"
@@ -133,28 +157,73 @@
           ><var-checkbox
             v-model="nsfw"
             :disabled="selectedCommunity?.community.nsfw"
-          />{{ t("nsfw", { defaultValue: "Adult content" }) }}</label
+          />{{ t("nsfw", { defaultValue: "Content warning" }) }}</label
         >
-        <label class="field"
-          >{{
-            t("scheduled_publish_time", {
-              defaultValue: "Schedule publication",
-            })
-          }}<var-date-picker
-            v-model="scheduleDate"
-            type="date"
-            :min="minimumSchedule.slice(0, 10)"
-            hint="Date" /><var-time-picker v-model="scheduleTime" hint="Time"
-        /></label>
+        <div class="schedule-field">
+          <var-button native-type="button" @click="scheduleOpen = true">
+            {{
+              t("scheduled_publish_time", {
+                defaultValue: "Schedule publication",
+              })
+            }}
+            <span v-if="scheduleAt">
+              · {{ scheduleDate }} {{ scheduleTime }}</span
+            >
+          </var-button>
+          <var-popup v-model:show="scheduleOpen">
+            <SpacedVarCard
+              class="schedule-dialog"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="schedule-title"
+            >
+              <template #title
+                ><span id="schedule-title">{{
+                  t("scheduled_publish_time", {
+                    defaultValue: "Schedule publication",
+                  })
+                }}</span></template
+              >
+              <var-date-picker
+                v-model="scheduleDate"
+                type="date"
+                :min="minimumSchedule.slice(0, 10)"
+                :hint="t('date', { defaultValue: 'Date' })"
+              />
+              <var-time-picker
+                v-model="scheduleTime"
+                :hint="t('time', { defaultValue: 'Time' })"
+              />
+              <div class="schedule-actions">
+                <var-button
+                  native-type="button"
+                  text
+                  @click="
+                    scheduleDate = '';
+                    scheduleTime = '';
+                  "
+                  >{{ t("clear", { defaultValue: "Clear" }) }}</var-button
+                >
+                <var-button
+                  native-type="button"
+                  type="primary"
+                  @click="scheduleOpen = false"
+                  >{{ t("done", { defaultValue: "Done" }) }}</var-button
+                >
+              </div>
+            </SpacedVarCard>
+          </var-popup>
+        </div>
         <p v-if="selectedCommunity" class="community-preview">
           {{ selectedCommunity.community.title }} ·
           {{ selectedCommunity.community.name }}
           <span v-if="selectedCommunity.community.nsfw">
-            · {{ t("nsfw", { defaultValue: "Adult content" }) }}</span
+            · {{ t("nsfw", { defaultValue: "Content warning" }) }}</span
           >
         </p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <var-button
+          v-if="!composerData"
           native-type="submit"
           type="primary"
           :disabled="busy || !selectedCommunityId || !title.trim()"
@@ -177,6 +246,8 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 import ImageUploadPicker from "../components/ImageUploadPicker.vue";
+import VarletImage from "../components/VarletImage.vue";
+import { isImage, isMedia } from "../../../src/shared/utils/media";
 import MarkdownEditor from "../components/MarkdownEditor.vue";
 import type { ImageUploadFile } from "../components/image-upload";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
@@ -192,7 +263,14 @@ type PostCreateData = {
   selectedCommunity?: GetCommunityResponse;
   crossPost?: GetPostResponse;
 };
-const { data } = useRouteData<PostCreateData>();
+const props = defineProps<{ composerData?: PostCreateData }>();
+const emit = defineEmits<{
+  created: [id: number];
+  "busy-change": [busy: boolean];
+  "valid-change": [valid: boolean];
+}>();
+const { data: routeData } = useRouteData<PostCreateData>();
+const data = computed(() => props.composerData ?? routeData.value);
 const { t } = useLocalization();
 const router = useRouter();
 const crossPost = computed(() => data.value?.crossPost?.post_view);
@@ -210,6 +288,12 @@ const selectedCommunityId = ref<number | undefined>(
   data.value?.selectedCommunity?.community_view.community.id,
 );
 const title = ref(crossPost.value?.post.name ?? "");
+watch(
+  [selectedCommunityId, title],
+  ([communityId, value]) =>
+    emit("valid-change", Boolean(communityId && value.trim())),
+  { immediate: true },
+);
 const url = ref(crossPost.value?.post.url ?? "");
 const originalBody = crossPost.value?.post.body;
 const body = ref(
@@ -227,6 +311,7 @@ const customThumbnail = ref(crossPost.value?.post.thumbnail_url ?? "");
 const selectedTags = ref<number[]>([]);
 const scheduleDate = ref("");
 const scheduleTime = ref("");
+const scheduleOpen = ref(false);
 const scheduleAt = computed(() =>
   scheduleDate.value && scheduleTime.value
     ? `${scheduleDate.value}T${scheduleTime.value}`
@@ -235,6 +320,7 @@ const scheduleAt = computed(() =>
 const imageFiles = ref<ImageUploadFile[]>([]);
 const searching = ref(false);
 const busy = ref(false);
+watch(busy, value => emit("busy-change", value));
 const error = ref("");
 const suggestedTitle = ref("");
 const relatedPosts = ref<NonNullable<SearchResponse["posts"]>>([]);
@@ -415,7 +501,7 @@ async function loadCompositionSuggestions(sequence: number) {
   if (sequence === compositionSequence) metadataLoading.value = false;
 }
 async function submit() {
-  if (!selectedCommunityId.value) return;
+  if (!selectedCommunityId.value || !title.value.trim() || busy.value) return;
   busy.value = true;
   error.value = "";
   try {
@@ -439,7 +525,13 @@ async function submit() {
     });
     if (result.state !== "success") throw requestError(result);
     body.value = "";
-    await router.push(`/post/${result.data.post_view.post.id}`);
+    try {
+      localStorage.removeItem("lemmyms:markdown-draft:post:create");
+    } catch {
+      // Posting must still succeed when browser storage is unavailable.
+    }
+    if (props.composerData) emit("created", result.data.post_view.post.id);
+    else await router.push(`/post/${result.data.post_view.post.id}`);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -471,7 +563,12 @@ h1 {
 }
 .form-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
+}
+.form-content > * {
+  min-width: 0;
+  max-width: 100%;
 }
 .community-search {
   display: grid;
@@ -500,5 +597,31 @@ h1 {
 }
 .error {
   color: var(--color-danger);
+}
+.media-warning {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+}
+.schedule-dialog {
+  width: min(20rem, calc(100vw - 0.5rem));
+  max-height: 85vh;
+  overflow: auto;
+  --card-padding: 0.5rem;
+  --card-content-padding: 0;
+  --card-content-margin: 0.5rem 0 0;
+}
+.schedule-dialog :deep(.var-time-picker) {
+  margin-top: 0.75rem;
+}
+.schedule-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.url-preview {
+  max-width: min(100%, 20rem);
+  max-height: 12rem;
+  object-fit: contain;
 }
 </style>

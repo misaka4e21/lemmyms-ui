@@ -5,7 +5,10 @@ import Components from "unplugin-vue-components/vite";
 
 export default defineConfig({
   root: "vue-app",
-  plugins: [vue(), Components({ resolvers: [VarletImportResolver()] })],
+  plugins: [
+    vue(),
+    Components({ dts: false, resolvers: [VarletImportResolver()] }),
+  ],
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.ts"],

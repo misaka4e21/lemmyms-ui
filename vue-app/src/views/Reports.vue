@@ -153,6 +153,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, reactive, ref } from "vue";
 import type { ReportCombinedView } from "lemmy-js-client";
 import type { MyUserInfo } from "lemmy-js-client";
@@ -297,7 +298,7 @@ function targetPath(item: ReportCombinedView) {
     case "private_message":
       return `/create_private_message/${item.creator.id}`;
     case "community":
-      return `/c/${item.community.name}`;
+      return objectPath('community', item.community);
   }
 }
 function communityName(item: ReportCombinedView) {

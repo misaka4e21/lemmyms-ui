@@ -21,7 +21,7 @@
           fit="cover"
         />
         <template #title
-          ><RouterLink :to="`/c/${community.community.name}`">{{
+          ><RouterLink :to="objectPath('community', community.community)">{{
             community.community.title
           }}</RouterLink></template
         >
@@ -77,6 +77,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed } from "vue";
 import type { ResolveObjectView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
@@ -109,9 +110,9 @@ const resolvedPath = computed(() => {
   if (value.type_ === "post") return `/post/${value.post.id}`;
   if (value.type_ === "comment")
     return `/post/${value.post.id}/${value.comment.id}`;
-  if (value.type_ === "person") return `/u/${value.person.name}`;
-  if (value.type_ === "community") return `/c/${value.community.name}`;
-  return `/m/${value.multi.name}`;
+  if (value.type_ === "person") return objectPath('person', value.person);
+  if (value.type_ === "community") return objectPath('community', value.community);
+  return objectPath('multi', value.multi);
 });
 </script>
 

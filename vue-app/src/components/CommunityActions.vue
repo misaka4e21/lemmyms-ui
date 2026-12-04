@@ -1,6 +1,13 @@
 <template>
   <div class="community-actions">
     <template v-if="currentUser">
+      <var-button
+        v-if="!community.community_actions?.follow_state"
+        :disabled="busy"
+        @click="toggleBlock"
+      >
+        {{ blocked ? t("unblock_community") : t("block_community") }}
+      </var-button>
       <NotificationSettings
         kind="community"
         :id="community.community.id"
@@ -35,6 +42,29 @@
       </form>
     </template>
     <template v-if="isAdmin">
+      <var-button type="danger" @click="removeOpen = !removeOpen">{{
+        removed ? t("restore") : t("remove")
+      }}</var-button>
+      <form
+        v-if="removeOpen"
+        class="action-form"
+        @submit.prevent="removeCommunity"
+      >
+        <var-input
+          v-model="removeReason"
+          :aria-label="t('reason')"
+          :label="t('reason')"
+        />
+        <var-button
+          type="danger"
+          native-type="submit"
+          :disabled="busy || !removeReason.trim()"
+          >{{ removed ? t("restore") : t("remove") }}</var-button
+        >
+        <var-button native-type="button" @click="removeOpen = false">{{
+          t("cancel")
+        }}</var-button>
+      </form>
       <var-button
         type="danger"
         :aria-label="t('purge_community', { defaultValue: 'Purge community' })"
@@ -70,7 +100,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { CommunityView } from "lemmy-js-client";
 import { useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
@@ -80,6 +110,7 @@ import { lemmyApi, requestError } from "../services/api";
 import { confirmWithVarlet } from "../services/confirmation";
 
 const props = defineProps<{ community: CommunityView }>();
+const emit = defineEmits<{ updated: [community: CommunityView] }>();
 const { t } = useLocalization();
 const router = useRouter();
 const isAdmin = computed(
@@ -87,11 +118,66 @@ const isAdmin = computed(
 );
 const reportOpen = ref(false);
 const purgeOpen = ref(false);
+const removeOpen = ref(false);
+const removeReason = ref("");
+const removed = ref(props.community.community.removed);
+const blocked = ref(Boolean(props.community.community_actions?.blocked_at));
+watch(
+  () => props.community,
+  value => {
+    blocked.value = Boolean(value.community_actions?.blocked_at);
+    removed.value = value.community.removed;
+  },
+);
 const reportReason = ref("");
 const purgeReason = ref("");
 const busy = ref(false);
 const error = ref("");
 const notice = ref("");
+
+async function toggleBlock() {
+  if (!currentUser.value || props.community.community_actions?.follow_state)
+    return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const result = await lemmyApi.blockCommunity({
+      community_id: props.community.community.id,
+      block: !blocked.value,
+    });
+    if (result.state !== "success") throw requestError(result);
+    blocked.value = Boolean(
+      result.data.community_view.community_actions?.blocked_at,
+    );
+    emit("updated", result.data.community_view);
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : t("action_failed");
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function removeCommunity() {
+  if (!isAdmin.value || !removeReason.value.trim()) return;
+  busy.value = true;
+  error.value = "";
+  try {
+    const result = await lemmyApi.removeCommunity({
+      community_id: props.community.community.id,
+      removed: !removed.value,
+      reason: removeReason.value.trim(),
+    });
+    if (result.state !== "success") throw requestError(result);
+    removed.value = result.data.community_view.community.removed;
+    emit("updated", result.data.community_view);
+    removeOpen.value = false;
+    removeReason.value = "";
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : t("action_failed");
+  } finally {
+    busy.value = false;
+  }
+}
 
 async function report() {
   busy.value = true;
@@ -147,10 +233,18 @@ async function purge() {
 </script>
 
 <style scoped>
-.community-actions,
+.community-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
 .action-form {
   display: grid;
   gap: 0.75rem;
+  flex-basis: 100%;
+  min-width: min(100%, 16rem);
 }
 .action-form {
   padding: 0.75rem;

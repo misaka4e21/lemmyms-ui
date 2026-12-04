@@ -126,7 +126,9 @@ describe("account settings", () => {
     const nsfwToggle = Array.from(
       host.querySelectorAll<HTMLElement>('[role="checkbox"]'),
     ).find(input =>
-      input.closest("label")?.textContent?.includes("Show NSFW content"),
+      input
+        .closest("label")
+        ?.textContent?.includes(localization.t("show_nsfw")),
     );
     expect(nsfwToggle).toBeDefined();
     if (nsfwToggle) {

@@ -50,6 +50,12 @@ const busy = ref(false);
 const changed = ref(false);
 const error = ref("");
 async function submit() {
+  if (
+    busy.value ||
+    password.value.length < 8 ||
+    password.value !== verify.value
+  )
+    return;
   busy.value = true;
   error.value = "";
   try {

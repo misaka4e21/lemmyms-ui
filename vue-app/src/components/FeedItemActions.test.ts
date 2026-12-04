@@ -147,6 +147,22 @@ describe("feed item actions", () => {
     router.options.history.destroy();
   });
 
+  it("hides disabled votes and disables voting for a community-banned user", async () => {
+    const item = structuredClone(post);
+    item.community.post_downvotes = "disable";
+    item.community_actions = { received_ban_at: "2026-01-01" };
+    const { app, host, router } = await mount(item);
+    const buttons = Array.from(host.querySelectorAll("button"));
+    expect(
+      buttons.find(button => button.textContent?.includes("Downvote")),
+    ).toBeUndefined();
+    expect(
+      buttons.find(button => button.textContent?.includes("Upvote"))?.disabled,
+    ).toBe(true);
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("shows moderator controls and applies moderation in place", async () => {
     const modPost = { ...post, can_mod: true } as PostView;
     const lock = vi.spyOn(lemmyApi, "lockPost").mockResolvedValue(success({}));

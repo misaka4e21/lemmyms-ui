@@ -14,6 +14,7 @@
       :disabled="disabled"
       @update:model-value="$emit('update:modelValue', $event)"
     >
+      <template #selected>{{ selectedLabel }}</template>
       <var-option
         v-for="option in options"
         :key="String(option.value)"
@@ -26,7 +27,9 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { computed } from "vue";
+
+const props = defineProps<{
   label: string;
   modelValue: string | number | Array<string | number>;
   options: Array<{ label: string; value: string | number; disabled?: boolean }>;
@@ -35,6 +38,18 @@ defineProps<{
   hideLabel?: boolean;
   inline?: boolean;
 }>();
+const selectedLabel = computed(() => {
+  const values = Array.isArray(props.modelValue)
+    ? props.modelValue
+    : [props.modelValue];
+  return values
+    .map(
+      value =>
+        props.options.find(option => option.value === value)?.label ??
+        String(value),
+    )
+    .join(", ");
+});
 defineEmits<{
   "update:modelValue": [value: string | number | Array<string | number>];
 }>();

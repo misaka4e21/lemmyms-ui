@@ -12,6 +12,7 @@ import type {
 
 import { lemmyApi, requestError } from "./api";
 import { loadCurrentUser } from "./session";
+import { durationSeconds } from "./timeRange";
 
 const commentTreeMaxDepth = 8;
 
@@ -40,24 +41,6 @@ function cursor(route: RouteLocationNormalized) {
 
 function listing(route: RouteLocationNormalized): ListingType {
   return queryString(route, "listingType", "local") as ListingType;
-}
-
-function durationSeconds(value: string): number {
-  const match =
-    /^(\d+(?:\.\d+)?)(seconds|minutes|hours|days|weeks|months|years)$/.exec(
-      value,
-    );
-  if (!match) return 0;
-  const factors: Record<string, number> = {
-    seconds: 1,
-    minutes: 60,
-    hours: 3600,
-    days: 86400,
-    weeks: 604800,
-    months: 2678400,
-    years: 31536000,
-  };
-  return Number(match[1]) * factors[match[2]];
 }
 
 function mixedCommentSort(value: string): CommentSortType {
@@ -89,14 +72,16 @@ export async function loadHome(route: RouteLocationNormalized) {
           queryString(
             route,
             "sort",
-            localUser?.default_comment_sort_type ?? "new",
+            localUser?.default_post_sort_type ??
+              localSite.default_post_sort_type ??
+              "new",
           ),
         ),
         time_range_seconds: durationSeconds(
           queryString(
             route,
             "time",
-            `${localUser?.default_post_time_range_seconds ?? localSite.default_post_time_range_seconds ?? 0}seconds`,
+            `${localUser?.default_post_time_range_seconds ?? 0}seconds`,
           ),
         ),
         show_read:
@@ -111,12 +96,18 @@ export async function loadHome(route: RouteLocationNormalized) {
   const posts = await dataOf(
     lemmyApi.getPosts({
       ...common,
-      sort: queryString(route, "sort", "new") as PostSortType,
+      sort: queryString(
+        route,
+        "sort",
+        localUser?.default_post_sort_type ??
+          localSite.default_post_sort_type ??
+          "new",
+      ) as PostSortType,
       time_range_seconds: durationSeconds(
         queryString(
           route,
           "time",
-          `${localUser?.default_post_time_range_seconds ?? localSite.default_post_time_range_seconds ?? 0}seconds`,
+          `${localUser?.default_post_time_range_seconds ?? 0}seconds`,
         ),
       ),
       show_hidden: route.query.showHidden === "true",
@@ -152,6 +143,16 @@ export async function loadCommunities(route: RouteLocationNormalized) {
 export async function loadCommunity(route: RouteLocationNormalized) {
   const name = String(route.params.name ?? "");
   const communityRequest = dataOf(lemmyApi.getCommunity({ name }));
+  const [site, myUser] = await Promise.all([
+    dataOf(lemmyApi.getSite()).catch(() => undefined),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  const localUser = myUser?.local_user_view.local_user;
+  const defaultSort =
+    localUser?.default_post_sort_type ??
+    site?.site_view.local_site.default_post_sort_type ??
+    "new";
+  const defaultTime = `${localUser?.default_post_time_range_seconds ?? 0}seconds`;
   const selectedType = queryString(route, "postOrCommentType", "post");
   if (selectedType === "comment") {
     const [community, comments] = await Promise.all([
@@ -160,16 +161,16 @@ export async function loadCommunity(route: RouteLocationNormalized) {
         lemmyApi.getComments({
           community_name: name,
           type_: "all",
-          sort: mixedCommentSort(queryString(route, "sort", "new")),
+          sort: mixedCommentSort(queryString(route, "sort", defaultSort)),
           time_range_seconds: durationSeconds(
-            queryString(route, "time", "0days"),
+            queryString(route, "time", defaultTime),
           ),
           page_cursor: cursor(route),
           limit: 20,
         }),
       ),
     ]);
-    return { community, comments };
+    return { community, comments, site, myUser };
   }
   const [community, posts] = await Promise.all([
     communityRequest,
@@ -177,19 +178,30 @@ export async function loadCommunity(route: RouteLocationNormalized) {
       lemmyApi.getPosts({
         community_name: name,
         type_: "all",
-        sort: queryString(route, "sort", "new") as PostSortType,
+        sort: queryString(route, "sort", defaultSort) as PostSortType,
         time_range_seconds: durationSeconds(
-          queryString(route, "time", "0days"),
+          queryString(route, "time", defaultTime),
         ),
         page_cursor: cursor(route),
         limit: 20,
         show_hidden: route.query.showHidden === "true",
-        show_read: route.query.showRead !== "false",
-        hide_posts_with_media: route.query.hidePostsWithMedia === "true",
+        show_read:
+          route.query.showRead === undefined
+            ? (localUser?.show_read_posts ?? true)
+            : route.query.showRead !== "false",
+        hide_posts_with_media:
+          route.query.hidePostsWithMedia === undefined
+            ? (localUser?.hide_posts_with_media ?? false)
+            : route.query.hidePostsWithMedia === "true",
+        tag_id:
+          typeof route.query.tagId === "string" &&
+          /^[1-9]\d*$/.test(route.query.tagId)
+            ? Number(route.query.tagId)
+            : undefined,
       }),
     ),
   ]);
-  return { community, posts };
+  return { community, posts, site, myUser };
 }
 
 export async function loadCommunitySettings(route: RouteLocationNormalized) {
@@ -242,24 +254,36 @@ export async function loadMultiCommunities(route: RouteLocationNormalized) {
 
 export async function loadMultiCommunity(route: RouteLocationNormalized) {
   const name = String(route.params.name ?? "");
-  const [multiCommunity, posts, myUser] = await Promise.all([
+  const [multiCommunity, site, myUser] = await Promise.all([
     dataOf(lemmyApi.getMultiCommunity({ name })),
-    dataOf(
-      lemmyApi.getPosts({
-        multi_community_name: name,
-        type_: "all",
-        sort: queryString(route, "sort", "new") as PostSortType,
-        time_range_seconds: durationSeconds(
-          queryString(route, "time", "0days"),
-        ),
-        page_cursor: cursor(route),
-        limit: 20,
-        show_hidden: route.query.showHidden === "true",
-      }),
-    ),
+    dataOf(lemmyApi.getSite()).catch(() => undefined),
     dataOf(lemmyApi.getMyUser()).catch(() => undefined),
   ]);
-  return { multiCommunity, posts, myUser };
+  const localUser = myUser?.local_user_view.local_user;
+  const posts = await dataOf(
+    lemmyApi.getPosts({
+      multi_community_name: name,
+      type_: "all",
+      sort: queryString(
+        route,
+        "sort",
+        localUser?.default_post_sort_type ??
+          site?.site_view.local_site.default_post_sort_type ??
+          "new",
+      ) as PostSortType,
+      time_range_seconds: durationSeconds(
+        queryString(
+          route,
+          "time",
+          `${localUser?.default_post_time_range_seconds ?? 0}seconds`,
+        ),
+      ),
+      page_cursor: cursor(route),
+      limit: 20,
+      show_hidden: route.query.showHidden === "true",
+    }),
+  );
+  return { multiCommunity, posts, myUser, site };
 }
 
 export async function loadMultiCommunitySettings(
@@ -506,6 +530,14 @@ export async function loadPostCreateOptions(route: RouteLocationNormalized) {
 
 export async function loadAuthSite() {
   return dataOf(lemmyApi.getSite());
+}
+
+export async function loadSiteInformation() {
+  const [site, myUser] = await Promise.all([
+    dataOf(lemmyApi.getSite()),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
+  return { site, myUser };
 }
 
 export async function loadLegalInformation() {

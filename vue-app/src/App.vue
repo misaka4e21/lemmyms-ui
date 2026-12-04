@@ -26,6 +26,7 @@
           <div class="topbar-actions">
             <var-select class="language-picker" :label="t('language', { defaultValue: 'Language' })" inline
               :hint="false" :model-value="language" :options="languageOptions" @update:model-value="changeLanguage">
+              <template #selected>{{ languageOptions.find(option => option.value === language)?.label || language }}</template>
               <template #prepend-icon>
                 <var-icon aria-hidden="true" name="translate" />
               </template>
@@ -99,6 +100,7 @@
       </main>
     </div>
   </div>
+  <PostComposer />
 </template>
 
 <script setup lang="ts">
@@ -121,6 +123,8 @@ import AdultConsentGate from "./components/AdultConsentGate.vue";
 import VarletImage from "./components/VarletImage.vue";
 import ThemeToggle from "./components/ThemeToggle.vue";
 import NotificationMenu from "./components/NotificationMenu.vue";
+import PostComposer from "./components/PostComposer.vue";
+import { openPostComposer, postComposer } from "./services/postComposer";
 import LocalizedSelect from "./components/LocalizedSelect.vue";
 import {
   currentRouteState,
@@ -250,8 +254,17 @@ function navigationItem(value: string, label: string): TreeMenuOption {
   return {
     value,
     label,
-    render: ({ node }) =>
-      h(
+    render: ({ node }) => value === "/create_post" ? h(
+      "a",
+      { href: value, class: "tree-menu-route-link", onClick: (event: MouseEvent) => {
+        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
+          event.preventDefault();
+          void openPostComposer(router);
+        }
+        onDestination();
+      } },
+      node,
+    ) : h(
         RouterLink,
         { to: value, class: "tree-menu-route-link", onClick: onDestination },
         () => node,
@@ -271,6 +284,7 @@ const navigationOptions = computed<TreeMenuOption[]>(() => {
         navigationItem("/multi_communities", t("multi_communities")),
         navigationItem("/instances", t("instances")),
         navigationItem("/search", t("search")),
+        navigationItem("/site", t("site_information", { defaultValue: "Site information" })),
       ],
     },
   ];
@@ -454,6 +468,7 @@ async function changeLanguage(value: string | number | Array<string | number>) {
 
 async function signOut() {
   await logout();
+  postComposer.value = undefined;
   unreadCount.value = 0;
   await router.push("/");
 }
@@ -584,7 +599,9 @@ a {
 }
 
 .language-picker {
-  min-width: 8rem;
+  width: clamp(7.5rem, 20vw, 9rem);
+  min-width: 0;
+  font-size: 0.875rem;
 }
 
 .topbar-actions .topbar-icon-button {
@@ -749,16 +766,35 @@ main {
     gap: 0.5rem;
   }
 
-  .topbar-bar :deep(.var-app-bar__toolbar) {
+  .topbar-bar .var-app-bar__toolbar {
     padding-inline: 0.75rem;
+    justify-content: space-between;
+  }
+
+  .topbar-bar .var-app-bar__left {
+    position: static;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .topbar-bar .var-app-bar__right {
+    position: static;
+    flex: 0 0 auto;
+  }
+
+  .topbar-bar .var-app-bar__toolbar > .var-app-bar__title {
+    display: none;
+  }
+
+  .brand {
+    min-width: 0;
   }
 
   .language-picker {
     min-width: 0;
-    max-width: 7rem;
   }
 
-  .topbar-actions>.account-link:not(:first-of-type) {
+  .topbar-actions .var-space .account-link {
     display: none;
   }
 }
@@ -766,6 +802,18 @@ main {
 @media (min-width: 75rem) {
   .menu-button {
     display: block;
+  }
+}
+
+@media (max-width: 22.5rem) {
+  .brand {
+    display: none;
+  }
+  .topbar-actions {
+    gap: 0;
+  }
+  .language-picker {
+    width: 6.5rem;
   }
 }
 

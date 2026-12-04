@@ -8,6 +8,7 @@ import {
   type RouterHistory,
 } from "vue-router";
 import { shallowRef } from "vue";
+import { lemmyApi } from "./services/api";
 import {
   currentUser,
   currentUserStatus,
@@ -28,7 +29,6 @@ import {
   loadSearch,
   loadPostDiscussion,
   loadExternalInteraction,
-  loadPostCreateOptions,
   loadAuthSite,
   loadSignupOptions,
   loadProfile,
@@ -42,6 +42,7 @@ import {
   loadPostEmbed,
   loadAdminSettings,
   loadLegalInformation,
+  loadSiteInformation,
 } from "./services/routeLoaders";
 
 const placeholder = () => import("./views/RoutePlaceholder.vue");
@@ -74,8 +75,8 @@ export const routeRecords: RouteRecordRaw[] = [
   {
     path: "/create_post",
     name: "create-post",
-    component: () => import("./views/PostForm.vue"),
-    meta: { requiresAuth: true, load: loadPostCreateOptions },
+    component: () => import("./views/PostComposerRoute.vue"),
+    meta: { requiresAuth: true },
   },
   {
     path: "/create_community",
@@ -234,6 +235,12 @@ export const routeRecords: RouteRecordRaw[] = [
     meta: { load: loadInstances },
   },
   {
+    path: "/site",
+    name: "site-information",
+    component: () => import("./views/SiteInformationPage.vue"),
+    meta: { load: loadSiteInformation },
+  },
+  {
     path: "/legal",
     name: "legal",
     component: () => import("./views/LegalInformation.vue"),
@@ -333,15 +340,25 @@ export async function loadCursorPage(
     const nextPage = await route.meta.load(
       cursorRoute as RouteLocationNormalized,
     );
+    if (
+      currentRouteState.value !== previousState ||
+      appRouter.currentRoute.value.fullPath !== route.fullPath
+    )
+      return;
     currentRouteState.value = {
       ...previousState,
       data: mergeCursorPages(previousState.data, nextPage),
     };
   } catch (error) {
-    setRouteLoadError(
-      route.fullPath,
-      error instanceof Error ? error.message : "Unable to load more items.",
-    );
+    if (
+      currentRouteState.value === previousState &&
+      appRouter.currentRoute.value.fullPath === route.fullPath
+    ) {
+      setRouteLoadError(
+        route.fullPath,
+        error instanceof Error ? error.message : "Unable to load more items.",
+      );
+    }
   } finally {
     navigationPending.value = false;
   }
@@ -385,7 +402,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       return { top: 0 };
     },
   });
-  const pendingRouteStates = new Map<string, RouteState>();
+  const pendingRouteStates = new WeakMap<RouteLocationNormalized, RouteState>();
 
   appRouter.beforeEach(async to => {
     navigationPending.value = true;
@@ -400,6 +417,19 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         return { name: "login", query: { prev: to.fullPath } };
       }
       if (to.meta.anonymousOnly && authenticated) return { name: "home" };
+
+      if (!to.meta.embed) {
+        const site = await lemmyApi.getSite().catch(() => undefined);
+        if (site?.state === "success") {
+          const localSite = site.data.site_view.local_site;
+          if (to.name !== "setup" && localSite.site_setup === false)
+            return { name: "setup" };
+          if (to.name === "setup" && site.data.admins?.length > 0)
+            return { name: "home" };
+          if (to.name === "signup" && localSite.registration_mode === "closed")
+            return { name: "home" };
+        }
+      }
 
       if (
         typeof to.query.cursor === "string" &&
@@ -421,13 +451,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       }
 
       let data = to.meta.load ? await to.meta.load(to) : undefined;
-      pendingRouteStates.set(to.fullPath, {
+      pendingRouteStates.set(to, {
         ...routeInput,
         fullPath: to.fullPath,
         data,
       });
     } catch (error) {
-      pendingRouteStates.set(to.fullPath, {
+      pendingRouteStates.set(to, {
         ...routeInput,
         fullPath: to.fullPath,
         loadError:
@@ -438,7 +468,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
 
   appRouter.afterEach((to, _from, failure) => {
     if (!failure) {
-      const routeState = pendingRouteStates.get(to.fullPath);
+      const routeState = pendingRouteStates.get(to);
       currentRouteState.value =
         routeState?.fullPath === to.fullPath
           ? routeState
@@ -448,7 +478,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
               query: { ...to.query },
             };
     }
-    pendingRouteStates.delete(to.fullPath);
+    pendingRouteStates.delete(to);
     navigationPending.value = false;
   });
 

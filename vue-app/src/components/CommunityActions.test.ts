@@ -108,6 +108,66 @@ describe("community report and purge actions", () => {
     router.options.history.destroy();
   });
 
+  it("blocks a community and updates the control from the response", async () => {
+    loginAs(false);
+    const block = vi.spyOn(lemmyApi, "blockCommunity").mockResolvedValue(
+      success({
+        community_view: { community_actions: { blocked_at: "2026-01-01" } },
+      }),
+    );
+    const { app, host, router } = await mount();
+    const button = Array.from(host.querySelectorAll("button")).find(item =>
+      item.textContent?.includes("Block community"),
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    await vi.waitFor(() =>
+      expect(block).toHaveBeenCalledWith({ community_id: 8, block: true }),
+    );
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Unblock community"),
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("lets administrators remove a community with a reason", async () => {
+    loginAs(true);
+    const remove = vi
+      .spyOn(lemmyApi, "removeCommunity")
+      .mockResolvedValue(
+        success({ community_view: { community: { removed: true } } }),
+      );
+    const { app, host, router } = await mount();
+    const button = Array.from(host.querySelectorAll("button")).find(
+      item => item.textContent?.trim() === "Remove",
+    );
+    button?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('input[aria-label="Reason"]')).not.toBeNull(),
+    );
+    const input = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Reason"]',
+    )!;
+    input.value = "Spam";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input
+      .closest("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(remove).toHaveBeenCalledWith({
+        community_id: 8,
+        removed: true,
+        reason: "Spam",
+      }),
+    );
+    await vi.waitFor(() => expect(host.textContent).toContain("Restore"));
+    app.unmount();
+    router.options.history.destroy();
+    community.community.removed = false;
+  });
+
   it("confirms admin purge and redirects after success", async () => {
     loginAs(true);
     const purge = vi

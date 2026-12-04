@@ -80,13 +80,13 @@
         <div class="targets">
           <RouterLink
             v-if="item.target_person"
-            :to="`/u/${item.target_person.name}`"
+            :to="objectPath('person', item.target_person)"
           >
             {{ item.target_person.display_name || item.target_person.name }}
           </RouterLink>
           <RouterLink
             v-if="item.target_community"
-            :to="`/c/${item.target_community.name}`"
+            :to="objectPath('community', item.target_community)"
           >
             {{ item.target_community.title }}
           </RouterLink>
@@ -128,6 +128,7 @@
 </template>
 
 <script setup lang="ts">
+import { objectPath } from "../services/objectPath";
 import { computed, ref } from "vue";
 import type { ModlogKindFilter, ModlogView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
@@ -203,8 +204,8 @@ function actionName(value: string) {
 function target(item: ModlogView) {
   if (item.target_post) return `/post/${item.target_post.id}`;
   if (item.target_comment) return `/comment/${item.target_comment.id}`;
-  if (item.target_community) return `/c/${item.target_community.name}`;
-  if (item.target_person) return `/u/${item.target_person.name}`;
+  if (item.target_community) return objectPath('community', item.target_community);
+  if (item.target_person) return objectPath('person', item.target_person);
   return undefined;
 }
 </script>
