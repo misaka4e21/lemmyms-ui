@@ -1,5 +1,6 @@
 const fs = require("fs");
 const lemmyjsclient = require("lemmy-js-client");
+const localTranslations = require("./local-translations.json");
 
 const translationDir = "lemmy-translations/frontend/";
 const outDir = "src/shared/translations/";
@@ -11,6 +12,7 @@ fs.readdir(translationDir, (_err, files) => {
       const json = JSON.parse(
         fs.readFileSync(translationDir + filename, "utf8"),
       );
+      Object.assign(json, localTranslations[lang] ?? {});
       let data = `export const ${lang} = {\n  translation: {`;
       for (const key in json) {
         if (key in json) {
@@ -41,7 +43,10 @@ fs.readFile(`${translationDir}${baseLanguage}.json`, "utf8", (_, fileStr) => {
   const optionRegex = /\{\{(.+?)\}\}/g;
   const optionMap = new Map();
 
-  const entries = Object.entries(JSON.parse(fileStr));
+  const entries = Object.entries({
+    ...JSON.parse(fileStr),
+    ...localTranslations[baseLanguage],
+  });
   for (const [key, val] of entries) {
     const options = [];
     for (

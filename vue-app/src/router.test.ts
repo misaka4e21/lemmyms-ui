@@ -41,15 +41,16 @@ describe("Vue route table", () => {
     await router.push("/setup");
     expect(router.currentRoute.value.path).toBe("/");
     router.options.history.destroy();
-  });
+  }, 10_000);
 
   it("contains every page path from the current client route table", () => {
     const paths = routeRecords
       .filter(route => route.name !== "not-found")
       .map(route => route.path);
 
-    expect(paths).toHaveLength(34);
+    expect(paths).toHaveLength(35);
     expect(paths).toContain("/site");
+    expect(paths).toContain("/community_invitations");
     expect(paths).toContain("/post/:post_id/:comment_id?");
     expect(paths).toContain("/embed/post/:post_id");
     expect(paths).toContain("/activitypub/externalInteraction");

@@ -34,6 +34,25 @@
             <ThemeToggle />
             <template v-if="myUser">
               <NotificationMenu :unread-count="unreadCount" />
+              <var-button
+                class="topbar-icon-button invitation-button"
+                type="default"
+                text
+                :title="t('community_invitations')"
+                :aria-label="t('community_invitations')"
+                round
+                @click="router.push('/community_invitations')"
+              >
+                <var-badge
+                  v-if="invitationCount > 0"
+                  class="invitation-count"
+                  :value="invitationCount"
+                  max-value="99"
+                >
+                  <var-icon aria-hidden="true" name="email-outline" />
+                </var-badge>
+                <var-icon v-else aria-hidden="true" name="email-outline" />
+              </var-button>
               <var-space align="center" size="mini">
                 <var-button type="default" text @click="
                   router.push(`/u/${myUser.local_user_view.person.name}`)
@@ -145,6 +164,11 @@ import {
 import { setSharedSiteSettings, sharedSiteSettings } from "./services/site";
 import { adultConsentRequired } from "./services/consent";
 import { applyTheme } from "./services/theme";
+import {
+  clearUnreadCounts,
+  refreshUnreadCounts,
+  unreadCounts,
+} from "./services/unread";
 
 const route = useRoute();
 const router = useRouter();
@@ -231,7 +255,10 @@ const routeTitle = computed(() => {
       return undefined;
   }
 });
-const unreadCount = ref(0);
+const unreadCount = computed(() => unreadCounts.value.notificationCount);
+const invitationCount = computed(
+  () => unreadCounts.value.communityInvitationCount,
+);
 const languageOptions = computed(() =>
   supportedLanguages.map(language => ({
     label: language.name,
@@ -320,6 +347,10 @@ const navigationOptions = computed<TreeMenuOption[]>(() => {
           t("profile", { defaultValue: "Profile" }),
         ),
         navigationItem("/notifications", t("notifications")),
+        navigationItem(
+          "/community_invitations",
+          t("community_invitations"),
+        ),
         navigationItem("/settings", t("settings")),
       ],
     });
@@ -450,12 +481,10 @@ async function loadShellData() {
       const savedTheme =
         localUser.theme === "browser" ? "system" : localUser.theme;
       if (savedTheme) applyTheme(savedTheme);
-      const counts = await lemmyApi.getUnreadCounts();
-      if (counts.state === "success")
-        unreadCount.value = counts.data.notification_count;
-    } else unreadCount.value = 0;
+      await refreshUnreadCounts().catch(() => undefined);
+    } else clearUnreadCounts();
   } catch {
-    unreadCount.value = 0;
+    /* Keep the previous counts when the account lookup fails. */
   }
 }
 
@@ -469,7 +498,7 @@ async function changeLanguage(value: string | number | Array<string | number>) {
 async function signOut() {
   await logout();
   postComposer.value = undefined;
-  unreadCount.value = 0;
+  clearUnreadCounts();
   await router.push("/");
 }
 

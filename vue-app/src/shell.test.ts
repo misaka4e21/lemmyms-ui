@@ -17,6 +17,7 @@ import { createLocalization } from "./services/localization";
 import { createAppRouter } from "./router";
 import { lemmyApi } from "./services/api";
 import { clearSession } from "./services/session";
+import { clearUnreadCounts } from "./services/unread";
 
 describe("responsive navigation shell", () => {
   afterEach(() => {
@@ -24,6 +25,7 @@ describe("responsive navigation shell", () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     clearSession();
+    clearUnreadCounts();
   });
 
   it("shows the authenticated profile and unread count from the backend session", async () => {
@@ -56,7 +58,7 @@ describe("responsive navigation shell", () => {
     } as never);
     vi.spyOn(lemmyApi, "getUnreadCounts").mockResolvedValue({
       state: "success",
-      data: { notification_count: 3 },
+      data: { notification_count: 3, community_invitation_count: 2 },
     } as never);
     const localization = await createLocalization("en");
     const router = createAppRouter();
@@ -84,10 +86,21 @@ describe("responsive navigation shell", () => {
       expect(host.querySelector(".unread-count")?.textContent).toBe("3"),
     );
     await vi.waitFor(() =>
+      expect(host.querySelector(".invitation-count")?.textContent).toBe("2"),
+    );
+    expect(host.querySelector(".invitation-button")).not.toBeNull();
+    clearUnreadCounts();
+    await vi.waitFor(() =>
+      expect(host.querySelector(".invitation-count")).toBeNull(),
+    );
+    await vi.waitFor(() =>
       expect(
         host.querySelector('a[href="/notifications"]')?.textContent,
       ).toContain("通知"),
     );
+    expect(
+      host.querySelector('a[href="/community_invitations"]'),
+    ).not.toBeNull();
     expect(document.documentElement.dataset.theme).toBe("dark");
     app.unmount();
     router.options.history.destroy();
@@ -136,6 +149,7 @@ describe("responsive navigation shell", () => {
     expect(host.querySelector("button.account-link")?.textContent).toContain(
       "Login",
     );
+    expect(host.querySelector(".invitation-button")).toBeNull();
     expect(host.querySelector(".main-content-frame")).not.toBeNull();
     expect(document.activeElement).toBe(dialog?.querySelector("a"));
 

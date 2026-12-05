@@ -24,6 +24,7 @@ import {
   loadRegistrationApplications,
   loadPostEmbed,
   loadAdminSettings,
+  loadCommunityInvitations,
 } from "./routeLoaders";
 
 const router = createRouter({
@@ -55,9 +56,112 @@ function success<T>(data: T) {
   return { state: "success", data } as never;
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("route data loaders", () => {
+  it("loads pending community invitations with community and issuer names", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            invitations: [
+              {
+                id: 1,
+                community_id: 5,
+                recipient_id: 2,
+                issuer_id: 9,
+                status: "pending",
+                published_at: "2026-12-05T00:00:00Z",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    vi.spyOn(lemmyApi, "getCommunity").mockResolvedValue(
+      success({
+        community_view: {
+          community: { id: 5, name: "news", title: "News" },
+        },
+      }),
+    );
+    vi.spyOn(lemmyApi, "getPersonDetails").mockResolvedValue(
+      success({
+        person_view: {
+          person: { id: 9, name: "mod", display_name: "Mod" },
+        },
+      }),
+    );
+
+    await expect(loadCommunityInvitations()).resolves.toEqual({
+      invitations: [
+        expect.objectContaining({
+          id: 1,
+          communityName: "News",
+          issuerName: "Mod",
+        }),
+      ],
+    });
+  });
+
+  it("uses fallback labels when invitation names cannot be resolved", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            invitations: [
+              {
+                id: 2,
+                community_id: 5,
+                recipient_id: 2,
+                issuer_id: 9,
+                status: "pending",
+                published_at: "2026-12-05T00:00:00Z",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+    vi.spyOn(lemmyApi, "getCommunity").mockResolvedValue({
+      state: "failed",
+    } as never);
+    vi.spyOn(lemmyApi, "getPersonDetails").mockResolvedValue({
+      state: "failed",
+    } as never);
+
+    await expect(loadCommunityInvitations()).resolves.toEqual({
+      invitations: [
+        expect.objectContaining({
+          communityName: "#5",
+          issuerName: undefined,
+        }),
+      ],
+    });
+  });
+
+  it("returns an empty invitation list", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ invitations: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    await expect(loadCommunityInvitations()).resolves.toEqual({
+      invitations: [],
+    });
+  });
+
   it("uses the account or site default post sort on the home feed", async () => {
     vi.spyOn(lemmyApi, "getSite").mockResolvedValue(
       success({ site_view: { local_site: { default_post_sort_type: "hot" } } }),

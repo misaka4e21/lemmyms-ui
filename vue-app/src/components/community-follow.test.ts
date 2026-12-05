@@ -18,7 +18,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function mountFollowButton() {
+async function mountFollowButton(
+  options: { join_policy?: string; follow_state?: string } = {},
+) {
   const localization = await createLocalization("en");
   const router = createRouter({
     history: createMemoryHistory(),
@@ -35,8 +37,10 @@ async function mountFollowButton() {
   document.body.append(host);
   const app = createApp(CommunityFollowButton, {
     community: {
-      community: { id: 42 },
-      community_actions: { follow_state: "not_following" },
+      community: { id: 42, join_policy: options.join_policy },
+      community_actions: {
+        follow_state: options.follow_state ?? "not_following",
+      },
     },
   } as never);
   app.component("var-button", Button);
@@ -82,5 +86,50 @@ describe("community follow permissions", () => {
     );
     expect(router.currentRoute.value.query.prev).toBe("/c/example?sort=new");
     expect(follow).not.toHaveBeenCalled();
+  });
+
+  it("disables joining when self-service joining is closed", async () => {
+    const { host } = await mountFollowButton({ join_policy: "closed" });
+    const button = host.querySelector<HTMLButtonElement>("button");
+    expect(button?.disabled).toBe(true);
+    expect(button?.textContent).toContain("Self-service closed");
+  });
+
+  it("shows the pending state after an approval request", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("{}", { status: 200 })),
+    );
+    vi.spyOn(lemmyApi, "followCommunity").mockResolvedValue({
+      state: "success",
+      data: {
+        community_view: { community_actions: { follow_state: "pending" } },
+      },
+    } as never);
+    const { host } = await mountFollowButton({ join_policy: "approval" });
+    host.querySelector("button")?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Pending"));
+  });
+
+  it("lets an accepted member leave a closed community", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("{}", { status: 200 })),
+    );
+    const follow = vi.spyOn(lemmyApi, "followCommunity").mockResolvedValue({
+      state: "success",
+      data: { community_view: { community_actions: {} } },
+    } as never);
+    const { host } = await mountFollowButton({
+      join_policy: "closed",
+      follow_state: "accepted",
+    });
+    const button = host.querySelector<HTMLButtonElement>("button");
+    expect(button?.disabled).toBe(false);
+    expect(button?.textContent).toContain("Unsubscribe");
+    button?.click();
+    await vi.waitFor(() =>
+      expect(follow).toHaveBeenCalledWith({ community_id: 42, follow: false }),
+    );
   });
 });

@@ -51,19 +51,7 @@
             t("nsfw", { defaultValue: "Content warning" })
           }}</label
         >
-        <LocalizedSelect
-          v-model="visibility"
-          :label="t('community_visibility', { defaultValue: 'Visibility' })"
-          :options="visibilityOptions"
-        />
-        <p class="visibility-description">{{ visibilityDescription }}</p>
-        <p
-          v-if="requiresApprovedFollow"
-          class="visibility-warning"
-          role="status"
-        >
-          {{ t("private_community_sidebar_warning") }}
-        </p>
+        <CommunityPolicyFields :model-value="policy" />
         <label class="check"
           ><var-checkbox v-model="restricted" />{{
             t("posting_restricted_to_mods", {
@@ -113,6 +101,10 @@
       v-if="community?.can_mod && data?.community"
       :community="data.community"
     />
+    <CommunityInviteForm
+      v-if="community?.can_mod && community.community.local"
+      :community-id="community.community.id"
+    />
     <SpacedVarCard v-if="community?.can_mod" class="followers-card">
       <template #title>{{
         t("followers", { defaultValue: "Followers" })
@@ -142,9 +134,9 @@
 
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type {
-  CommunityVisibility,
+  EditCommunity,
   GetCommunityResponse,
   GetSiteResponse,
   PagedResponse,
@@ -156,15 +148,21 @@ import ImageUploadPicker from "../components/ImageUploadPicker.vue";
 import CursorPagination from "../components/CursorPagination.vue";
 import CommunityModeratorManagement from "../components/CommunityModeratorManagement.vue";
 import CommunityTagManagement from "../components/CommunityTagManagement.vue";
+import CommunityInviteForm from "../components/CommunityInviteForm.vue";
 import type { ImageUploadFile } from "../components/image-upload";
 import LocalizedButton from "../components/LocalizedButton.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import DiscussionLanguageSelect from "../components/DiscussionLanguageSelect.vue";
+import CommunityPolicyFields from "../components/CommunityPolicyFields.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
-import { COMMUNITY_VISIBILITY_OPTIONS } from "../../../src/shared/utils/community-visibility";
+import {
+  communityPolicy,
+  defaultCommunityPolicy,
+  type CommunityMutationWithPolicy,
+} from "../services/communityPolicy";
 import { confirmWithVarlet } from "../services/confirmation";
 
 type CommunitySettingsData = {
@@ -186,7 +184,7 @@ const iconFiles = ref<ImageUploadFile[]>([]);
 const bannerFiles = ref<ImageUploadFile[]>([]);
 const iconRemoved = ref(false);
 const bannerRemoved = ref(false);
-const visibility = ref<CommunityVisibility>("public");
+const policy = reactive(defaultCommunityPolicy());
 const voteSettings = ref({
   post_upvotes: "all",
   post_downvotes: "all",
@@ -210,23 +208,6 @@ const languageOptions = computed(
       label: language.name,
     })) ?? [],
 );
-const visibilityOptions = computed(() =>
-  COMMUNITY_VISIBILITY_OPTIONS.map(option => ({
-    value: option.value,
-    label: t(option.i18n),
-  })),
-);
-const visibilityDescription = computed(() => {
-  const option = COMMUNITY_VISIBILITY_OPTIONS.find(
-    choice => choice.value === visibility.value,
-  );
-  return option ? t(option.descriptionI18n) : "";
-});
-const requiresApprovedFollow = computed(
-  () =>
-    visibility.value === "private" ||
-    visibility.value === "home_hidden_followers",
-);
 const busy = ref(false);
 const failed = ref(false);
 const message = ref("");
@@ -240,7 +221,7 @@ watch(
     sidebar.value = current.community.sidebar ?? "";
     nsfw.value = current.community.nsfw;
     restricted.value = current.community.posting_restricted_to_mods;
-    visibility.value = current.community.visibility;
+    Object.assign(policy, communityPolicy(current.community));
     voteSettings.value = {
       post_upvotes: current.community.post_upvotes,
       post_downvotes: current.community.post_downvotes,
@@ -260,17 +241,18 @@ async function save() {
   failed.value = false;
   message.value = "";
   try {
-    const response = await lemmyApi.editCommunity({
+    const request = {
       community_id: community.value.community.id,
       title: title.value,
       summary: summary.value,
       sidebar: sidebar.value,
       nsfw: nsfw.value,
       posting_restricted_to_mods: restricted.value,
-      visibility: visibility.value,
+      policy: { ...policy },
       discussion_languages: discussionLanguages.value,
       ...voteSettings.value,
-    });
+    } as CommunityMutationWithPolicy<EditCommunity>;
+    const response = await lemmyApi.editCommunity(request);
     if (response.state !== "success") throw requestError(response);
     if (iconRemoved.value) {
       const removed = await lemmyApi.deleteCommunityIcon({
@@ -312,8 +294,10 @@ async function save() {
       response.data.community_view.community.summary;
     community.value.community.sidebar =
       response.data.community_view.community.sidebar;
-    community.value.community.visibility =
-      response.data.community_view.community.visibility;
+    Object.assign(
+      policy,
+      communityPolicy(response.data.community_view.community),
+    );
     community.value.community.posting_restricted_to_mods =
       response.data.community_view.community.posting_restricted_to_mods;
     discussionLanguages.value = [...discussionLanguages.value];
@@ -395,17 +379,6 @@ async function toggleDeleted() {
   gap: 1.25rem;
 }
 
-.visibility-description {
-  margin: -0.5rem 0 0;
-  color: var(--color-on-surface-variant);
-  font-size: 0.875rem;
-}
-
-.visibility-warning {
-  margin: -0.5rem 0 0;
-  color: var(--color-danger, #b00020);
-  font-size: 0.875rem;
-}
 .field {
   display: grid;
   gap: 0.5rem;

@@ -13,6 +13,7 @@ import type {
 import { lemmyApi, requestError } from "./api";
 import { loadCurrentUser } from "./session";
 import { durationSeconds } from "./timeRange";
+import { listCommunityInvitations } from "./communityInvitations";
 
 const commentTreeMaxDepth = 8;
 
@@ -317,6 +318,33 @@ export async function loadPendingFollows(route: RouteLocationNormalized) {
       limit: 20,
     }),
   );
+}
+
+export async function loadCommunityInvitations() {
+  const response = await listCommunityInvitations();
+  const invitations = await Promise.all(
+    response.invitations.map(async invitation => {
+      const [community, issuer] = await Promise.all([
+        dataOf(lemmyApi.getCommunity({ id: invitation.community_id }))
+          .then(result => result.community_view.community)
+          .catch(() => undefined),
+        invitation.issuer_id
+          ? dataOf(
+              lemmyApi.getPersonDetails({ person_id: invitation.issuer_id }),
+            )
+              .then(result => result.person_view.person)
+              .catch(() => undefined)
+          : Promise.resolve(undefined),
+      ]);
+      return {
+        ...invitation,
+        communityName:
+          community?.title || community?.name || `#${invitation.community_id}`,
+        issuerName: issuer?.display_name || issuer?.name || undefined,
+      };
+    }),
+  );
+  return { invitations };
 }
 
 export async function loadReports(route: RouteLocationNormalized) {

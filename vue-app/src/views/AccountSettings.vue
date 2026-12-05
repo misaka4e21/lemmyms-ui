@@ -182,6 +182,16 @@
             @update:model-value="setSetting('low_bandwidth_mode', $event)"
           />
           <LocalizedSelect
+            :label="t('community_invitation_preference')"
+            :model-value="
+              form.community_invitation_preference ?? 'invitation_only'
+            "
+            :options="invitationPreferenceOptions"
+            @update:model-value="
+              setSetting('community_invitation_preference', $event)
+            "
+          />
+          <LocalizedSelect
             :label="t('show_downvotes', { defaultValue: 'Downvote display' })"
             :model-value="form.show_downvotes ?? 'show'"
             :options="downvoteOptions"
@@ -351,12 +361,19 @@ import {
 import { applyTheme, legacyThemeNames } from "../services/theme";
 
 type AccountSettingsData = { myUser: MyUserInfo; allLanguages: Language[] };
+type CommunityInvitationPreference =
+  | "allow_additions"
+  | "invitation_only"
+  | "reject_all";
+type AccountSettingsForm = SaveUserSettings & {
+  community_invitation_preference?: CommunityInvitationPreference;
+};
 const { data } = useRouteData<AccountSettingsData>();
 const myUser = computed(() => data.value?.myUser);
 const { t, localization } = useLocalization();
 const router = useRouter();
 const activeTab = ref("profile");
-const form = reactive<SaveUserSettings>({});
+const form = reactive<AccountSettingsForm>({});
 const avatarPreview = ref("");
 const bannerPreview = ref("");
 const keywordText = ref("");
@@ -399,6 +416,9 @@ watch(
     const user = value?.myUser.local_user_view.local_user;
     const person = value?.myUser.local_user_view.person;
     if (!user || !person) return;
+    const userWithPreference = user as typeof user & {
+      community_invitation_preference?: CommunityInvitationPreference;
+    };
     Object.assign(form, {
       display_name: person.display_name ?? "",
       email: user.email ?? "",
@@ -418,6 +438,9 @@ watch(
       show_avatars: user.show_avatars,
       show_media: user.show_media,
       low_bandwidth_mode: user.low_bandwidth_mode,
+      community_invitation_preference:
+        userWithPreference.community_invitation_preference ??
+        "invitation_only",
       show_read_posts: user.show_read_posts,
       show_bot_accounts: user.show_bot_accounts,
       send_notifications_to_email: user.send_notifications_to_email,
@@ -491,6 +514,14 @@ const bandwidthOptions = ["auto", "never", "always"].map(value => ({
   label: t(value, { defaultValue: value }),
   value,
 }));
+const invitationPreferenceOptions = computed(() => [
+  {
+    label: t("community_invitation_allow_additions"),
+    value: "allow_additions",
+  },
+  { label: t("community_invitation_only"), value: "invitation_only" },
+  { label: t("community_invitation_reject_all"), value: "reject_all" },
+]);
 const downvoteOptions = ["show", "show_for_others", "hide"].map(value => ({
   label: t(value, { defaultValue: value.replaceAll("_", " ") }),
   value,
@@ -529,7 +560,7 @@ const preferenceToggles = computed(() =>
 );
 
 function setSetting(
-  key: keyof SaveUserSettings,
+  key: keyof AccountSettingsForm,
   value: string | number | Array<string | number>,
 ) {
   (form as Record<string, unknown>)[key] = value;

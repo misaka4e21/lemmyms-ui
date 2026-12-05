@@ -147,4 +147,109 @@ describe("community feed", () => {
     app.unmount();
     router.options.history.destroy();
   });
+
+  it("keeps a public community with approval joining visible and shows feed hiding", async () => {
+    const data = {
+      community: {
+        community_view: {
+          can_mod: false,
+          community: {
+            id: 1,
+            name: "news",
+            title: "News",
+            access_policy: "public",
+            require_login: false,
+            federated: true,
+            directory_visible: true,
+            hide_from_aggregate_feeds: true,
+            join_policy: "approval",
+          },
+          community_actions: {},
+          tags: [],
+        },
+      },
+      posts: { items: [] },
+    };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/c/:name",
+          component: Community,
+          meta: { routeData: { data } },
+        },
+      ],
+    });
+    await router.push("/c/news");
+    await router.isReady();
+    const app = createApp(Community);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+
+    expect(host.querySelector("form.filters")).not.toBeNull();
+    expect(host.textContent).toContain("Public");
+    expect(host.textContent).toContain("Approval required");
+    expect(host.textContent).toContain(
+      "Posts from this community do not appear in the All or Local feeds.",
+    );
+    expect(host.textContent).not.toContain("This community is private");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("hides content and shows private guidance without an accepted follow", async () => {
+    const data = {
+      community: {
+        community_view: {
+          can_mod: false,
+          community: {
+            id: 1,
+            name: "news",
+            title: "News",
+            access_policy: "private",
+            require_login: false,
+            federated: true,
+            directory_visible: true,
+            hide_from_aggregate_feeds: false,
+            join_policy: "approval",
+          },
+          community_actions: {},
+          tags: [],
+        },
+      },
+      posts: { items: [] },
+    };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/c/:name",
+          component: Community,
+          meta: { routeData: { data } },
+        },
+      ],
+    });
+    await router.push("/c/news");
+    await router.isReady();
+    const app = createApp(Community);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+
+    expect(host.querySelector("form.filters")).toBeNull();
+    expect(host.textContent).toContain(
+      "You don't have permission to view this community.",
+    );
+    expect(host.textContent).toContain("This community is private");
+    expect(host.textContent).toContain("sidebar of private communities");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
 });

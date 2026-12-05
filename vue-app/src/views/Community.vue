@@ -65,12 +65,55 @@
     <p v-if="community.community_actions?.received_ban_at" role="alert">
       {{ t("banned_from_community_blurb").replace(/<\/?\d+>/g, "") }}
     </p>
-    <p v-if="community.community.visibility">
-      {{ t("community_visibility") }}:
-      {{ t(`community_visibility_${community.community.visibility}`) }}
+    <dl class="policy-summary" :aria-label="t('community_policy')">
+      <div>
+        <dt>{{ t("community_access_policy") }}</dt>
+        <dd>{{ t(`community_visibility_${policy.access_policy}`) }}</dd>
+      </div>
+      <div>
+        <dt>{{ t("community_join_policy") }}</dt>
+        <dd>{{ t(`community_join_${policy.join_policy}`) }}</dd>
+      </div>
+      <div>
+        <dt>{{ t("community_require_login") }}</dt>
+        <dd>{{ t(policy.require_login ? "yes" : "no") }}</dd>
+      </div>
+      <div>
+        <dt>{{ t("community_allow_federation") }}</dt>
+        <dd>{{ t(policy.federated ? "yes" : "no") }}</dd>
+      </div>
+      <div>
+        <dt>{{ t("community_directory_visible") }}</dt>
+        <dd>{{ t(policy.directory_visible ? "yes" : "no") }}</dd>
+      </div>
+      <div>
+        <dt>{{ t("community_hide_all_aggregate_feeds") }}</dt>
+        <dd>{{ t(policy.hide_from_aggregate_feeds ? "yes" : "no") }}</dd>
+      </div>
+    </dl>
+    <p class="policy-description">
+      {{ t(`community_visibility_${policy.access_policy}_desc`) }}
     </p>
-    <p v-if="community.community.visibility">
-      {{ t(`community_visibility_${community.community.visibility}_desc`) }}
+    <p class="policy-description">
+      {{ t(`community_join_${policy.join_policy}_desc`) }}
+    </p>
+    <p v-if="policy.hide_from_aggregate_feeds" class="policy-description">
+      {{ t("community_hidden_from_feeds_note") }}
+    </p>
+    <p
+      v-if="policy.access_policy === 'private'"
+      class="policy-warning"
+      role="status"
+    >
+      {{ t("private_community_sidebar_warning") }}
+    </p>
+    <p
+      v-for="warning in policyWarnings"
+      :key="warning"
+      class="policy-warning"
+      role="alert"
+    >
+      {{ t(warning) }}
     </p>
     <form v-if="canView" class="filters" @submit.prevent="searchCommunity">
       <var-input
@@ -82,6 +125,10 @@
         t("search")
       }}</var-button>
     </form>
+    <SpacedVarCard v-if="!canView" class="private-community-message">
+      <h2>{{ t("community_visibility_private") }}</h2>
+      <p>{{ t("cant_view_private_community_message") }}</p>
+    </SpacedVarCard>
     <SpacedVarCard
       v-if="community.community.summary || community.community.sidebar"
       class="community-description"
@@ -118,6 +165,7 @@
         >{{ mod.moderator.display_name || mod.moderator.name }}</var-link
       >
     </section>
+    <template v-if="canView">
     <div class="filters">
       <label
         >{{ t("type", { defaultValue: "Content" })
@@ -252,6 +300,7 @@
         :empty-text="t('no_comments', { defaultValue: 'No comments found.' })"
       />
     </CursorPagination>
+    </template>
   </section>
   <SpacedVarCard v-else
     ><h1>
@@ -285,6 +334,10 @@ import { useRouteData } from "../composables/useRouteData";
 import { usePostListingMode } from "../composables/usePostListingMode";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import TimeRangeFilter from "../components/TimeRangeFilter.vue";
+import {
+  communityPolicy,
+  communityPolicyWarnings,
+} from "../services/communityPolicy";
 
 type CommunityPageData = {
   community: GetCommunityResponse;
@@ -310,12 +363,17 @@ watch(
 const community = computed<CommunityView | undefined>(
   () => updatedCommunity.value ?? data.value?.community.community_view,
 );
-const canView = computed(
-  () =>
-    community.value?.community.visibility !== "private" ||
-    community.value?.community_actions?.follow_state === "accepted" ||
-    community.value?.can_mod === true,
-);
+const policy = computed(() => communityPolicy(community.value?.community));
+const policyWarnings = computed(() => communityPolicyWarnings(policy.value));
+const canView = computed(() => {
+  const view = community.value;
+  if (!view) return false;
+  return (
+    policy.value.access_policy !== "private" ||
+    view.community_actions?.follow_state === "accepted" ||
+    view.can_mod === true
+  );
+});
 const canPost = computed(() => {
   const view = community.value;
   const user = data.value?.myUser;
@@ -458,6 +516,36 @@ h1 {
 .community-stats :deep(.var-card__content) {
   display: grid;
   gap: 0.25rem;
+}
+.policy-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem 1rem;
+  margin: 0;
+}
+.policy-summary div {
+  display: grid;
+  gap: 0.15rem;
+}
+.policy-summary dt {
+  color: var(--color-on-surface-variant);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+.policy-summary dd {
+  margin: 0;
+}
+.policy-description,
+.policy-warning {
+  margin: 0;
+  color: var(--color-on-surface-variant);
+  font-size: 0.875rem;
+}
+.policy-warning {
+  color: var(--color-danger, #b00020);
+}
+.private-community-message {
+  --card-padding: 1rem;
 }
 .filters {
   display: flex;

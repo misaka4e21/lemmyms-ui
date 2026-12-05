@@ -26,6 +26,7 @@ import {
   loadMultiCommunity,
   loadMultiCommunitySettings,
   loadPendingFollows,
+  loadCommunityInvitations,
   loadSearch,
   loadPostDiscussion,
   loadExternalInteraction,
@@ -203,6 +204,12 @@ export const routeRecords: RouteRecordRaw[] = [
     name: "pending-follows",
     component: () => import("./views/PendingFollows.vue"),
     meta: { requiresAuth: true, load: loadPendingFollows },
+  },
+  {
+    path: "/community_invitations",
+    name: "community-invitations",
+    component: () => import("./views/CommunityInvitations.vue"),
+    meta: { requiresAuth: true, load: loadCommunityInvitations },
   },
   {
     path: "/search",

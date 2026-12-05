@@ -35,19 +35,10 @@
             t("nsfw", { defaultValue: "Content warning" })
           }}</label
         >
-        <LocalizedSelect
-          v-model="visibility"
-          :label="t('community_visibility', { defaultValue: 'Visibility' })"
-          :options="visibilityOptions"
+        <CommunityPolicyFields
+          :model-value="policy"
+          :disable-federation="!federationEnabled"
         />
-        <p class="visibility-description">{{ visibilityDescription }}</p>
-        <p
-          v-if="requiresApprovedFollow"
-          class="visibility-warning"
-          role="status"
-        >
-          {{ t("private_community_sidebar_warning") }}
-        </p>
         <label class="check"
           ><var-checkbox v-model="restricted" />{{
             t("only_mods_can_post_in_community", {
@@ -97,7 +88,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import type {
-  CommunityVisibility,
+  CreateCommunity,
   GetSiteResponse,
   VoteSettings,
 } from "lemmy-js-client";
@@ -108,10 +99,14 @@ import LocalizedButton from "../components/LocalizedButton.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import DiscussionLanguageSelect from "../components/DiscussionLanguageSelect.vue";
+import CommunityPolicyFields from "../components/CommunityPolicyFields.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
-import { COMMUNITY_VISIBILITY_OPTIONS } from "../../../src/shared/utils/community-visibility";
+import {
+  defaultCommunityPolicy,
+  type CommunityMutationWithPolicy,
+} from "../services/communityPolicy";
 
 const router = useRouter();
 const { t } = useLocalization();
@@ -127,7 +122,6 @@ const title = ref("");
 const summary = ref("");
 const sidebar = ref("");
 const nsfw = ref(false);
-const visibility = ref<CommunityVisibility>("public");
 const restricted = ref(false);
 const discussionLanguages = ref<number[]>([]);
 const voteSettings = reactive<
@@ -149,29 +143,16 @@ const votes = [
 ] as const;
 const voteOptions: VoteSettings[] = ["all", "local", "subscribed", "disable"];
 const localSite = computed(() => data.value?.site_view.local_site);
+const federationEnabled = computed(
+  () => localSite.value?.federation_enabled !== false,
+);
+const policy = reactive(defaultCommunityPolicy(federationEnabled.value));
 const languageOptions = computed(
   () =>
     data.value?.all_languages.map(language => ({
       value: language.id,
       label: language.name,
     })) ?? [],
-);
-const visibilityOptions = computed(() =>
-  COMMUNITY_VISIBILITY_OPTIONS.map(option => ({
-    value: option.value,
-    label: t(option.i18n),
-  })),
-);
-const visibilityDescription = computed(() => {
-  const option = COMMUNITY_VISIBILITY_OPTIONS.find(
-    choice => choice.value === visibility.value,
-  );
-  return option ? t(option.descriptionI18n) : "";
-});
-const requiresApprovedFollow = computed(
-  () =>
-    visibility.value === "private" ||
-    visibility.value === "home_hidden_followers",
 );
 if (localSite.value) {
   voteSettings.post_upvotes = localSite.value.default_post_upvotes;
@@ -189,17 +170,18 @@ async function submit() {
   error.value = "";
   try {
     if (!createdCommunityId.value) {
-      const response = await lemmyApi.createCommunity({
+      const request = {
         name: name.value.trim(),
         title: title.value.trim() || undefined,
         summary: summary.value || undefined,
         sidebar: sidebar.value || undefined,
         nsfw: nsfw.value,
         posting_restricted_to_mods: restricted.value,
-        visibility: visibility.value,
+        policy: { ...policy },
         discussion_languages: discussionLanguages.value,
         ...voteSettings,
-      });
+      } as CommunityMutationWithPolicy<CreateCommunity>;
+      const response = await lemmyApi.createCommunity(request);
       if (response.state !== "success") throw requestError(response);
       createdCommunityId.value = response.data.community_view.community.id;
       createdCommunityName.value = response.data.community_view.community.name;
@@ -252,18 +234,6 @@ async function submit() {
 .form-content {
   display: grid;
   gap: 1.25rem;
-}
-
-.visibility-description {
-  margin: -0.5rem 0 0;
-  color: var(--color-on-surface-variant);
-  font-size: 0.875rem;
-}
-
-.visibility-warning {
-  margin: -0.5rem 0 0;
-  color: var(--color-danger, #b00020);
-  font-size: 0.875rem;
 }
 
 .field {
