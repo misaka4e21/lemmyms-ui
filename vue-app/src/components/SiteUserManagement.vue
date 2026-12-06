@@ -106,7 +106,7 @@
                   params: { person_id: user.person.id },
                 }"
               >
-                {{ user.person.display_name || user.person.name }}
+                {{ user.person.name }}
               </RouterLink>
               <span v-if="user.banned" class="status-badge">
                 {{ t("banned", { defaultValue: "Banned" }) }}
