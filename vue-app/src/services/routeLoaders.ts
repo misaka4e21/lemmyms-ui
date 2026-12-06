@@ -8,9 +8,10 @@ import type {
   CommentSortType,
   SearchType,
   MultiCommunitySortType,
+  LocalUserView,
 } from "lemmy-js-client";
 
-import { lemmyApi, requestError } from "./api";
+import { apiFetch, lemmyApi, requestError } from "./api";
 import { loadCurrentUser } from "./session";
 import { durationSeconds } from "./timeRange";
 import { listCommunityInvitations } from "./communityInvitations";
@@ -418,6 +419,21 @@ export async function loadAdminSettings() {
     dataOf(lemmyApi.listCustomEmojis({})).catch(() => undefined),
   ]);
   return { site, myUser, instances, emojis };
+}
+
+export async function loadAdminUser(route: RouteLocationNormalized) {
+  const personId = Number(route.params.person_id);
+  if (!Number.isFinite(personId)) throw new Error("Invalid account id.");
+
+  const myUser = await loadCurrentUser();
+  if (!myUser?.local_user_view.local_user.admin) {
+    return { myUser, user: undefined };
+  }
+
+  const user = await apiFetch<LocalUserView>(
+    `/api/v4/admin/users/${encodeURIComponent(String(personId))}`,
+  );
+  return { myUser, user };
 }
 
 export async function loadSearch(route: RouteLocationNormalized) {

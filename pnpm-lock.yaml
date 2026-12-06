@@ -163,7 +163,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  lemmy-js-client@1.0.0-low-bandwidth-mode.2: 8b1c8ccd42638053bff42f941c760151b7becbe90d3e086b1adef9a67664532b
+  lemmy-js-client@1.0.0-low-bandwidth-mode.2: d203dae21bcb7a730c92ba37dc9198bc594d59488cff462b443507971991325c
 
 importers:
 
@@ -285,7 +285,7 @@ importers:
         version: 4.0.0
       lemmy-js-client:
         specifier: 1.0.0-low-bandwidth-mode.2
-        version: 1.0.0-low-bandwidth-mode.2(patch_hash=8b1c8ccd42638053bff42f941c760151b7becbe90d3e086b1adef9a67664532b)(supports-color@8.1.1)
+        version: 1.0.0-low-bandwidth-mode.2(patch_hash=d203dae21bcb7a730c92ba37dc9198bc594d59488cff462b443507971991325c)(supports-color@8.1.1)
       markdown-it:
         specifier: ^14.3.3
         version: 14.3.3
@@ -10904,7 +10904,7 @@ snapshots:
 
   leac@0.7.0: {}
 
-  lemmy-js-client@1.0.0-low-bandwidth-mode.2(patch_hash=8b1c8ccd42638053bff42f941c760151b7becbe90d3e086b1adef9a67664532b)(supports-color@8.1.1):
+  lemmy-js-client@1.0.0-low-bandwidth-mode.2(patch_hash=d203dae21bcb7a730c92ba37dc9198bc594d59488cff462b443507971991325c)(supports-color@8.1.1):
     dependencies:
       '@tsoa/runtime': 6.6.0(supports-color@8.1.1)
     transitivePeerDependencies:

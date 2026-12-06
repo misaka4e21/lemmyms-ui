@@ -4,6 +4,10 @@ import {
   _ButtonComponent as Button,
   _CardComponent as Card,
   _InputComponent as Input,
+  _IconComponent as Icon,
+  _OptionComponent as Option,
+  _SelectComponent as Select,
+  _SpaceComponent as Space,
   _UploaderComponent as Uploader,
 } from "@varlet/ui";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -241,6 +245,9 @@ describe("site administration settings", () => {
 
     expect(host.querySelector("#site-settings")).not.toBeNull();
     expect(host.querySelector("#rate-limits")).not.toBeNull();
+    expect(host.querySelector("#instance-policy")).not.toBeNull();
+    expect(host.querySelector("#custom-emojis")).not.toBeNull();
+    expect(host.querySelector("#oauth-providers")).not.toBeNull();
     const siteForm = host.querySelector<HTMLFormElement>("#site-settings form");
     const rateLimitForm =
       host.querySelector<HTMLFormElement>("#rate-limits form");
@@ -398,6 +405,78 @@ describe("site administration settings", () => {
     );
     expect(host.querySelector("#site-settings")).toBeNull();
     expect(host.querySelector("#oauth-providers")).toBeNull();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("opens the users tab from the query string", async () => {
+    vi.spyOn(lemmyApi, "adminListUsers").mockResolvedValue(
+      success({ items: [] }),
+    );
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/admin",
+          component: AdminSettings,
+          meta: {
+            routeData: {
+              params: {},
+              query: {},
+              data: {
+                site: {
+                  site_view: {
+                    site: {},
+                    local_site: {},
+                    local_site_rate_limit: {},
+                  },
+                  admin_oauth_providers: [],
+                  blocked_urls: [],
+                  admins: [],
+                },
+                myUser: {
+                  local_user_view: {
+                    person: { id: 1 },
+                    local_user: { admin: true },
+                  },
+                },
+                instances: { items: [] },
+                emojis: { custom_emojis: [] },
+              },
+            },
+          },
+        },
+      ],
+    });
+    await router.push("/admin?tab=users");
+    const app = createApp(AdminSettings);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-icon", Icon);
+    app.component("var-input", Input);
+    app.component("var-option", Option);
+    app.component("var-select", Select);
+    app.component("var-space", Space);
+    app.component("var-uploader", Uploader);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+
+    expect(
+      host
+        .querySelector("#site-settings")
+        ?.closest(".settings-tab-panel")
+        ?.getAttribute("style"),
+    ).toContain("display: none");
+    expect(
+      host
+        .querySelector(".site-user-management")
+        ?.closest(".settings-tab-panel")
+        ?.getAttribute("style") ?? "",
+    ).not.toContain("display: none");
+
     app.unmount();
     router.options.history.destroy();
   });

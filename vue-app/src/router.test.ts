@@ -48,13 +48,48 @@ describe("Vue route table", () => {
       .filter(route => route.name !== "not-found")
       .map(route => route.path);
 
-    expect(paths).toHaveLength(35);
+    expect(paths).toHaveLength(36);
     expect(paths).toContain("/site");
     expect(paths).toContain("/community_invitations");
     expect(paths).toContain("/post/:post_id/:comment_id?");
     expect(paths).toContain("/embed/post/:post_id");
     expect(paths).toContain("/activitypub/externalInteraction");
     expect(paths).toContain("/oauth/callback");
+    expect(paths).toContain("/admin/users/:person_id");
+  });
+
+  it("resolves the administrator user detail route and runs its loader", async () => {
+    const detailRoute = routeRecords.find(route => route.name === "admin-user");
+    if (!detailRoute) throw new Error("Admin user route is missing");
+    const originalMeta = detailRoute.meta;
+    const loader = vi.fn().mockResolvedValue({ user: { person: { id: 11 } } });
+    detailRoute.meta = { ...detailRoute.meta, load: loader };
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: {
+        site_view: {
+          local_site: { site_setup: true },
+        },
+        admins: [{}],
+      },
+    } as never);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("", { status: 200 })),
+    );
+    const router = createAppRouter(createWebHistory());
+    try {
+      await router.push("/admin/users/11");
+      expect(router.currentRoute.value.name).toBe("admin-user");
+      expect(router.currentRoute.value.params.person_id).toBe("11");
+      expect(loader).toHaveBeenCalledOnce();
+      expect(currentRouteState.value).toMatchObject({
+        data: { user: { person: { id: 11 } } },
+      });
+    } finally {
+      detailRoute.meta = originalMeta;
+      router.options.history.destroy();
+    }
   });
 
   it("renders direct and parameterized URLs, and follows browser back navigation", async () => {

@@ -42,6 +42,7 @@ import {
   loadRegistrationApplications,
   loadPostEmbed,
   loadAdminSettings,
+  loadAdminUser,
   loadLegalInformation,
   loadSiteInformation,
 } from "./services/routeLoaders";
@@ -186,6 +187,12 @@ export const routeRecords: RouteRecordRaw[] = [
     name: "admin",
     component: () => import("./views/AdminSettings.vue"),
     meta: { requiresAuth: true, load: loadAdminSettings },
+  },
+  {
+    path: "/admin/users/:person_id",
+    name: "admin-user",
+    component: () => import("./views/AdminUserDetail.vue"),
+    meta: { requiresAuth: true, load: loadAdminUser },
   },
   {
     path: "/reports",

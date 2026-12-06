@@ -65,9 +65,9 @@ Make/remove administrator stays available in the list. Ban, unban, and purge liv
 
 `AdminSettings.vue` will become a shell for the header, authorization state, tab bar, and tab panels. The site, rate limit, instance, emoji, and authentication tabs move to separate components under `vue-app/src/components/admin/`. The existing users, media, and taglines components stay where they are.
 
-Each tab component owns the form state and save handlers for its tab. The shell passes the loaded site data and shared handlers such as the administrator list update. This keeps the extracted components independent and removes most of the script from the shell.
+The extracted tab state and handlers live in `components/admin/useAdminSettings.ts`. The shell creates one reactive state object and one action object, then passes them to each panel. Panels bind the state through `toRefs` and call the actions they need. One shared source of truth keeps the split mechanical and avoids duplicating form initialization or list refresh logic.
 
-The existing class names and CSS declarations stay in place. Rules move with the markup they style, or the shell uses `:deep` where a shared rule must reach a child component. The task is a file split only, so the rendered structure and spacing should remain the same. Existing tests that find `#site-settings` and `#rate-limits` through `v-show` should continue to pass.
+The existing class names and CSS declarations move to `components/admin/admin-settings.css` and stay under the `.admin-settings` root. The task is a file split only, so the rendered structure and spacing should remain the same. Existing tests that find `#site-settings` and `#rate-limits` through `v-show` should continue to pass.
 
 ### Patch the pinned client type
 

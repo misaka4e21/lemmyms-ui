@@ -1,0 +1,126 @@
+.admin-settings {
+  display: grid;
+  gap: 1rem;
+}
+.admin-settings .page-header {
+  margin-bottom: 0.5rem;
+}
+.admin-settings .eyebrow {
+  color: var(--color-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.admin-settings .intro,
+.admin-settings .hint {
+  color: var(--color-on-surface-variant, #625b71);
+}
+.admin-settings .settings-tab-panel {
+  display: grid;
+  gap: 1rem;
+}
+.admin-settings .settings-card {
+  scroll-margin-top: 5rem;
+}
+.admin-settings .form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.admin-settings .form-grid > label {
+  display: grid;
+  gap: 0.4rem;
+}
+.admin-settings .wide,
+.admin-settings .toggles {
+  grid-column: 1 / -1;
+}
+.admin-settings .toggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+.admin-settings .actions {
+  display: flex;
+  justify-content: flex-end;
+}
+.admin-settings .policy-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+}
+.admin-settings .policy-form > label {
+  display: grid;
+  gap: 0.35rem;
+}
+.admin-settings .instance-list {
+  display: grid;
+  gap: 0.4rem;
+  padding-left: 1.25rem;
+}
+.admin-settings .emoji-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+.admin-settings .emoji-form label {
+  display: grid;
+  gap: 0.35rem;
+}
+.admin-settings .emoji-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.admin-settings .emoji-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-outline, #79747e);
+}
+.admin-settings .emoji-image {
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+.admin-settings .emoji-item div {
+  display: grid;
+  flex: 1;
+}
+.admin-settings .provider-list {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.admin-settings .provider-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--color-outline, #79747e);
+  padding: 0.5rem 0;
+}
+.admin-settings .provider-item div {
+  display: grid;
+  flex: 1;
+}
+.admin-settings .error {
+  color: var(--color-danger, #b3261e);
+}
+.admin-settings .success {
+  color: var(--color-success, #2e7d32);
+}
+@media (max-width: 42rem) {
+  .admin-settings .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .admin-settings .wide,
+  .admin-settings .toggles {
+    grid-column: auto;
+  }
+}

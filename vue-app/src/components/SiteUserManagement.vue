@@ -4,26 +4,39 @@
       <template #title>
         {{ t("users", { defaultValue: "Site users" }) }}
       </template>
+      <template #extra>
+        <var-button
+          type="default"
+          size="small"
+          :aria-pressed="showEmails"
+          @click="showEmails = !showEmails"
+        >
+          {{
+            showEmails
+              ? t("hide_emails", { defaultValue: "Hide emails" })
+              : t("show_emails", { defaultValue: "Show emails" })
+          }}
+        </var-button>
+      </template>
       <div class="user-controls">
         <label>
-          {{ t("search", { defaultValue: "Search users on this page" }) }}
+          {{
+            t("search_all_site_users", {
+              defaultValue: "Search all site users",
+            })
+          }}
           <var-input
             v-model="search"
             :aria-label="t('search_users', { defaultValue: 'Search users' })"
+            @keydown.enter.prevent="runSearch"
           />
         </label>
         <label>
           {{ t("filter", { defaultValue: "User status" }) }}
-          <var-select v-model="filter">
+          <var-select v-model="filter" class="user-status-select">
             <template #selected>{{ t(filter) }}</template>
             <var-option value="all" :label="t('all', { defaultValue: 'All' })">
               {{ t("all", { defaultValue: "All" }) }}
-            </var-option>
-            <var-option
-              value="active"
-              :label="t('active', { defaultValue: 'Active' })"
-            >
-              {{ t("active", { defaultValue: "Active" }) }}
             </var-option>
             <var-option
               value="banned"
@@ -33,17 +46,36 @@
             </var-option>
           </var-select>
         </label>
+        <label>
+          {{ t("sort", { defaultValue: "Sort order" }) }}
+          <var-select v-model="sort" class="user-sort-select">
+            <template #selected>{{ sortLabel }}</template>
+            <var-option
+              value="new"
+              :label="t('newest', { defaultValue: 'Newest' })"
+            >
+              {{ t("newest", { defaultValue: "Newest" }) }}
+            </var-option>
+            <var-option
+              value="old"
+              :label="t('oldest', { defaultValue: 'Oldest' })"
+            >
+              {{ t("oldest", { defaultValue: "Oldest" }) }}
+            </var-option>
+          </var-select>
+        </label>
       </div>
       <p class="hint">
         {{
-          t("user_search_page_hint", {
-            defaultValue: "Search matches users on the current page.",
+          t("user_search_site_hint", {
+            defaultValue:
+              "Search matches usernames and email addresses across the whole site.",
           })
         }}
       </p>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="notice" role="status">{{ notice }}</p>
-      <p v-if="loading" role="status">
+      <p v-if="loading && !page" role="status">
         {{ t("loading", { defaultValue: "Loading users…" }) }}
       </p>
       <table v-else class="user-table">
@@ -66,16 +98,21 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="user in visibleUsers" :key="user.person.id">
+          <tr v-for="user in users" :key="user.person.id">
             <td>
-              <RouterLink :to="objectPath('person', user.person)">
+              <RouterLink
+                :to="{
+                  name: 'admin-user',
+                  params: { person_id: user.person.id },
+                }"
+              >
                 {{ user.person.display_name || user.person.name }}
               </RouterLink>
               <span v-if="user.banned" class="status-badge">
                 {{ t("banned", { defaultValue: "Banned" }) }}
               </span>
             </td>
-            <td>{{ user.local_user.email ?? "" }}</td>
+            <td>{{ showEmails ? (user.local_user.email ?? "") : "" }}</td>
             <td>{{ formatDateTime(user.person.published_at) }}</td>
             <td>{{ user.person.post_count }}</td>
             <td>{{ user.person.comment_count }}</td>
@@ -93,7 +130,7 @@
               </var-button>
             </td>
           </tr>
-          <tr v-if="!visibleUsers.length">
+          <tr v-if="!users.length">
             <td colspan="6">
               {{ t("no_users_found", { defaultValue: "No users found." }) }}
             </td>
@@ -123,14 +160,19 @@
 </template>
 
 <script setup lang="ts">
-import { objectPath } from "../services/objectPath";
-import { computed, onMounted, ref, watch } from "vue";
-import type { LocalUserView, PagedResponse, PersonView } from "lemmy-js-client";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import type {
+  LocalUserSortType,
+  LocalUserView,
+  PagedResponse,
+  PersonView,
+} from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 
 import CursorPagination from "./CursorPagination.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
+import { objectPath } from "../services/objectPath";
 import { lemmyApi, requestError } from "../services/api";
 import { updateCurrentUserSettings, currentUser } from "../services/session";
 
@@ -139,52 +181,72 @@ const emit = defineEmits<{ adminsUpdated: [admins: PersonView[]] }>();
 const { formatDateTime, t } = useLocalization();
 const admins = ref(props.initialAdmins);
 const page = ref<PagedResponse<LocalUserView>>();
-const filter = ref<"all" | "active" | "banned">("all");
+const filter = ref<"all" | "banned">("all");
+const sort = ref<LocalUserSortType>("new");
 const search = ref("");
-const cursor = ref<string>();
 const loading = ref(false);
 const pendingUserId = ref<number>();
 const error = ref("");
 const notice = ref("");
+const showEmails = ref(false);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let requestSequence = 0;
 
-const visibleUsers = computed(() => {
-  const query = search.value.trim().toLocaleLowerCase();
-  return (page.value?.items ?? []).filter(user => {
-    if (filter.value === "active" && user.banned) return false;
-    if (filter.value === "banned" && !user.banned) return false;
-    if (!query) return true;
-    return [
-      user.person.name,
-      user.person.display_name,
-      user.local_user.email,
-    ].some(value => value?.toLocaleLowerCase().includes(query));
-  });
-});
+const users = computed(() => page.value?.items ?? []);
+const sortLabel = computed(() =>
+  sort.value === "old"
+    ? t("oldest", { defaultValue: "Oldest" })
+    : t("newest", { defaultValue: "Newest" }),
+);
 
-async function fetchUsers() {
+function clearSearchTimer() {
+  if (searchTimer !== undefined) {
+    clearTimeout(searchTimer);
+    searchTimer = undefined;
+  }
+}
+
+function scheduleSearch() {
+  clearSearchTimer();
+  searchTimer = setTimeout(() => {
+    void fetchUsers();
+  }, 300);
+}
+
+function runSearch() {
+  clearSearchTimer();
+  void fetchUsers();
+}
+
+async function fetchUsers(pageCursor?: string) {
+  const sequence = ++requestSequence;
   loading.value = true;
   error.value = "";
   try {
     const result = await lemmyApi.adminListUsers({
+      search_term: search.value.trim() || undefined,
       banned_only: filter.value === "banned",
-      page_cursor: cursor.value,
+      sort: sort.value,
+      page_cursor: pageCursor,
       limit: 20,
     });
+    if (sequence !== requestSequence) return;
     if (result.state !== "success") throw requestError(result);
     page.value = result.data;
   } catch (cause) {
+    if (sequence !== requestSequence) return;
     error.value =
       cause instanceof Error
         ? cause.message
         : t("load_failed", { defaultValue: "Unable to load site users." });
   } finally {
-    loading.value = false;
+    if (sequence === requestSequence) loading.value = false;
   }
 }
 
 async function changePage(nextCursor?: string) {
-  cursor.value = nextCursor;
-  await fetchUsers();
+  clearSearchTimer();
+  await fetchUsers(nextCursor);
 }
 
 async function setAdministrator(user: LocalUserView) {
@@ -230,12 +292,17 @@ async function setAdministrator(user: LocalUserView) {
   }
 }
 
-watch(filter, async () => {
-  cursor.value = undefined;
-  await fetchUsers();
+watch(search, scheduleSearch);
+watch([filter, sort], () => {
+  clearSearchTimer();
+  void fetchUsers();
 });
 
 onMounted(() => void fetchUsers());
+onBeforeUnmount(() => {
+  clearSearchTimer();
+  requestSequence += 1;
+});
 </script>
 
 <style scoped>

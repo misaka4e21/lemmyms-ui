@@ -43,6 +43,36 @@ const bob = {
   local_user: { id: 12, email: "bob@example.test", admin: false },
   banned: false,
 } as unknown as LocalUserView;
+const bannedBob = { ...bob, banned: true } as LocalUserView;
+
+type EmittingElement = HTMLElement & {
+  __vueParentComponent?: {
+    emit: (event: string, value: unknown) => void;
+  };
+};
+
+function setSelect(host: HTMLElement, selector: string, value: string) {
+  const element = host.querySelector<EmittingElement>(selector);
+  expect(element).not.toBeNull();
+  element?.__vueParentComponent?.emit("update:modelValue", value);
+}
+
+function typeSearch(host: HTMLElement, value: string) {
+  const input = host.querySelector<HTMLInputElement>(
+    'input[aria-label="Search users"]',
+  );
+  expect(input).not.toBeNull();
+  if (!input) return undefined;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  return input;
+}
+
+function pressEnter(input: HTMLInputElement) {
+  input.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+  );
+}
 
 describe("site user management", () => {
   afterEach(() => {
@@ -57,6 +87,11 @@ describe("site user management", () => {
       routes: [
         { path: "/", component: { template: "<div />" } },
         { path: "/u/:name", component: { template: "<div />" } },
+        {
+          path: "/admin/users/:person_id",
+          name: "admin-user",
+          component: { template: "<div />" },
+        },
       ],
     });
     await router.push("/");
@@ -77,15 +112,176 @@ describe("site user management", () => {
     return { app, host, router };
   }
 
-  it("searches the page, paginates, and updates administrator membership", async () => {
+  it("searches the whole site, resets the cursor, and paginates the search", async () => {
     const listUsers = vi
       .spyOn(lemmyApi, "adminListUsers")
       .mockResolvedValueOnce(
         success({ items: [alice, bob], next_page: "cursor-next" }),
       )
       .mockResolvedValueOnce(
-        success({ items: [bob], prev_page: "cursor-prev" }),
+        success({ items: [alice], next_page: "search-next" }),
+      )
+      .mockResolvedValueOnce(
+        success({ items: [alice], prev_page: "search-prev" }),
       );
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    expect(
+      host.querySelector('a[href="/admin/users/11"]')?.textContent,
+    ).toContain("Alice");
+    expect(listUsers).toHaveBeenCalledWith({
+      search_term: undefined,
+      banned_only: false,
+      sort: "new",
+      page_cursor: undefined,
+      limit: 20,
+    });
+
+    typeSearch(host, "ali");
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(2));
+    expect(listUsers).toHaveBeenLastCalledWith({
+      search_term: "ali",
+      banned_only: false,
+      sort: "new",
+      page_cursor: undefined,
+      limit: 20,
+    });
+    await vi.waitFor(() => expect(host.textContent).not.toContain("bob"));
+
+    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(3));
+    expect(listUsers).toHaveBeenLastCalledWith({
+      search_term: "ali",
+      banned_only: false,
+      sort: "new",
+      page_cursor: "search-next",
+      limit: 20,
+    });
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("filters and sorts through the backend", async () => {
+    const listUsers = vi
+      .spyOn(lemmyApi, "adminListUsers")
+      .mockResolvedValueOnce(success({ items: [alice] }))
+      .mockResolvedValueOnce(success({ items: [bannedBob] }))
+      .mockResolvedValueOnce(success({ items: [alice] }));
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    setSelect(host, ".user-status-select", "banned");
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(2));
+    expect(listUsers).toHaveBeenLastCalledWith({
+      search_term: undefined,
+      banned_only: true,
+      sort: "new",
+      page_cursor: undefined,
+      limit: 20,
+    });
+    await vi.waitFor(() => expect(host.textContent).toContain("bob"));
+
+    setSelect(host, ".user-sort-select", "old");
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(3));
+    expect(listUsers).toHaveBeenLastCalledWith({
+      search_term: undefined,
+      banned_only: true,
+      sort: "old",
+      page_cursor: undefined,
+      limit: 20,
+    });
+    expect(host.textContent).toContain("Oldest");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("ignores an older response that resolves after a newer search", async () => {
+    let resolveOld!: (value: unknown) => void;
+    const oldResult = new Promise(resolve => {
+      resolveOld = resolve;
+    });
+    const listUsers = vi
+      .spyOn(lemmyApi, "adminListUsers")
+      .mockResolvedValueOnce(success({ items: [alice] }))
+      .mockImplementationOnce(() => oldResult as never)
+      .mockResolvedValueOnce(success({ items: [alice] }));
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    const search = typeSearch(host, "a");
+    if (search) pressEnter(search);
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(2));
+
+    const nextSearch = typeSearch(host, "ali");
+    if (nextSearch) pressEnter(nextSearch);
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(3));
+
+    resolveOld(success({ items: [bob] }));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(host.textContent).toContain("Alice");
+    expect(host.textContent).not.toContain("bob");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps the last result and shows an error when a search fails", async () => {
+    vi.spyOn(lemmyApi, "adminListUsers")
+      .mockResolvedValueOnce(success({ items: [alice] }))
+      .mockResolvedValueOnce({
+        state: "failed",
+        err: new Error("Search failed"),
+      } as never);
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    const search = typeSearch(host, "missing");
+    if (search) pressEnter(search);
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Search failed",
+      ),
+    );
+    expect(host.textContent).toContain("Alice");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("hides email addresses by default and reveals them on request", async () => {
+    vi.spyOn(lemmyApi, "adminListUsers").mockResolvedValue(
+      success({ items: [alice] }),
+    );
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    expect(host.textContent).not.toContain("alice@example.test");
+
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Show emails"))
+      ?.click();
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("alice@example.test"),
+    );
+
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Hide emails"))
+      ?.click();
+    await vi.waitFor(() =>
+      expect(host.textContent).not.toContain("alice@example.test"),
+    );
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("updates administrator membership", async () => {
+    vi.spyOn(lemmyApi, "adminListUsers").mockResolvedValue(
+      success({ items: [bob] }),
+    );
     const addAdmin = vi.spyOn(lemmyApi, "addAdmin").mockResolvedValue(
       success({
         admins: [
@@ -99,46 +295,10 @@ describe("site user management", () => {
     );
     const { app, host, router } = await mount();
 
-    await vi.waitFor(() =>
-      expect(host.textContent).toContain("alice@example.test"),
-    );
-    expect(listUsers).toHaveBeenCalledWith({
-      banned_only: false,
-      page_cursor: undefined,
-      limit: 20,
-    });
-    const search = host.querySelector<HTMLInputElement>(
-      'input[aria-label="Search users"]',
-    );
-    expect(search).not.toBeNull();
-    if (search) {
-      search.value = "alice";
-      search.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-    await vi.waitFor(() =>
-      expect(host.textContent).not.toContain("bob@example.test"),
-    );
-    expect(host.textContent).toContain("alice@example.test");
-    if (search) {
-      search.value = "";
-      search.dispatchEvent(new Event("input", { bubbles: true }));
-    }
-
-    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
-    await vi.waitFor(() => {
-      expect(listUsers).toHaveBeenCalledTimes(2);
-      expect(host.textContent).toContain("bob@example.test");
-    });
-    expect(listUsers).toHaveBeenLastCalledWith({
-      banned_only: false,
-      page_cursor: "cursor-next",
-      limit: 20,
-    });
-
-    const adminButton = Array.from(host.querySelectorAll("button")).find(
-      button => button.textContent?.includes("Make admin"),
-    );
-    adminButton?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("bob"));
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Make admin"))
+      ?.click();
     await vi.waitFor(() =>
       expect(addAdmin).toHaveBeenCalledWith({ person_id: 12, added: true }),
     );
@@ -159,9 +319,7 @@ describe("site user management", () => {
     } as never);
     const { app, host, router } = await mount();
 
-    await vi.waitFor(() =>
-      expect(host.textContent).toContain("alice@example.test"),
-    );
+    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
     Array.from(host.querySelectorAll("button"))
       .find(button => button.textContent?.includes("Make admin"))
       ?.click();
@@ -171,7 +329,7 @@ describe("site user management", () => {
         "Forbidden",
       ),
     );
-    expect(host.textContent).not.toContain("Administrator membership updated.");
+    expect(host.textContent).not.toContain("Saved");
 
     app.unmount();
     router.options.history.destroy();
