@@ -1,0 +1,124 @@
+# interface-style-system Specification
+
+## Purpose
+
+Defines the shared visual system that keeps the Vue client's Material Design 2 hierarchy, spacing, surfaces, controls, and themes consistent across pages and viewports.
+
+## Requirements
+
+### Requirement: Shared design tokens define the interface scale
+The interface SHALL take typography, line height, spacing, corner radius, layout width, and semantic color values from a shared design-token layer. Page and component styles SHALL NOT introduce one-off values for a role that already has a token.
+
+#### Scenario: Equivalent elements share a token
+- **WHEN** two pages render the same role, such as a page title, caption, card, or form control
+- **THEN** both use the same token values for size, spacing, radius, and color
+
+#### Scenario: A new page uses an existing role
+- **WHEN** a page adds a title, section heading, panel, or form field
+- **THEN** it selects an existing role instead of defining a new local size or radius
+
+### Requirement: Typography hierarchy is consistent across page types
+The interface SHALL use one MD2 type scale for page titles, section headings, body text, captions, and overlines. Equivalent elements SHALL share font size, weight, line height, and spacing at each viewport. The interface SHALL use the device default font stack for all interface text.
+
+#### Scenario: Compare two feed pages
+- **WHEN** a user opens Home, Communities, or another feed page
+- **THEN** the page title, eyebrow, and section headings use the same typography and spacing
+
+#### Scenario: Compare a feed and a settings page
+- **WHEN** a user moves between a feed and a settings page
+- **THEN** the page title uses the shared title role and section headings use the shared heading role, with responsive sizes applied uniformly
+
+#### Scenario: Use the device default font
+- **WHEN** a page renders interface text under any theme
+- **THEN** the text uses the device default font stack and no bundled webfont is loaded
+
+### Requirement: Form controls share one label and alignment model
+The interface SHALL use one label model for text fields, selects, date and time pickers, and other form controls. It SHALL align controls in a row on a common baseline and use consistent label, hint, and error spacing.
+
+#### Scenario: Mixed text and select fields
+- **WHEN** a form places a text field beside a select or date field
+- **THEN** their labels, control bodies, hints, and error text align on the same rows and gaps
+
+#### Scenario: Empty and focused text field
+- **WHEN** a text field is empty, focused, or filled
+- **THEN** its label and placeholder behavior matches the other controls and does not leave unused label space
+
+#### Scenario: Narrow form
+- **WHEN** a form is shown on a narrow viewport
+- **THEN** controls stack without losing labels, hints, or error messages
+
+### Requirement: Standard controls and surfaces use the component library
+The interface SHALL use the installed VarletJS component for every standard button, input, select, checkbox, uploader, date or time picker, dialog, card, paper, tab, menu, badge, loading indicator, and pagination control. A custom implementation SHALL be used only when the library has no suitable component, and its exception SHALL be documented.
+
+#### Scenario: Render a standard action
+- **WHEN** a page presents a button, icon button, or form control
+- **THEN** it uses the matching library component with the shared tokens, accessible label, and consistent size
+
+#### Scenario: Render a panel or content surface
+- **WHEN** a page presents a filter panel, profile header, card, or content surface
+- **THEN** it uses the library's card or paper component instead of a locally drawn surface
+
+#### Scenario: New custom control
+- **WHEN** an interaction has no suitable library component
+- **THEN** the custom control follows the shared tokens and accessibility behavior, and the exception is recorded
+
+### Requirement: Surfaces follow one elevation and radius scale
+Cards, panels, dialogs, menus, and other raised surfaces SHALL use a small shared radius and elevation scale. Content cards and interactive surfaces SHALL use the MD2 small radius. Larger radii SHALL be limited to dialogs or intentionally round controls such as chips and avatars.
+
+#### Scenario: Compare cards across pages
+- **WHEN** a user opens feeds, discussions, profiles, and settings
+- **THEN** content cards use the same corner radius and elevation treatment
+
+#### Scenario: Open a dialog or menu
+- **WHEN** a dialog, popup, or menu appears
+- **THEN** its surface uses the shared surface role and its radius matches the shared large-surface role
+
+#### Scenario: Render a pill-shaped control
+- **WHEN** a control is a chip, badge, or avatar
+- **THEN** its round shape is intentional and does not change the radius of buttons or cards
+
+### Requirement: Page layout uses a small set of width roles and breakpoints
+The interface SHALL assign every page to a documented width role such as wide, standard, form, auth, or reading. Equivalent page types SHALL share a role. Responsive behavior SHALL use the shared breakpoint set.
+
+#### Scenario: Open two pages with the same role
+- **WHEN** a user opens two feed pages or two form pages
+- **THEN** both use the same content width role and outer padding
+
+#### Scenario: Read long-form content
+- **WHEN** a discussion or legal page presents a long text column
+- **THEN** the text is limited to the reading measure while the surrounding page keeps its layout role
+
+#### Scenario: Resize the viewport
+- **WHEN** the viewport crosses a shared breakpoint
+- **THEN** navigation, filters, forms, and content reflow at that breakpoint instead of page-specific widths
+
+### Requirement: Light and dark themes expose complete color tokens
+Every color token used by shared styles and components SHALL resolve in both light and dark themes. Theme changes SHALL update page surfaces, cards, panels, borders, text, and the browser theme color without leaving light-only fallbacks visible.
+
+#### Scenario: Switch to dark theme
+- **WHEN** a user selects a dark theme
+- **THEN** page background, cards, panels, dialogs, borders, and text use dark-theme values with readable contrast
+
+#### Scenario: Use an error or status surface
+- **WHEN** the interface shows an error, warning, success, or informational surface
+- **THEN** its background and text use the matching semantic theme tokens in both themes
+
+#### Scenario: Browser chrome follows the theme
+- **WHEN** the active theme changes
+- **THEN** the document theme color matches the active palette
+
+### Requirement: Style changes preserve interaction and accessibility
+Visual normalization SHALL keep every existing action, localized label, keyboard path, focus indicator, and responsive behavior. Styling SHALL NOT hide or disable a control that was available before the change.
+
+#### Scenario: Keyboard navigation
+- **WHEN** a user tabs through a page after the style update
+- **THEN** focus remains visible and reaches the same actions in a usable order
+
+#### Scenario: Localized labels
+- **WHEN** the interface language changes
+- **THEN** labels, hints, errors, and buttons still fit their controls and remain readable
+
+#### Scenario: Narrow viewport
+- **WHEN** a page is used at a mobile width
+- **THEN** all existing actions remain reachable and text does not overflow its surface
+
