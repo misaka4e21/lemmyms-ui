@@ -1,13 +1,12 @@
 <template>
-  <section class="applications-page" aria-labelledby="page-title">
-    <header>
-      <p class="eyebrow">
-        {{ t("admin", { defaultValue: "Administration" }) }}
-      </p>
-      <h1 id="page-title" tabindex="-1">
-        {{ t("registration_applications") }}
-      </h1>
-    </header>
+  <section
+    class="applications-page page-stack page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="t('admin', { defaultValue: 'Administration' })"
+      :title="t('registration_applications')"
+    />
     <p v-if="!isAdmin" class="error" role="alert">
       {{
         t("not_a_site_admin", {
@@ -28,65 +27,71 @@
         :next="data?.next_page"
         @change="updateCursor"
       >
-      <SpacedVarCard v-if="!applications.length && !error">
-        <p>
-          {{ t("no_applications", { defaultValue: "No applications found." }) }}
-        </p>
-      </SpacedVarCard>
-      <SpacedVarCard
-        v-for="application in applications"
-        :key="application.registration_application.id"
-        class="application-card"
-      >
-        <template #title>
-          <RouterLink :to="objectPath('person', application.creator)">
-            {{ application.creator.display_name || application.creator.name }}
-          </RouterLink>
-        </template>
-        <template #subtitle>
-          <time :datetime="application.registration_application.published_at">
+        <SpacedVarCard v-if="!applications.length && !error">
+          <p>
             {{
-              formatDateTime(
-                application.registration_application.published_at,
-              )
+              t("no_applications", { defaultValue: "No applications found." })
             }}
-          </time>
-          <span v-if="application.admin"> · {{ application.admin.name }}</span>
-        </template>
-        <p class="answer">{{ application.registration_application.answer }}</p>
-        <p
-          v-if="application.registration_application.deny_reason"
-          class="muted"
+          </p>
+        </SpacedVarCard>
+        <SpacedVarCard
+          v-for="application in applications"
+          :key="application.registration_application.id"
+          class="application-card"
         >
-          {{ application.registration_application.deny_reason }}
-        </p>
-        <template
-          v-if="!application.creator_local_user.accepted_application"
-          #extra
-        >
-          <var-input
-            v-model="denyReasons[application.registration_application.id]"
-            :placeholder="
-              t('deny_reason', { defaultValue: 'Reason for denial' })
-            "
-            :disabled="busy.has(application.registration_application.id)"
-          />
-          <div class="actions">
-            <var-button
-              type="primary"
-              :disabled="busy.has(application.registration_application.id)"
-              @click="decide(application, true)"
-              >{{ t("approve", { defaultValue: "Approve" }) }}</var-button
+          <template #title>
+            <RouterLink :to="objectPath('person', application.creator)">
+              {{ application.creator.display_name || application.creator.name }}
+            </RouterLink>
+          </template>
+          <template #subtitle>
+            <time :datetime="application.registration_application.published_at">
+              {{
+                formatDateTime(
+                  application.registration_application.published_at,
+                )
+              }}
+            </time>
+            <span v-if="application.admin">
+              · {{ application.admin.name }}</span
             >
-            <var-button
-              type="danger"
+          </template>
+          <p class="answer">
+            {{ application.registration_application.answer }}
+          </p>
+          <p
+            v-if="application.registration_application.deny_reason"
+            class="muted"
+          >
+            {{ application.registration_application.deny_reason }}
+          </p>
+          <template
+            v-if="!application.creator_local_user.accepted_application"
+            #extra
+          >
+            <var-input
+              v-model="denyReasons[application.registration_application.id]"
+              :placeholder="
+                t('deny_reason', { defaultValue: 'Reason for denial' })
+              "
               :disabled="busy.has(application.registration_application.id)"
-              @click="decide(application, false)"
-              >{{ t("deny", { defaultValue: "Deny" }) }}</var-button
-            >
-          </div>
-        </template>
-      </SpacedVarCard>
+            />
+            <div class="actions">
+              <var-button
+                type="primary"
+                :disabled="busy.has(application.registration_application.id)"
+                @click="decide(application, true)"
+                >{{ t("approve", { defaultValue: "Approve" }) }}</var-button
+              >
+              <var-button
+                type="danger"
+                :disabled="busy.has(application.registration_application.id)"
+                @click="decide(application, false)"
+                >{{ t("deny", { defaultValue: "Deny" }) }}</var-button
+              >
+            </div>
+          </template>
+        </SpacedVarCard>
       </CursorPagination>
     </template>
   </section>
@@ -98,6 +103,7 @@ import { computed, reactive, ref } from "vue";
 import type { MyUserInfo, RegistrationApplicationView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -176,17 +182,10 @@ async function decide(
 
 <style scoped>
 .applications-page {
-  display: grid;
-  gap: 1rem;
-  max-width: 64rem;
-  margin: 0 auto;
+  gap: var(--space-4);
 }
-.eyebrow,
 .muted {
-  color: var(--color-on-surface-variant);
-}
-h1 {
-  margin: 0.25rem 0 0;
+  color: var(--text-secondary);
 }
 .application-card {
   overflow-wrap: anywhere;
@@ -196,9 +195,9 @@ h1 {
 }
 .actions {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--space-3);
   flex-wrap: wrap;
-  margin-top: 0.75rem;
+  margin-top: var(--space-3);
 }
 .error {
   color: var(--color-danger);

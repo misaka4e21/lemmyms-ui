@@ -8,14 +8,7 @@
     popover-class="notification-menu-popover"
     @open="loadPreview"
   >
-    <var-button
-      class="topbar-icon-button"
-      type="default"
-      text
-      :title="t('notifications')"
-      :aria-label="t('notifications')"
-      round
-    >
+    <TopbarIconButton :label="t('notifications')">
       <var-badge
         class="unread-count"
         :value="unreadCount"
@@ -24,7 +17,7 @@
       >
         <var-icon aria-hidden="true" name="bell-outline" />
       </var-badge>
-    </var-button>
+    </TopbarIconButton>
 
     <template #menu>
       <section
@@ -46,7 +39,9 @@
           {{ error }}
         </p>
         <p v-else-if="!notifications.length" class="notification-preview-state">
-          {{ t("no_notifications", { defaultValue: "No notifications found." }) }}
+          {{
+            t("no_notifications", { defaultValue: "No notifications found." })
+          }}
         </p>
         <var-list v-else class="notification-preview-list">
           <RouterLink
@@ -87,6 +82,7 @@ import { ref } from "vue";
 import type { NotificationView } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
+import TopbarIconButton from "./layout/TopbarIconButton.vue";
 import { lemmyApi, requestError } from "../services/api";
 
 defineProps<{ unreadCount: number }>();
@@ -123,8 +119,7 @@ async function loadPreview() {
 function title(item: NotificationView) {
   const data = item.data;
   if (data.type_ === "post") return data.post.name;
-  if (data.type_ === "comment")
-    return t("reply", { defaultValue: "Reply" });
+  if (data.type_ === "comment") return t("reply", { defaultValue: "Reply" });
   if (data.type_ === "private_message")
     return t("private_message", { defaultValue: "Private message" });
   return t("mod_action", { defaultValue: "Moderation activity" });
@@ -152,7 +147,8 @@ function itemPath(item: NotificationView) {
     return `/create_private_message/${data.creator.id}`;
   if (data.target_post) return `/post/${data.target_post.id}`;
   if (data.target_comment) return `/comment/${data.target_comment.id}`;
-  if (data.target_community) return objectPath('community', data.target_community);
+  if (data.target_community)
+    return objectPath("community", data.target_community);
   return "/modlog";
 }
 

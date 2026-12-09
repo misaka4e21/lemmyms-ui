@@ -1,15 +1,19 @@
 <template>
-  <section class="form-page" aria-labelledby="page-title">
-    <p class="eyebrow">
-      <RouterLink
-        v-if="community"
-        :to="objectPath('community', community.community)"
-        >{{ community?.community.title }}</RouterLink
-      >
-    </p>
-    <h1 id="page-title" tabindex="-1">
-      {{ t("community_settings", { defaultValue: "Community settings" }) }}
-    </h1>
+  <section
+    class="page-stack page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :title="t('community_settings', { defaultValue: 'Community settings' })"
+    >
+      <template #eyebrow>
+        <RouterLink
+          v-if="community"
+          :to="objectPath('community', community.community)"
+          >{{ community?.community.title }}</RouterLink
+        >
+      </template>
+    </PageHeader>
     <p v-if="community && !community.can_mod" role="alert">
       {{
         t("no_permission", {
@@ -147,6 +151,7 @@ import { RouterLink } from "vue-router";
 import ImageUploadPicker from "../components/ImageUploadPicker.vue";
 import CursorPagination from "../components/CursorPagination.vue";
 import CommunityModeratorManagement from "../components/CommunityModeratorManagement.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import CommunityTagManagement from "../components/CommunityTagManagement.vue";
 import CommunityInviteForm from "../components/CommunityInviteForm.vue";
 import type { ImageUploadFile } from "../components/image-upload";
@@ -361,41 +366,34 @@ async function toggleDeleted() {
 </script>
 
 <style scoped>
-.form-page {
-  max-width: 52rem;
-  margin: 0 auto;
-}
-.eyebrow {
-  color: var(--color-on-surface-variant);
-}
 .form-card {
-  --card-padding: clamp(1rem, 3vw, 2rem);
-  --card-border-radius: 0.75rem;
+  --card-padding: var(--space-5);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
 .form-content {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .field {
   display: grid;
-  gap: 0.5rem;
-  font-weight: 600;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
 }
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .voting-settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--color-outline, #777);
-  border-radius: 4px;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
 }
 .delete-button {
   justify-self: start;

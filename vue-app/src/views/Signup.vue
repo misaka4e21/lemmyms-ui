@@ -1,8 +1,11 @@
 <template>
-  <section class="auth-page" aria-labelledby="page-title">
+  <section
+    class="auth-page page-shell page-shell--form"
+    aria-labelledby="page-title"
+  >
     <SpacedVarCard v-if="!registrationOpen">
       <template #title
-        ><h1 id="page-title" tabindex="-1">
+        ><h1 id="page-title" tabindex="-1" class="type-headline">
           {{
             t("registration_closed", { defaultValue: "Registration is closed" })
           }}
@@ -12,7 +15,9 @@
     </SpacedVarCard>
     <SpacedVarCard v-else>
       <template #title
-        ><h1 id="page-title" tabindex="-1">{{ signupHeading }}</h1></template
+        ><h1 id="page-title" tabindex="-1" class="type-headline">
+          {{ signupHeading }}
+        </h1></template
       >
       <p v-if="localSite?.registration_mode === 'require_application'">
         {{
@@ -56,14 +61,22 @@
           label-key="verify_password"
           autocomplete="new-password"
         />
-        <div v-if="localSite?.registration_mode === 'require_application'" class="field">
+        <div
+          v-if="localSite?.registration_mode === 'require_application'"
+          class="field"
+        >
           <MarkdownContent
             v-if="localSite.application_question"
             class="markdown"
-            :source="localSite.application_question" />
+            :source="localSite.application_question"
+          />
           <MarkdownEditor
             v-model="answer"
-            :label="t('application_question', { defaultValue: 'Registration question' })"
+            :label="
+              t('application_question', {
+                defaultValue: 'Registration question',
+              })
+            "
             context-key="registration:application"
             emoji-enabled
           />
@@ -161,7 +174,10 @@
             Boolean(localSite?.legal_information && !acceptedTerms) ||
             !username.trim() ||
             Boolean(localSite?.email_verification_required && !email.trim()) ||
-            Boolean(localSite?.registration_mode === 'require_invitation' && !inviteToken.trim()) ||
+            Boolean(
+              localSite?.registration_mode === 'require_invitation' &&
+              !inviteToken.trim(),
+            ) ||
             Boolean(captcha?.ok && !captchaAnswer.trim()) ||
             password.length < 8 ||
             password !== passwordVerify
@@ -302,9 +318,11 @@ async function submit() {
     !username.value.trim() ||
     password.value.length < 8 ||
     (localSite.value?.email_verification_required && !email.value.trim()) ||
-    (localSite.value?.registration_mode === "require_invitation" && !inviteToken.value.trim()) ||
+    (localSite.value?.registration_mode === "require_invitation" &&
+      !inviteToken.value.trim()) ||
     (captcha.value?.ok && !captchaAnswer.value.trim())
-  ) return;
+  )
+    return;
   if (localSite.value?.legal_information && !acceptedTerms.value) {
     error.value = t("read_terms_and_conditions");
     return;
@@ -420,29 +438,19 @@ async function startOAuth(provider: PublicOAuthProvider) {
 </script>
 
 <style scoped>
-.auth-page {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 42rem;
-  margin: 2rem auto;
-}
-.form-stack {
-  display: grid;
-  gap: 1rem;
-}
 .field {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .captcha-field {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: center;
 }
 .captcha-field .captcha-image {
@@ -456,7 +464,7 @@ async function startOAuth(provider: PublicOAuthProvider) {
   color: var(--color-success);
 }
 .hint {
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
 .honeypot {
   position: absolute;

@@ -1,10 +1,13 @@
 <template>
-  <section class="page-stack" aria-labelledby="page-title">
-    <header class="page-header">
-      <p class="eyebrow">{{ t("community") }}</p>
-      <h1 id="page-title" tabindex="-1">{{ t("community_invitations") }}</h1>
-      <p class="intro">{{ t("community_invitations_description") }}</p>
-    </header>
+  <section
+    class="page-stack page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="t('community')"
+      :title="t('community_invitations')"
+      :intro="t('community_invitations_description')"
+    />
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="success" role="status">{{ notice }}</p>
     <SpacedVarCard v-if="!invitations.length">
@@ -45,6 +48,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from "vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -69,10 +73,7 @@ watch(
   { immediate: true },
 );
 
-async function respond(
-  invitation: CommunityInvitationItem,
-  accept: boolean,
-) {
+async function respond(invitation: CommunityInvitationItem, accept: boolean) {
   busyId.value = invitation.id;
   error.value = "";
   notice.value = "";
@@ -86,13 +87,13 @@ async function respond(
     );
     await refreshUnreadCounts().catch(() => undefined);
     notice.value = t(
-      accept ? "community_invitation_accepted" : "community_invitation_declined",
+      accept
+        ? "community_invitation_accepted"
+        : "community_invitation_declined",
     );
   } catch (cause) {
     error.value =
-      cause instanceof Error
-        ? cause.message
-        : t("community_invitation_failed");
+      cause instanceof Error ? cause.message : t("community_invitation_failed");
   } finally {
     busyId.value = undefined;
   }
@@ -100,26 +101,9 @@ async function respond(
 </script>
 
 <style scoped>
-.page-stack {
-  display: grid;
-  gap: 1rem;
-  max-width: 56rem;
-  margin: 0 auto;
-}
-.page-header h1 {
-  margin: 0.25rem 0;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-.intro {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
 .invitation-list {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   padding: 0;
   list-style: none;
 }
@@ -128,22 +112,23 @@ async function respond(
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--color-outline);
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--divider);
 }
 .invitation-details {
   display: grid;
-  gap: 0.2rem;
+  gap: var(--space-1);
 }
 .invitation-details span,
 .invitation-details time {
-  color: var(--color-on-surface-variant);
-  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
 }
 .actions {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .error {
   color: var(--color-danger, #b00020);

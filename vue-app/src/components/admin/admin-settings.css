@@ -1,16 +1,6 @@
 .admin-settings {
   display: grid;
-  gap: 1rem;
-}
-.admin-settings .page-header {
-  margin-bottom: 0.5rem;
-}
-.admin-settings .eyebrow {
-  color: var(--color-primary);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  gap: var(--space-4);
 }
 .admin-settings .intro,
 .admin-settings .hint {
@@ -115,7 +105,7 @@
 .admin-settings .success {
   color: var(--color-success, #2e7d32);
 }
-@media (max-width: 42rem) {
+@media (max-width: 48rem) {
   .admin-settings .form-grid {
     grid-template-columns: 1fr;
   }

@@ -345,8 +345,8 @@ onBeforeUnmount(() => {
   margin-left: 0.4rem;
   padding: 0.1rem 0.4rem;
   border-radius: 0.5rem;
-  background: var(--color-error-container, #fee);
-  color: var(--color-on-error-container, #700);
+  background: var(--status-danger-surface);
+  color: var(--status-on-danger-surface);
   font-size: 0.75rem;
 }
 .admin-list {

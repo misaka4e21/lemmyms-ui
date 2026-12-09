@@ -1,6 +1,14 @@
 <template>
-  <section v-if="profile" class="profile-page" aria-labelledby="page-title">
-    <header class="profile-header">
+  <section
+    v-if="profile"
+    class="profile-page page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <var-paper
+      class="profile-header surface-panel"
+      variant="outlined"
+      :radius="4"
+    >
       <VarletImage
         v-if="profile.person_view.person.avatar"
         class="avatar"
@@ -14,73 +22,79 @@
         radius="50%"
         fit="cover"
       />
-      <div class="identity">
-        <p class="eyebrow">{{ profile.person_view.person.name }}</p>
-        <h1 id="page-title" tabindex="-1">
-          {{
-            profile.person_view.person.display_name ||
-            profile.person_view.person.name
-          }}
-        </h1>
-        <p class="meta">{{ profile.person_view.person.ap_id }}</p>
-      </div>
-      <div class="profile-actions">
-        <var-link
-          v-if="myUser?.local_user_view.local_user.admin && !isMe"
-          :to="{
-            path: '/modlog',
-            query: { userId: profile.person_view.person.id },
-          }"
-          >{{
-            t("user_moderation_history", {
-              user: profile.person_view.person.name,
-            })
-          }}</var-link
-        >
-        <var-link
-          v-if="myUser && !isMe && matrixLink"
-          :href="matrixLink"
-          target="_blank"
-          rel="noopener noreferrer"
-          >{{ t("send_secure_message") }}</var-link
-        >
-        <var-button
-          v-if="myUser && !isMe"
-          type="default"
-          @click="sendMessage"
-          >{{ t("send_message", { defaultValue: "Send message" }) }}</var-button
-        >
-        <var-button
-          v-if="myUser && !isMe"
-          type="default"
-          :disabled="busy"
-          @click="toggleBlock"
-          >{{
-            blocked
-              ? t("unblock", { defaultValue: "Unblock" })
-              : t("block", { defaultValue: "Block" })
-          }}</var-button
-        >
-        <RouterLink v-if="isMe" to="/settings"
-          ><var-button>{{ t("settings") }}</var-button></RouterLink
-        >
-        <var-button
-          v-if="
-            myUser?.local_user_view.local_user.admin &&
-            profile.person_view.person.local
-          "
-          type="default"
-          @click="viewRegistration"
-          >{{ t("view_registration") }}</var-button
-        >
-        <var-button
-          v-if="value('viewType', 'all') === 'all'"
-          type="default"
-          @click="openRssFeed"
-          >RSS</var-button
-        >
-      </div>
-    </header>
+      <PageHeader
+        class="profile-identity"
+        :eyebrow="profile.person_view.person.name"
+        :title="
+          profile.person_view.person.display_name ||
+          profile.person_view.person.name
+        "
+      >
+        <template #meta>
+          <p class="meta">{{ profile.person_view.person.ap_id }}</p>
+        </template>
+        <template #actions>
+          <div class="profile-actions">
+            <var-link
+              v-if="myUser?.local_user_view.local_user.admin && !isMe"
+              :to="{
+                path: '/modlog',
+                query: { userId: profile.person_view.person.id },
+              }"
+              >{{
+                t("user_moderation_history", {
+                  user: profile.person_view.person.name,
+                })
+              }}</var-link
+            >
+            <var-link
+              v-if="myUser && !isMe && matrixLink"
+              :href="matrixLink"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ t("send_secure_message") }}</var-link
+            >
+            <var-button
+              v-if="myUser && !isMe"
+              type="default"
+              @click="sendMessage"
+              >{{
+                t("send_message", { defaultValue: "Send message" })
+              }}</var-button
+            >
+            <var-button
+              v-if="myUser && !isMe"
+              type="default"
+              :disabled="busy"
+              @click="toggleBlock"
+              >{{
+                blocked
+                  ? t("unblock", { defaultValue: "Unblock" })
+                  : t("block", { defaultValue: "Block" })
+              }}</var-button
+            >
+            <RouterLink v-if="isMe" to="/settings"
+              ><var-button>{{ t("settings") }}</var-button></RouterLink
+            >
+            <var-button
+              v-if="
+                myUser?.local_user_view.local_user.admin &&
+                profile.person_view.person.local
+              "
+              type="default"
+              @click="viewRegistration"
+              >{{ t("view_registration") }}</var-button
+            >
+            <var-button
+              v-if="value('viewType', 'all') === 'all'"
+              type="default"
+              @click="openRssFeed"
+              >RSS</var-button
+            >
+          </div>
+        </template>
+      </PageHeader>
+    </var-paper>
     <var-popup v-model:show="registrationOpen">
       <SpacedVarCard
         class="registration-dialog"
@@ -233,7 +247,7 @@
       >
     </div>
 
-    <div class="filters">
+    <FilterPanel>
       <LocalizedSelect
         :label="t('type', { defaultValue: 'Content' })"
         :model-value="value('contentType', 'all')"
@@ -247,7 +261,7 @@
         :options="viewTypes"
         @update:model-value="setQuery('viewType', $event)"
       />
-    </div>
+    </FilterPanel>
 
     <section v-if="moderates.length" class="profile-section">
       <h2>{{ t("moderates", { defaultValue: "Moderates" }) }}</h2>
@@ -345,6 +359,8 @@ import type {
 import { RouterLink, useRouter } from "vue-router";
 import CommentFeed from "../components/CommentFeed.vue";
 import CursorPagination from "../components/CursorPagination.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import PostFeed from "../components/PostFeed.vue";
@@ -625,22 +641,23 @@ async function purgePerson() {
 <style scoped>
 .registration-dialog {
   width: min(36rem, 90vw);
-  padding: 1rem;
+  padding: var(--space-4);
+  --card-border-radius: var(--radius-md);
 }
 .profile-page {
   display: grid;
-  gap: 1.25rem;
-  max-width: 76rem;
-  margin: 0 auto;
+  gap: var(--space-5);
 }
 .profile-header {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-4);
   align-items: center;
-  padding: clamp(1rem, 3vw, 2rem);
-  background: var(--color-surface-container, #fff);
-  border-radius: 16px;
+  padding: var(--space-4);
+}
+.profile-identity {
+  flex: 1;
+  min-width: 12rem;
 }
 .avatar {
   width: 5rem;
@@ -648,70 +665,56 @@ async function purgePerson() {
   border-radius: 50%;
   object-fit: cover;
 }
-.identity {
-  min-width: 12rem;
-  flex: 1;
-}
-.eyebrow,
 .meta {
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
   margin: 0;
   overflow-wrap: anywhere;
-}
-h1 {
-  margin: 0.2rem 0;
 }
 .profile-actions,
 .link-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: center;
 }
 .profile-admin-actions,
 .action-form {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .action-form label {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .stats :deep(.var-card__content) {
   display: grid;
   gap: 0.3rem;
 }
 .stats strong {
-  font-size: 1.2rem;
-}
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  padding: 1rem;
-  background: var(--color-surface-container-low);
-  border-radius: 12px;
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
 }
 .profile-section {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .profile-section h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
 }
 .bio {
-  --card-padding: 1rem;
+  --card-padding: var(--space-4);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
 .bio :deep(.markdown) {
-  color: var(--color-text, #212121);
+  color: var(--text-primary);
 }
 .markdown :deep(img) {
   max-width: 100%;

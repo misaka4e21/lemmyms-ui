@@ -1,8 +1,11 @@
 <template>
-  <section class="auth-page" aria-labelledby="page-title">
+  <section
+    class="auth-page page-shell page-shell--auth"
+    aria-labelledby="page-title"
+  >
     <SpacedVarCard>
       <template #title
-        ><h1 id="page-title" tabindex="-1">
+        ><h1 id="page-title" tabindex="-1" class="type-headline">
           {{ t("oauth_login", { defaultValue: "External sign in" }) }}
         </h1></template
       >
@@ -184,22 +187,14 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.auth-page {
-  max-width: 40rem;
-  margin: 2rem auto;
-}
-.form-stack {
-  display: grid;
-  gap: 1rem;
-}
 .field {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .error {
   color: var(--color-danger);

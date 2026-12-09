@@ -1,17 +1,18 @@
 <template>
-  <section class="settings-page" aria-labelledby="page-title">
-    <header class="page-header">
-      <p class="eyebrow">{{ t("profile", { defaultValue: "Account" }) }}</p>
-      <h1 id="page-title" tabindex="-1">{{ t("settings") }}</h1>
-      <p class="intro">
-        {{
-          t("settings_description", {
-            defaultValue:
-              "Manage your profile and how Lemmy looks and behaves for you.",
-          })
-        }}
-      </p>
-    </header>
+  <section
+    class="settings-page page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="t('profile', { defaultValue: 'Account' })"
+      :title="t('settings')"
+      :intro="
+        t('settings_description', {
+          defaultValue:
+            'Manage your profile and how Lemmy looks and behaves for you.',
+        })
+      "
+    />
 
     <var-tabs
       v-model:active="activeTab"
@@ -339,6 +340,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import type { Language, MyUserInfo, SaveUserSettings } from "lemmy-js-client";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import DiscussionLanguageSelect from "../components/DiscussionLanguageSelect.vue";
 import TimeRangeFilter from "../components/TimeRangeFilter.vue";
@@ -362,9 +364,7 @@ import { applyTheme, legacyThemeNames } from "../services/theme";
 
 type AccountSettingsData = { myUser: MyUserInfo; allLanguages: Language[] };
 type CommunityInvitationPreference =
-  | "allow_additions"
-  | "invitation_only"
-  | "reject_all";
+  "allow_additions" | "invitation_only" | "reject_all";
 type AccountSettingsForm = SaveUserSettings & {
   community_invitation_preference?: CommunityInvitationPreference;
 };
@@ -439,8 +439,7 @@ watch(
       show_media: user.show_media,
       low_bandwidth_mode: user.low_bandwidth_mode,
       community_invitation_preference:
-        userWithPreference.community_invitation_preference ??
-        "invitation_only",
+        userWithPreference.community_invitation_preference ?? "invitation_only",
       show_read_posts: user.show_read_posts,
       show_bot_accounts: user.show_bot_accounts,
       send_notifications_to_email: user.send_notifications_to_email,
@@ -709,33 +708,20 @@ async function changePassword() {
 <style scoped>
 .settings-page {
   display: grid;
-  gap: 1rem;
-  max-width: 64rem;
-  margin: 0 auto;
-}
-.page-header h1 {
-  margin: 0.25rem 0;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-.intro {
-  color: var(--color-on-surface-variant);
-  margin: 0;
+  gap: var(--space-4);
 }
 .settings-card {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .settings-tab-panel {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .form-grid label {
   display: grid;

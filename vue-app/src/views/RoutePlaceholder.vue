@@ -1,7 +1,6 @@
 <template>
-  <section class="route-placeholder" aria-labelledby="page-title">
-    <p class="eyebrow">Lemmy</p>
-    <h1 id="page-title" tabindex="-1">{{ title }}</h1>
+  <section class="route-placeholder page-stack page-shell page-shell--standard" aria-labelledby="page-title">
+    <PageHeader eyebrow="Lemmy" :title="title" />
     <p>This page is being migrated to the Vue application.</p>
     <dl
       v-if="Object.keys(route.params).length || Object.keys(route.query).length"
@@ -20,33 +19,20 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRoute } from "vue-router";
+import PageHeader from "../components/layout/PageHeader.vue";
 
 const route = useRoute();
 const title = computed(() => String(route.name ?? "Page").replaceAll("-", " "));
 </script>
 
 <style scoped>
-.route-placeholder {
-  max-width: 52rem;
-  margin: 2rem auto;
-  padding: 2rem;
-}
-.eyebrow {
-  color: var(--color-primary, #6200ee);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-h1 {
-  font-size: clamp(2rem, 5vw, 3.5rem);
-  text-transform: capitalize;
-}
 dl {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 0.5rem 1rem;
+  gap: var(--space-2) var(--space-4);
 }
 dt {
-  font-weight: 600;
+  font-weight: var(--weight-emphasis);
 }
 dd {
   margin: 0;

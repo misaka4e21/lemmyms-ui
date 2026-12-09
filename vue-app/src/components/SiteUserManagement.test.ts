@@ -126,10 +126,10 @@ describe("site user management", () => {
       );
     const { app, host, router } = await mount();
 
-    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
     expect(
       host.querySelector('a[href="/admin/users/11"]')?.textContent,
-    ).toContain("Alice");
+    ).toContain("alice");
     expect(listUsers).toHaveBeenCalledWith({
       search_term: undefined,
       banned_only: false,
@@ -171,7 +171,7 @@ describe("site user management", () => {
       .mockResolvedValueOnce(success({ items: [alice] }));
     const { app, host, router } = await mount();
 
-    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
     setSelect(host, ".user-status-select", "banned");
     await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(2));
     expect(listUsers).toHaveBeenLastCalledWith({
@@ -210,7 +210,7 @@ describe("site user management", () => {
       .mockResolvedValueOnce(success({ items: [alice] }));
     const { app, host, router } = await mount();
 
-    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
     const search = typeSearch(host, "a");
     if (search) pressEnter(search);
     await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(2));
@@ -221,7 +221,7 @@ describe("site user management", () => {
 
     resolveOld(success({ items: [bob] }));
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(host.textContent).toContain("Alice");
+    expect(host.textContent).toContain("alice");
     expect(host.textContent).not.toContain("bob");
 
     app.unmount();
@@ -237,7 +237,7 @@ describe("site user management", () => {
       } as never);
     const { app, host, router } = await mount();
 
-    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
     const search = typeSearch(host, "missing");
     if (search) pressEnter(search);
     await vi.waitFor(() =>
@@ -245,7 +245,7 @@ describe("site user management", () => {
         "Search failed",
       ),
     );
-    expect(host.textContent).toContain("Alice");
+    expect(host.textContent).toContain("alice");
 
     app.unmount();
     router.options.history.destroy();
@@ -257,7 +257,7 @@ describe("site user management", () => {
     );
     const { app, host, router } = await mount();
 
-    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
     expect(host.textContent).not.toContain("alice@example.test");
 
     Array.from(host.querySelectorAll("button"))
@@ -319,7 +319,7 @@ describe("site user management", () => {
     } as never);
     const { app, host, router } = await mount();
 
-    await vi.waitFor(() => expect(host.textContent).toContain("Alice"));
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
     Array.from(host.querySelectorAll("button"))
       .find(button => button.textContent?.includes("Make admin"))
       ?.click();

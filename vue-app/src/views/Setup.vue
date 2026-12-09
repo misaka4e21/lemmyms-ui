@@ -1,19 +1,18 @@
 <template>
-  <section class="setup-page" aria-labelledby="page-title">
-    <header>
-      <p class="eyebrow">Lemmy</p>
-      <h1 id="page-title" tabindex="-1">
-        {{ t("lemmy_instance_setup", { defaultValue: "Instance setup" }) }}
-      </h1>
-      <p class="intro">
-        {{
-          t("setup_description", {
-            defaultValue:
-              "Create the first administrator account and configure this Lemmy site.",
-          })
-        }}
-      </p>
-    </header>
+  <section
+    class="setup-page page-stack page-shell page-shell--form"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      eyebrow="Lemmy"
+      :title="t('lemmy_instance_setup', { defaultValue: 'Instance setup' })"
+      :intro="
+        t('setup_description', {
+          defaultValue:
+            'Create the first administrator account and configure this Lemmy site.',
+        })
+      "
+    />
     <SpacedVarCard v-if="site?.site_view.local_site.site_setup">
       <template #title>{{
         t("setup_complete", { defaultValue: "Setup is complete" })
@@ -196,6 +195,7 @@ import type {
   MyUserInfo,
 } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import VarletImage from "../components/VarletImage.vue";
@@ -239,8 +239,7 @@ const siteForm = reactive<CreateSite>({
     site.value?.site_view.local_site.default_post_listing_mode ?? "list",
   email_verification_required:
     site.value?.site_view.local_site.email_verification_required ?? false,
-  private_instance:
-    site.value?.site_view.local_site.private_instance ?? false,
+  private_instance: site.value?.site_view.local_site.private_instance ?? false,
   federation_enabled:
     site.value?.site_view.local_site.federation_enabled ?? true,
 });
@@ -348,36 +347,26 @@ async function createSite() {
 
 <style scoped>
 .setup-page {
-  display: grid;
-  gap: 1rem;
-  max-width: 54rem;
-  margin: 0 auto;
-}
-.setup-page h1 {
-  margin: 0.25rem 0;
-}
-.eyebrow,
-.intro {
-  color: var(--color-on-surface-variant);
+  gap: var(--space-4);
 }
 .form {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .form label:not(.toggle):not(.honeypot) {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-2);
 }
 .toggle {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: var(--space-2);
   min-height: 2.75rem;
 }
 .captcha {
   display: flex;
   align-items: end;
-  gap: 0.75rem;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 .captcha .captcha-image {

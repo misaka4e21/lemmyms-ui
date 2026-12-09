@@ -1,13 +1,16 @@
 <template>
-  <section class="form-page" aria-labelledby="page-title">
-    <h1 id="page-title" tabindex="-1">{{ t("create_community") }}</h1>
-    <p>
-      {{
-        t("community_creation_description", {
-          defaultValue: "Create a community on this instance.",
+  <section
+    class="form-page page-stack page-shell page-shell--form"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :title="t('create_community')"
+      :intro="
+        t('community_creation_description', {
+          defaultValue: 'Create a community on this instance.',
         })
-      }}
-    </p>
+      "
+    />
     <SpacedVarCard class="form-card">
       <form class="form-content" @submit.prevent="submit">
         <LocalizedTextField
@@ -94,6 +97,7 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 import ImageUploadPicker from "../components/ImageUploadPicker.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import type { ImageUploadFile } from "../components/image-upload";
 import LocalizedButton from "../components/LocalizedButton.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
@@ -219,42 +223,37 @@ async function submit() {
 </script>
 
 <style scoped>
-.form-page {
-  max-width: 52rem;
-  margin: 0 auto;
-}
-
 .form-card {
-  --card-padding: clamp(1rem, 3vw, 2rem);
-  --card-border-radius: 0.75rem;
+  --card-padding: var(--space-5);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
 
 .form-content {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 
 .field {
   display: grid;
-  gap: 0.5rem;
-  font-weight: 600;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
 }
 
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .voting-settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 1rem;
-  padding: 1rem;
-  border: 1px solid var(--color-outline, #777);
-  border-radius: 4px;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-sm);
 }
 
 .error {

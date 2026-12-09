@@ -1,8 +1,13 @@
 <template>
-  <section class="auth-page" aria-labelledby="page-title">
+  <section
+    class="auth-page page-shell page-shell--auth"
+    aria-labelledby="page-title"
+  >
     <SpacedVarCard>
       <template #title
-        ><h1 id="page-title" tabindex="-1">{{ t("login") }}</h1></template
+        ><h1 id="page-title" tabindex="-1" class="type-headline">
+          {{ t("login") }}
+        </h1></template
       >
       <form class="form-stack" @submit.prevent="submit">
         <p v-if="passwordChanged" class="success" role="status">
@@ -218,25 +223,15 @@ async function startOAuth(provider: PublicOAuthProvider) {
 </script>
 
 <style scoped>
-.auth-page {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 34rem;
-  margin: 2rem auto;
-}
-.form-stack {
-  display: grid;
-  gap: 1rem;
-}
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .links {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   flex-wrap: wrap;
 }
 .error {
@@ -247,7 +242,8 @@ async function startOAuth(provider: PublicOAuthProvider) {
   color: var(--color-success);
 }
 .oauth-card {
-  --card-padding: 1rem;
+  --card-padding: var(--space-4);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }

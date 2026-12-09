@@ -1,10 +1,13 @@
 <template>
-  <section class="form-page" aria-labelledby="page-title">
-    <h1 id="page-title" tabindex="-1">
-      {{
-        t("create_multi_community", { defaultValue: "Create multi-community" })
-      }}
-    </h1>
+  <section
+    class="form-page page-stack page-shell page-shell--form"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :title="
+        t('create_multi_community', { defaultValue: 'Create multi-community' })
+      "
+    />
     <SpacedVarCard class="form-card"
       ><form class="form-content" @submit.prevent="submit">
         <LocalizedTextField v-model="name" label-key="name" />
@@ -28,6 +31,7 @@
 import { objectPath } from "../services/objectPath";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedButton from "../components/LocalizedButton.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import { useLocalization } from "../composables/useLocalization";
@@ -53,7 +57,9 @@ async function submit() {
       sidebar: sidebar.value || undefined,
     });
     if (response.state !== "success") throw requestError(response);
-    await router.push(objectPath('multi', response.data.multi_community_view.multi));
+    await router.push(
+      objectPath("multi", response.data.multi_community_view.multi),
+    );
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -68,24 +74,20 @@ async function submit() {
 </script>
 
 <style scoped>
-.form-page {
-  max-width: 52rem;
-  margin: 0 auto;
-}
 .form-card {
-  --card-padding: clamp(1rem, 3vw, 2rem);
-  --card-border-radius: 0.75rem;
+  --card-padding: var(--space-5);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
 .form-content {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 .field {
   display: grid;
-  gap: 0.5rem;
-  font-weight: 600;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
 }
 .error {
   color: var(--color-danger, #b00020);

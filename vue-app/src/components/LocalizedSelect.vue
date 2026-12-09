@@ -1,15 +1,17 @@
 <template>
   <label
-    class="localized-select"
+    class="localized-select form-field"
     :class="{
       'localized-select-compact': hideLabel,
       'localized-select-inline': inline,
     }"
   >
+    <span v-if="!hideLabel" class="form-field__label">{{ label }}</span>
     <var-select
       :model-value="modelValue"
       :multiple="multiple"
-      :placeholder="label"
+      :placeholder="multiple ? placeholder : undefined"
+      :hint="false"
       :aria-label="label"
       :disabled="disabled"
       @update:model-value="$emit('update:modelValue', $event)"
@@ -37,6 +39,7 @@ const props = defineProps<{
   disabled?: boolean;
   hideLabel?: boolean;
   inline?: boolean;
+  placeholder?: string;
 }>();
 const selectedLabel = computed(() => {
   const values = Array.isArray(props.modelValue)
@@ -57,12 +60,7 @@ defineEmits<{
 
 <style scoped>
 .localized-select {
-  display: grid;
-  gap: 0.35rem;
-  font-size: 0.875rem;
-}
-.localized-select > span {
-  color: var(--color-on-surface-variant);
+  min-width: 0;
 }
 .localized-select-compact :deep(.var-select) {
   min-width: 0;
@@ -73,7 +71,7 @@ defineEmits<{
 .localized-select-inline {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .localized-select-inline :deep(.var-select) {
   min-width: 5rem;

@@ -1,20 +1,18 @@
 <template>
-  <section class="admin-settings" aria-labelledby="page-title">
-    <header class="page-header">
-      <p class="eyebrow">
-        {{ t("admin", { defaultValue: "Administration" }) }}
-      </p>
-      <h1 id="page-title" tabindex="-1">
-        {{ t("site_config", { defaultValue: "Site configuration" }) }}
-      </h1>
-      <p class="intro">
-        {{
-          t("site_config_description", {
-            defaultValue: "Manage instance-wide settings and request limits.",
-          })
-        }}
-      </p>
-    </header>
+  <section
+    class="admin-settings page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      tone="primary"
+      :eyebrow="t('admin', { defaultValue: 'Administration' })"
+      :title="t('site_config', { defaultValue: 'Site configuration' })"
+      :intro="
+        t('site_config_description', {
+          defaultValue: 'Manage instance-wide settings and request limits.',
+        })
+      "
+    />
 
     <SpacedVarCard v-if="!accountResolved">
       <p v-if="currentUserStatus === 'error'" role="alert">
@@ -126,6 +124,7 @@ import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { currentUser, currentUserStatus } from "../services/session";
 import "../components/admin/admin-settings.css";
+import PageHeader from "../components/layout/PageHeader.vue";
 
 const { data, route } = useRouteData<AdminData>();
 const { t } = useLocalization();

@@ -1,23 +1,16 @@
 <template>
-  <var-button
-    class="topbar-icon-button"
-    type="default"
-    text
-    :title="t('theme')"
-    :aria-label="t('theme')"
-    @click="toggleTheme"
-    round
-  >
+  <TopbarIconButton :label="t('theme')" @click="toggleTheme">
     <var-icon
       aria-hidden="true"
       :name="resolvedTheme === 'dark' ? 'white-balance-sunny' : 'weather-night'"
     />
-  </var-button>
+  </TopbarIconButton>
 </template>
 
 <script setup lang="ts">
 import { useLocalization } from "../composables/useLocalization";
 import { resolvedTheme, toggleTheme } from "../services/theme";
+import TopbarIconButton from "./layout/TopbarIconButton.vue";
 
 const { t } = useLocalization();
 </script>

@@ -1,12 +1,13 @@
 <template>
-  <section class="modlog-page" aria-labelledby="page-title">
-    <header>
-      <p class="eyebrow">
-        {{ t("moderation", { defaultValue: "Moderation" }) }}
-      </p>
-      <h1 id="page-title" tabindex="-1">{{ t("modlog") }}</h1>
-    </header>
-    <div class="filters">
+  <section
+    class="modlog-page page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="t('moderation', { defaultValue: 'Moderation' })"
+      :title="t('modlog')"
+    />
+    <FilterPanel>
       <LocalizedSelect
         :label="t('type', { defaultValue: 'Action type' })"
         :model-value="value('actionType', 'all')"
@@ -44,7 +45,7 @@
         />
         {{ t("show_bulk_actions", { defaultValue: "Show bulk actions" }) }}
       </label>
-    </div>
+    </FilterPanel>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <CursorPagination
       :previous="data?.prev_page"
@@ -133,6 +134,8 @@ import { computed, ref } from "vue";
 import type { ModlogKindFilter, ModlogView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -204,8 +207,9 @@ function actionName(value: string) {
 function target(item: ModlogView) {
   if (item.target_post) return `/post/${item.target_post.id}`;
   if (item.target_comment) return `/comment/${item.target_comment.id}`;
-  if (item.target_community) return objectPath('community', item.target_community);
-  if (item.target_person) return objectPath('person', item.target_person);
+  if (item.target_community)
+    return objectPath("community", item.target_community);
+  if (item.target_person) return objectPath("person", item.target_person);
   return undefined;
 }
 </script>
@@ -213,40 +217,28 @@ function target(item: ModlogView) {
 <style scoped>
 .modlog-page {
   display: grid;
-  gap: 1rem;
-  max-width: 64rem;
-  margin: 0 auto;
+  gap: var(--space-5);
 }
-.eyebrow,
 .muted {
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
-h1 {
-  margin: 0.25rem 0 0;
-}
-.filters {
+.filter-panel__content label {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-.filters label {
-  display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
 }
-.filters .id-filter {
+.filter-panel__content .id-filter {
   display: grid;
   min-width: 8rem;
 }
 .reverted {
-  color: var(--color-on-surface-variant);
-  font-weight: 600;
+  color: var(--text-secondary);
+  font-weight: var(--weight-emphasis);
 }
 .targets {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .entry {
   overflow-wrap: anywhere;

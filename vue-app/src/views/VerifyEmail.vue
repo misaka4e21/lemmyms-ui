@@ -1,8 +1,11 @@
 <template>
-  <section class="auth-page" aria-labelledby="page-title">
+  <section
+    class="auth-page page-shell page-shell--auth"
+    aria-labelledby="page-title"
+  >
     <SpacedVarCard>
       <template #title
-        ><h1 id="page-title" tabindex="-1">
+        ><h1 id="page-title" tabindex="-1" class="type-headline">
           {{ t("verify_email", { defaultValue: "Verify email" }) }}
         </h1></template
       >
@@ -73,14 +76,10 @@ onMounted(() => void verify());
 </script>
 
 <style scoped>
-.auth-page {
-  max-width: 38rem;
-  margin: 2rem auto;
-}
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: var(--space-4);
   align-items: center;
 }
 .error {

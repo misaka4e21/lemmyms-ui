@@ -1,8 +1,11 @@
 <template>
-  <section class="auth-page" aria-labelledby="page-title">
+  <section
+    class="auth-page page-shell page-shell--auth"
+    aria-labelledby="page-title"
+  >
     <SpacedVarCard>
       <template #title
-        ><h1 id="page-title" tabindex="-1">
+        ><h1 id="page-title" tabindex="-1" class="type-headline">
           {{ t("forgot_password", { defaultValue: "Forgot password" }) }}
         </h1></template
       >
@@ -82,14 +85,6 @@ async function submit() {
 </script>
 
 <style scoped>
-.auth-page {
-  max-width: 34rem;
-  margin: 2rem auto;
-}
-.form-stack {
-  display: grid;
-  gap: 1rem;
-}
 .error {
   color: var(--color-danger);
 }

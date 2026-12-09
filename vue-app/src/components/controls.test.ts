@@ -37,7 +37,38 @@ describe("MD2 themes and localized controls", () => {
       ],
     });
     app.mount(host);
+    expect(host.querySelector(".form-field__label")?.textContent).toContain(
+      "Sort",
+    );
+    expect(host.querySelector(".var-field-decorator__placeholder")).toBeNull();
     expect(host.textContent).toContain("Hot");
+    app.unmount();
+  });
+
+  it("keeps text field labels outside the control and exposes hints and errors", async () => {
+    const localization = await createLocalization("en");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(LocalizedTextField, {
+      labelKey: "more",
+      hintKey: "more",
+      error: "Required",
+    });
+    app.component("var-input", Input);
+    app.provide("i18n", localization);
+    app.mount(host);
+
+    expect(host.querySelector(".form-field__label")?.textContent).toContain(
+      "More",
+    );
+    expect(host.querySelector(".var-field-decorator__placeholder")).toBeNull();
+    expect(host.querySelectorAll("small")).toHaveLength(2);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      "Required",
+    );
+    expect(
+      host.querySelector(".var-input")?.getAttribute("aria-describedby"),
+    ).toMatch(/hint-/);
     app.unmount();
   });
 

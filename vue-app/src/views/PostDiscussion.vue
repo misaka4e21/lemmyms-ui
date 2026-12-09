@@ -1,5 +1,9 @@
 <template>
-  <section v-if="postView" class="discussion" aria-labelledby="page-title">
+  <section
+    v-if="postView"
+    class="discussion page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
     <header class="post-heading">
       <div>
         <p class="eyebrow">
@@ -7,7 +11,9 @@
             postView.community.title
           }}</RouterLink>
         </p>
-        <h1 id="page-title" tabindex="-1">{{ postView.post.name }}</h1>
+        <h1 id="page-title" tabindex="-1" class="type-display">
+          {{ postView.post.name }}
+        </h1>
         <p class="byline">
           <RouterLink
             class="creator-avatar-link"
@@ -1774,7 +1780,7 @@ async function reload() {
   height: min(68vh, 48rem);
   display: flex;
   flex-direction: column;
-  background: var(--color-surface, #fff);
+  background: var(--surface-card);
   border: 1px solid var(--color-outline-variant, #ddd);
   border-radius: 0.9rem 0.9rem 0 0;
   box-shadow: 0 -8px 32px #0003;
@@ -1809,41 +1815,35 @@ async function reload() {
 
 .discussion {
   display: grid;
-  gap: 1rem;
-  max-width: 64rem;
-  margin: 0 auto;
+  gap: var(--space-4);
 }
 .post-heading {
-  padding: 1rem 0.25rem 0.25rem;
+  padding: var(--space-4) var(--space-1) var(--space-1);
 }
 .post-heading h1 {
-  font-size: clamp(1.6rem, 3vw, 2.3rem);
-  line-height: 1.2;
-  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 .eyebrow,
 .byline {
   margin: 0;
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
 .byline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .creator-avatar-link {
   display: inline-flex;
   flex: 0 0 auto;
   text-decoration: none;
 }
-h1 {
-  margin: 0.3rem 0;
-}
 .post-body {
-  --card-padding: clamp(1rem, 3vw, 1.75rem);
-  --card-border-radius: 1rem;
+  max-width: var(--measure);
+  justify-self: start;
+  --card-padding: var(--space-5);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
@@ -1852,10 +1852,10 @@ h1 {
 }
 .utility-menu {
   width: min(22rem, calc(100vw - 2rem));
-  padding: 1rem;
+  padding: var(--space-4);
 }
 .post-body :deep(.markdown) {
-  line-height: 1.7;
+  line-height: var(--line-reading);
   overflow-wrap: anywhere;
 }
 .markdown :deep(img),
@@ -1880,7 +1880,7 @@ h1 {
 }
 .actions :deep(.var-button) {
   box-shadow: none;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 .actions :deep(.var-button[aria-pressed="true"]) {
   color: var(--color-primary);
@@ -1937,8 +1937,8 @@ h1 {
 .comment-card {
   margin-inline-start: min(calc(var(--depth) * 1rem), 7rem);
   border-inline-start: 2px solid var(--color-outline-variant);
-  --card-padding: 1rem;
-  --card-border-radius: 0 0.75rem 0.75rem 0;
+  --card-padding: var(--space-4);
+  --card-border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   --card-content-padding: 0;
   --card-content-margin: 0;
 }

@@ -1,15 +1,14 @@
 <template>
-  <section class="reports-page" aria-labelledby="page-title">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">
-          {{ t("moderation", { defaultValue: "Moderation" }) }}
-        </p>
-        <h1 id="page-title" tabindex="-1">{{ t("reports") }}</h1>
-      </div>
-    </header>
+  <section
+    class="reports-page page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="t('moderation', { defaultValue: 'Moderation' })"
+      :title="t('reports')"
+    />
 
-    <div class="filters">
+    <FilterPanel>
       <LocalizedSelect
         :label="t('type', { defaultValue: 'Report type' })"
         :model-value="value('type', 'all')"
@@ -34,7 +33,7 @@
           })
         }}
       </label>
-    </div>
+    </FilterPanel>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <CursorPagination
@@ -42,50 +41,82 @@
       :next="data?.next_page"
       @change="updateCursor"
     >
-    <SpacedVarCard v-if="!reports.length && !error">
-      <p>{{ t("no_reports", { defaultValue: "No reports found." }) }}</p>
-    </SpacedVarCard>
-    <SpacedVarCard
-      v-for="item in reports"
-      :key="reportKey(item)"
-      class="report-card"
-    >
-      <template #title>
-        <RouterLink :to="targetPath(item)">{{ reportTitle(item) }}</RouterLink>
-      </template>
-      <template #subtitle>
-        {{ item.creator.name }} · {{ communityName(item) }} ·
-        {{ formatDateTime(reportCreated(item)) }}
-      </template>
-      <p class="reason">{{ reportReason(item) }}</p>
-      <p class="content">{{ reportContent(item) }}</p>
-      <p v-if="reportResolved(item)" class="resolved">
-        {{ t("resolved_by", { defaultValue: "Resolved by" }) }}
-        {{ reportResolver(item) || t("unknown", { defaultValue: "unknown" }) }}
-      </p>
-      <template #extra>
-        <div v-if="canModerate(item)" class="moderation-actions">
-          <var-input
-            v-model="reasons[reportKey(item)]"
-            :placeholder="t('reason', { defaultValue: 'Moderation reason' })"
-            :disabled="busy.has(reportKey(item))"
-          />
-          <var-input
-            v-model="banDays[reportKey(item)]"
-            type="number"
-            min="0"
-            :placeholder="
-              t('duration_days', {
-                defaultValue: 'Ban duration in days (optional)',
-              })
-            "
-            :disabled="busy.has(reportKey(item))"
-          />
-          <template v-if="item.type_ === 'post' || item.type_ === 'comment'">
+      <SpacedVarCard v-if="!reports.length && !error">
+        <p>{{ t("no_reports", { defaultValue: "No reports found." }) }}</p>
+      </SpacedVarCard>
+      <SpacedVarCard
+        v-for="item in reports"
+        :key="reportKey(item)"
+        class="report-card"
+      >
+        <template #title>
+          <RouterLink :to="targetPath(item)">{{
+            reportTitle(item)
+          }}</RouterLink>
+        </template>
+        <template #subtitle>
+          {{ item.creator.name }} · {{ communityName(item) }} ·
+          {{ formatDateTime(reportCreated(item)) }}
+        </template>
+        <p class="reason">{{ reportReason(item) }}</p>
+        <p class="content">{{ reportContent(item) }}</p>
+        <p v-if="reportResolved(item)" class="resolved">
+          {{ t("resolved_by", { defaultValue: "Resolved by" }) }}
+          {{
+            reportResolver(item) || t("unknown", { defaultValue: "unknown" })
+          }}
+        </p>
+        <template #extra>
+          <div v-if="canModerate(item)" class="moderation-actions">
+            <var-input
+              v-model="reasons[reportKey(item)]"
+              :placeholder="t('reason', { defaultValue: 'Moderation reason' })"
+              :disabled="busy.has(reportKey(item))"
+            />
+            <var-input
+              v-model="banDays[reportKey(item)]"
+              type="number"
+              min="0"
+              :placeholder="
+                t('duration_days', {
+                  defaultValue: 'Ban duration in days (optional)',
+                })
+              "
+              :disabled="busy.has(reportKey(item))"
+            />
+            <template v-if="item.type_ === 'post' || item.type_ === 'comment'">
+              <var-button
+                type="danger"
+                :disabled="busy.has(reportKey(item))"
+                @click="toggleRemoval(item)"
+              >
+                {{
+                  isRemoved(item)
+                    ? t("restore", { defaultValue: "Restore" })
+                    : t("remove")
+                }}
+              </var-button>
+              <var-button
+                type="default"
+                :disabled="busy.has(reportKey(item))"
+                @click="toggleCommunityBan(item)"
+              >
+                {{
+                  isCommunityBanned(item)
+                    ? t("unban_from_community", {
+                        defaultValue: "Unban from community",
+                      })
+                    : t("ban_from_community", {
+                        defaultValue: "Ban from community",
+                      })
+                }}
+              </var-button>
+            </template>
             <var-button
+              v-else-if="item.type_ === 'community'"
               type="danger"
               :disabled="busy.has(reportKey(item))"
-              @click="toggleRemoval(item)"
+              @click="toggleCommunityRemoval(item)"
             >
               {{
                 isRemoved(item)
@@ -94,60 +125,32 @@
               }}
             </var-button>
             <var-button
+              v-if="myUser?.local_user_view.local_user.admin"
               type="default"
               :disabled="busy.has(reportKey(item))"
-              @click="toggleCommunityBan(item)"
+              @click="toggleSiteBan(item)"
             >
               {{
-                isCommunityBanned(item)
-                  ? t("unban_from_community", {
-                      defaultValue: "Unban from community",
-                    })
-                  : t("ban_from_community", {
-                      defaultValue: "Ban from community",
-                    })
+                isSiteBanned(item)
+                  ? t("unban", { defaultValue: "Unban account" })
+                  : t("ban", { defaultValue: "Ban account" })
               }}
             </var-button>
-          </template>
+          </div>
           <var-button
-            v-else-if="item.type_ === 'community'"
-            type="danger"
-            :disabled="busy.has(reportKey(item))"
-            @click="toggleCommunityRemoval(item)"
-          >
-            {{
-              isRemoved(item)
-                ? t("restore", { defaultValue: "Restore" })
-                : t("remove")
-            }}
-          </var-button>
-          <var-button
-            v-if="myUser?.local_user_view.local_user.admin"
+            v-if="canModerate(item)"
             type="default"
             :disabled="busy.has(reportKey(item))"
-            @click="toggleSiteBan(item)"
+            @click="toggleResolution(item)"
           >
             {{
-              isSiteBanned(item)
-                ? t("unban", { defaultValue: "Unban account" })
-                : t("ban", { defaultValue: "Ban account" })
+              reportResolved(item)
+                ? t("reopen_report", { defaultValue: "Reopen report" })
+                : t("resolve_report", { defaultValue: "Resolve report" })
             }}
           </var-button>
-        </div>
-        <var-button
-          v-if="canModerate(item)"
-          type="default"
-          :disabled="busy.has(reportKey(item))"
-          @click="toggleResolution(item)"
-        >
-          {{
-            reportResolved(item)
-              ? t("reopen_report", { defaultValue: "Reopen report" })
-              : t("resolve_report", { defaultValue: "Resolve report" })
-          }}
-        </var-button>
-      </template>
-    </SpacedVarCard>
+        </template>
+      </SpacedVarCard>
     </CursorPagination>
   </section>
 </template>
@@ -159,6 +162,8 @@ import type { ReportCombinedView } from "lemmy-js-client";
 import type { MyUserInfo } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -298,7 +303,7 @@ function targetPath(item: ReportCombinedView) {
     case "private_message":
       return `/create_private_message/${item.creator.id}`;
     case "community":
-      return objectPath('community', item.community);
+      return objectPath("community", item.community);
   }
 }
 function communityName(item: ReportCombinedView) {
@@ -539,36 +544,22 @@ async function toggleSiteBan(item: ReportCombinedView) {
 <style scoped>
 .reports-page {
   display: grid;
-  gap: 1rem;
-  max-width: 64rem;
-  margin: 0 auto;
+  gap: var(--space-5);
 }
-.page-header,
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.eyebrow,
 .resolved {
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
-.page-header h1 {
-  margin: 0.25rem 0 0;
-}
-.filters label {
+.filter-panel__content label {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .report-card {
   overflow-wrap: anywhere;
 }
 .moderation-actions {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--space-3);
   align-items: center;
   flex-wrap: wrap;
   margin-bottom: 0.75rem;
@@ -577,7 +568,7 @@ async function toggleSiteBan(item: ReportCombinedView) {
   flex: 1 1 15rem;
 }
 .reason {
-  font-weight: 600;
+  font-weight: var(--weight-emphasis);
 }
 .content {
   white-space: pre-wrap;

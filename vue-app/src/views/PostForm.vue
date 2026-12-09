@@ -1,11 +1,13 @@
 <template>
-  <section class="form-page" aria-labelledby="page-title">
-    <p v-if="!composerData" class="eyebrow">
-      {{ t("create_post", { defaultValue: "Create post" }) }}
-    </p>
-    <h1 v-if="!composerData" id="page-title" tabindex="-1">
-      {{ t("create_post") }}
-    </h1>
+  <section
+    class="form-page page-stack page-shell page-shell--form"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      v-if="!composerData"
+      :eyebrow="t('create_post', { defaultValue: 'Create post' })"
+      :title="t('create_post')"
+    />
     <SpacedVarCard v-if="crossPost" class="cross-post-source">
       <template #title>{{
         t("cross_post", { defaultValue: "Cross-post" })
@@ -95,16 +97,17 @@
         <p v-if="metadataLoading" role="status">
           {{ t("loading", { defaultValue: "Loading…" }) }}
         </p>
-        <button
+        <var-button
           v-if="suggestedTitle && suggestedTitle !== title.trim()"
-          type="button"
+          type="primary"
+          text
           class="suggestion"
           @click="title = suggestedTitle"
         >
           {{
             t("copy_suggested_title", { defaultValue: "Use suggested title" })
           }}: {{ suggestedTitle }}
-        </button>
+        </var-button>
         <p v-if="metadataError" class="muted">{{ metadataError }}</p>
         <SpacedVarCard v-if="relatedPosts.length" class="related-posts">
           <template #title>{{
@@ -246,6 +249,7 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 import ImageUploadPicker from "../components/ImageUploadPicker.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import VarletImage from "../components/VarletImage.vue";
 import { isImage, isMedia } from "../../../src/shared/utils/media";
 import MarkdownEditor from "../components/MarkdownEditor.vue";
@@ -544,27 +548,16 @@ async function submit() {
 </script>
 
 <style scoped>
-.form-page {
-  max-width: 54rem;
-  margin: 0 auto;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-h1 {
-  margin: 0.25rem 0 1rem;
-}
 .form-card {
-  --card-padding: clamp(1rem, 3vw, 2rem);
-  --card-border-radius: 0.75rem;
+  --card-padding: var(--space-5);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
 .form-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.1rem;
+  gap: var(--space-4);
 }
 .form-content > * {
   min-width: 0;
@@ -572,41 +565,42 @@ h1 {
 }
 .community-search {
   display: grid;
-  gap: 0.45rem;
-  font-weight: 600;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
 }
 .community-search :deep(.var-auto-complete) {
   font-weight: 400;
 }
 .community-search small {
-  color: var(--color-on-surface-variant);
-  font-weight: 400;
+  color: var(--text-secondary);
+  font-weight: var(--weight-regular);
 }
 .field {
   display: grid;
-  gap: 0.45rem;
+  gap: var(--space-2);
 }
 .check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .community-preview {
   margin: 0;
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
 .error {
   color: var(--color-danger);
 }
 .media-warning {
   margin: 0;
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
 .schedule-dialog {
   width: min(20rem, calc(100vw - 0.5rem));
   max-height: 85vh;
   overflow: auto;
-  --card-padding: 0.5rem;
+  --card-padding: var(--space-2);
+  --card-border-radius: var(--radius-md);
   --card-content-padding: 0;
   --card-content-margin: 0.5rem 0 0;
 }
@@ -616,8 +610,8 @@ h1 {
 .schedule-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 0.75rem;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 .url-preview {
   max-width: min(100%, 20rem);

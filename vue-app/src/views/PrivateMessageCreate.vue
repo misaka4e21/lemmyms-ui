@@ -1,11 +1,12 @@
 <template>
-  <section class="message-page" aria-labelledby="page-title">
-    <header class="page-header">
-      <p class="eyebrow">{{ t("notifications") }}</p>
-      <h1 id="page-title" tabindex="-1">
-        {{ t("send_message", { defaultValue: "Send a private message" }) }}
-      </h1>
-    </header>
+  <section
+    class="message-page page-stack page-shell page-shell--form"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="t('notifications')"
+      :title="t('send_message', { defaultValue: 'Send a private message' })"
+    />
     <SpacedVarCard v-if="recipient">
       <template #title>
         {{
@@ -65,6 +66,7 @@ import { RouterLink } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
+import PageHeader from "../components/layout/PageHeader.vue";
 import MarkdownEditor from "../components/MarkdownEditor.vue";
 
 const { data } = useRouteData<
@@ -105,30 +107,20 @@ async function send() {
 
 <style scoped>
 .message-page {
-  display: grid;
-  gap: 1rem;
-  max-width: 48rem;
-  margin: 0 auto;
-}
-.page-header h1 {
-  margin: 0.25rem 0 0;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
+  gap: var(--space-4);
 }
 .message-form {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .message-form label {
   display: grid;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .actions {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   flex-wrap: wrap;
 }
 .error {

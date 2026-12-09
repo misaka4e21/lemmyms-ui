@@ -634,7 +634,7 @@ onBeforeUnmount(() => {
   max-height: 85vh;
   overflow: auto;
   padding: 0.75rem;
-  background: var(--color-surface);
+  background: var(--surface-card);
 }
 .emoji-options {
   padding: 0.5rem;

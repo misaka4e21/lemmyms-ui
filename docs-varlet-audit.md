@@ -6,8 +6,17 @@ Scope: every Vue single-file component under `vue-app/src/views` and `vue-app/sr
 
 - Form fields and actions use Varlet components (`var-input`, `var-select`, `var-checkbox`, `var-uploader`, `var-date-picker`, `var-time-picker`, and `var-button`). Delete and moderation confirmations use the Varlet `Dialog` service.
 - Repeated content and form surfaces use `var-card`, including posts, comments, notifications, embeds, administration sections, and empty states. CSS customizes VarCard tokens for spacing and MD2 shape; it does not draw substitute card surfaces.
+- Filter panels, profile headers, and entity headers use `var-paper` with the shared `FilterPanel` wrapper or the shared `.surface-panel` class. These surfaces use the theme surface and divider tokens instead of page-local backgrounds and radii.
 - The application header uses `var-app-bar`; the mobile navigation scrim uses `var-overlay`; the Markdown editor uses `var-tabs` and `var-tab`.
+- Standard page titles use `PageHeader`, and app-bar icon actions use `TopbarIconButton`. Both components keep the shared typography, spacing, and 48px icon-button behavior.
+- `LocalizedTextField` and `LocalizedSelect` use external labels and pass `hint="false"` to their Varlet controls. Their rows use the shared 44px control height and 8px label gap.
 - A source scan found no native `input`, `select`, `textarea`, or `button` elements in Vue templates. The remaining native confirmation prompts were replaced with Varlet Dialog.
+
+## Shared style layer
+
+- `vue-app/src/styles/tokens.css` owns the MD2 type roles, spacing, radii, layout widths, control height, and semantic surface aliases.
+- `vue-app/src/styles/global.css` owns base elements, the device default font stack, the application shell, Markdown, focus styles, and shared page classes.
+- `vue-app/src/services/theme.ts` owns the light and dark palettes, named theme overrides, and the browser theme color update.
 
 ## Intentional semantic compositions
 
@@ -16,3 +25,5 @@ Scope: every Vue single-file component under `vue-app/src/views` and `vue-app/sr
 - Native `form`, `fieldset`, `label`, headings, lists, links, `video`, `audio`, and `iframe` provide browser semantics or media playback/embed behavior; fields and actions inside forms use Varlet components. VarletJS has no equivalent media player or iframe component.
 - The two `<article>` elements in `AdminSettings.vue` are compact semantic rows inside VarCards (emoji and OAuth provider lists), not independent card surfaces. They use Varlet buttons for their actions.
 - Content markup produced by the Markdown renderer and ordinary anchors remain semantic HTML; they are content, not hand-built interactive widgets.
+- `PageHeader` renders the semantic `header` and `h1` inside the layout component. Its actions slot holds Varlet controls.
+- The embed route keeps a compact `h1` because it renders inside another site. It uses the shared type and surface tokens, and it has no page navigation or app-bar controls.

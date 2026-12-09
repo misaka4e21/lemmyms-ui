@@ -93,10 +93,9 @@ function openLinksInNewTab(event: MouseEvent) {
   box-sizing: border-box;
   background: #171717;
   color: #eee;
-  font:
-    14px/1.5 Roboto,
-    "Noto Sans",
-    sans-serif;
+  font-family: var(--ui-font-family);
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 .embed-card {
   max-width: 40rem;
@@ -105,8 +104,8 @@ function openLinksInNewTab(event: MouseEvent) {
   background: #222;
   overflow-wrap: anywhere;
   color: #fff;
-  --card-padding: 1rem;
-  --card-border-radius: 0.75rem;
+  --card-padding: var(--space-4);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
@@ -124,8 +123,8 @@ footer {
   text-decoration: none;
 }
 h1 {
-  font-size: 1.2rem;
-  line-height: 1.4;
+  font-size: var(--font-size-item-title);
+  line-height: var(--line-height-item-title);
 }
 h1 a {
   color: inherit;
@@ -168,9 +167,8 @@ footer {
 .embed-error {
   padding: 1rem;
   color: #b00020;
-  font:
-    14px/1.5 Roboto,
-    "Noto Sans",
-    sans-serif;
+  font-family: var(--ui-font-family);
+  font-size: 0.875rem;
+  line-height: 1.5;
 }
 </style>

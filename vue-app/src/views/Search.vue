@@ -1,88 +1,93 @@
 <template>
-  <section class="page-stack" aria-labelledby="page-title">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">{{ t("discover", { defaultValue: "Discover" }) }}</p>
-        <h1 id="page-title" tabindex="-1">{{ t("search") }}</h1>
-      </div>
-    </header>
+  <section
+    class="page-stack page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="t('discover', { defaultValue: 'Discover' })"
+      :title="t('search')"
+    />
 
-    <form class="search-panel" @submit.prevent="submit">
-      <label class="query-field">
-        {{ t("search") }}
-        <var-input v-model="queryText" :placeholder="t('search')" />
-      </label>
-      <LocalizedSelect
-        :label="t('type', { defaultValue: 'Type' })"
-        :model-value="value('type', 'all')"
-        :options="types"
-        @update:model-value="updateValue('type', $event)"
-      />
-      <LocalizedSelect
-        :label="t('listing_type', { defaultValue: 'Scope' })"
-        :model-value="value('listingType', 'all')"
-        :options="listingTypes"
-        @update:model-value="updateValue('listingType', $event)"
-      />
-      <div class="entity-filter">
-        <label
-          >{{ t("community", { defaultValue: "Community" })
-          }}<var-input
-            v-model="communityTerm"
-            :placeholder="
-              t('search_communities', { defaultValue: 'Search communities' })
-            "
-        /></label>
-        <var-button
-          type="default"
-          :disabled="searchingCommunity || !communityTerm.trim()"
-          @click="findCommunities"
-          >{{ t("search") }}</var-button
-        >
+    <form @submit.prevent="submit">
+      <FilterPanel>
+        <label class="query-field">
+          {{ t("search") }}
+          <var-input v-model="queryText" :placeholder="t('search')" />
+        </label>
         <LocalizedSelect
-          :label="t('community', { defaultValue: 'Community' })"
-          :model-value="value('communityId', '')"
-          :options="communityOptions"
-          @update:model-value="updateValue('communityId', $event)"
+          :label="t('type', { defaultValue: 'Type' })"
+          :model-value="value('type', 'all')"
+          :options="types"
+          @update:model-value="updateValue('type', $event)"
         />
-      </div>
-      <div class="entity-filter">
-        <label
-          >{{ t("creator", { defaultValue: "Creator" })
-          }}<var-input
-            v-model="creatorTerm"
-            :placeholder="t('search_users', { defaultValue: 'Search users' })"
-        /></label>
-        <var-button
-          type="default"
-          :disabled="searchingCreator || !creatorTerm.trim()"
-          @click="findCreators"
-          >{{ t("search") }}</var-button
-        >
         <LocalizedSelect
-          :label="t('creator', { defaultValue: 'Creator' })"
-          :model-value="value('creatorId', '')"
-          :options="creatorOptions"
-          @update:model-value="updateValue('creatorId', $event)"
+          :label="t('listing_type', { defaultValue: 'Scope' })"
+          :model-value="value('listingType', 'all')"
+          :options="listingTypes"
+          @update:model-value="updateValue('listingType', $event)"
         />
-      </div>
-      <label class="check-filter">
-        <var-checkbox
-          :model-value="value('titleOnly', 'false') === 'true'"
-          @update:model-value="setFlag('titleOnly', $event)"
-        />
-        {{ t("title_only", { defaultValue: "Search titles only" }) }}
-      </label>
-      <label class="check-filter">
-        <var-checkbox
-          :model-value="value('postUrlOnly', 'false') === 'true'"
-          @update:model-value="setFlag('postUrlOnly', $event)"
-        />
-        {{ t("post_url_only", { defaultValue: "Match post URLs" }) }}
-      </label>
-      <var-button native-type="submit" type="primary">{{
-        t("search")
-      }}</var-button>
+        <div class="entity-filter">
+          <label
+            >{{ t("community", { defaultValue: "Community" })
+            }}<var-input
+              v-model="communityTerm"
+              :placeholder="
+                t('search_communities', { defaultValue: 'Search communities' })
+              "
+          /></label>
+          <var-button
+            type="default"
+            :disabled="searchingCommunity || !communityTerm.trim()"
+            @click="findCommunities"
+            >{{ t("search") }}</var-button
+          >
+          <LocalizedSelect
+            :label="t('community', { defaultValue: 'Community' })"
+            :model-value="value('communityId', '')"
+            :options="communityOptions"
+            @update:model-value="updateValue('communityId', $event)"
+          />
+        </div>
+        <div class="entity-filter">
+          <label
+            >{{ t("creator", { defaultValue: "Creator" })
+            }}<var-input
+              v-model="creatorTerm"
+              :placeholder="
+                t('search_users', { defaultValue: 'Search users' })
+              "
+          /></label>
+          <var-button
+            type="default"
+            :disabled="searchingCreator || !creatorTerm.trim()"
+            @click="findCreators"
+            >{{ t("search") }}</var-button
+          >
+          <LocalizedSelect
+            :label="t('creator', { defaultValue: 'Creator' })"
+            :model-value="value('creatorId', '')"
+            :options="creatorOptions"
+            @update:model-value="updateValue('creatorId', $event)"
+          />
+        </div>
+        <label class="check-filter">
+          <var-checkbox
+            :model-value="value('titleOnly', 'false') === 'true'"
+            @update:model-value="setFlag('titleOnly', $event)"
+          />
+          {{ t("title_only", { defaultValue: "Search titles only" }) }}
+        </label>
+        <label class="check-filter">
+          <var-checkbox
+            :model-value="value('postUrlOnly', 'false') === 'true'"
+            @update:model-value="setFlag('postUrlOnly', $event)"
+          />
+          {{ t("post_url_only", { defaultValue: "Match post URLs" }) }}
+        </label>
+        <var-button native-type="submit" type="primary">{{
+          t("search")
+        }}</var-button>
+      </FilterPanel>
     </form>
 
     <p v-if="!searchTerm" class="hint">
@@ -106,69 +111,71 @@
         :next="response.next_page"
         @change="updateCursor"
       >
-      <section v-if="communities.length" class="result-section">
-        <h2>{{ t("communities") }}</h2>
-        <SpacedVarCard v-for="item in communities" :key="item.community.id">
-          <template #title
-            ><RouterLink :to="objectPath('community', item.community)">{{
-              item.community.title
-            }}</RouterLink></template
-          >
-          <template #subtitle
-            >{{ item.community.name }} · {{ item.community.subscribers }}
-            {{ t("subscribers", { defaultValue: "subscribers" }) }}</template
-          >
-          <p>{{ item.community.summary || item.community.sidebar }}</p>
-          <template #extra
-            ><CommunityFollowButton :community="item"
-          /></template>
-        </SpacedVarCard>
-      </section>
+        <section v-if="communities.length" class="result-section">
+          <h2>{{ t("communities") }}</h2>
+          <SpacedVarCard v-for="item in communities" :key="item.community.id">
+            <template #title
+              ><RouterLink :to="objectPath('community', item.community)">{{
+                item.community.title
+              }}</RouterLink></template
+            >
+            <template #subtitle
+              >{{ item.community.name }} · {{ item.community.subscribers }}
+              {{ t("subscribers", { defaultValue: "subscribers" }) }}</template
+            >
+            <p>{{ item.community.summary || item.community.sidebar }}</p>
+            <template #extra
+              ><CommunityFollowButton :community="item"
+            /></template>
+          </SpacedVarCard>
+        </section>
 
-      <section v-if="multiCommunities.length" class="result-section">
-        <h2>{{ t("multi_communities") }}</h2>
-        <SpacedVarCard v-for="item in multiCommunities" :key="item.multi.id">
-          <template #title
-            ><RouterLink :to="objectPath('multi', item.multi)">{{
-              item.multi.title || item.multi.name
-            }}</RouterLink></template
-          >
-          <template #subtitle>{{ item.multi.name }}</template>
-          <p>{{ item.multi.summary }}</p>
-        </SpacedVarCard>
-      </section>
+        <section v-if="multiCommunities.length" class="result-section">
+          <h2>{{ t("multi_communities") }}</h2>
+          <SpacedVarCard v-for="item in multiCommunities" :key="item.multi.id">
+            <template #title
+              ><RouterLink :to="objectPath('multi', item.multi)">{{
+                item.multi.title || item.multi.name
+              }}</RouterLink></template
+            >
+            <template #subtitle>{{ item.multi.name }}</template>
+            <p>{{ item.multi.summary }}</p>
+          </SpacedVarCard>
+        </section>
 
-      <section v-if="persons.length" class="result-section">
-        <h2>{{ t("users") }}</h2>
-        <SpacedVarCard v-for="item in persons" :key="item.person.id">
-          <template #title
-            ><RouterLink :to="objectPath('person', item.person)">{{
-              item.person.display_name || item.person.name
-            }}</RouterLink></template
-          >
-          <template #subtitle
-            >{{ item.person.name }} · {{ item.person.ap_id }}</template
-          >
-          <p>{{ item.person.bio }}</p>
-        </SpacedVarCard>
-      </section>
+        <section v-if="persons.length" class="result-section">
+          <h2>{{ t("users") }}</h2>
+          <SpacedVarCard v-for="item in persons" :key="item.person.id">
+            <template #title
+              ><RouterLink :to="objectPath('person', item.person)">{{
+                item.person.display_name || item.person.name
+              }}</RouterLink></template
+            >
+            <template #subtitle
+              >{{ item.person.name }} · {{ item.person.ap_id }}</template
+            >
+            <p>{{ item.person.bio }}</p>
+          </SpacedVarCard>
+        </section>
 
-      <section v-if="posts.length" class="result-section">
-        <h2>{{ t("posts") }}</h2>
-        <PostFeed :posts="posts" />
-      </section>
-      <section v-if="comments.length" class="result-section">
-        <h2>{{ t("comments") }}</h2>
-        <CommentFeed
-          :comments="comments"
-          :empty-text="t('no_comments', { defaultValue: 'No comments found.' })"
-        />
-      </section>
-      <SpacedVarCard v-if="!hasResults"
-        ><p>
-          {{ t("no_results", { defaultValue: "No results found." }) }}
-        </p></SpacedVarCard
-      >
+        <section v-if="posts.length" class="result-section">
+          <h2>{{ t("posts") }}</h2>
+          <PostFeed :posts="posts" />
+        </section>
+        <section v-if="comments.length" class="result-section">
+          <h2>{{ t("comments") }}</h2>
+          <CommentFeed
+            :comments="comments"
+            :empty-text="
+              t('no_comments', { defaultValue: 'No comments found.' })
+            "
+          />
+        </section>
+        <SpacedVarCard v-if="!hasResults"
+          ><p>
+            {{ t("no_results", { defaultValue: "No results found." }) }}
+          </p></SpacedVarCard
+        >
       </CursorPagination>
     </template>
   </section>
@@ -188,6 +195,8 @@ import { RouterLink } from "vue-router";
 import CommentFeed from "../components/CommentFeed.vue";
 import CommunityFollowButton from "../components/CommunityFollowButton.vue";
 import CursorPagination from "../components/CursorPagination.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import PostFeed from "../components/PostFeed.vue";
 import { useLocalization } from "../composables/useLocalization";
@@ -296,9 +305,10 @@ const resolvedPath = computed(() => {
   if (resolved.type_ === "post") return `/post/${resolved.post.id}`;
   if (resolved.type_ === "comment")
     return `/post/${resolved.post.id}/${resolved.comment.id}`;
-  if (resolved.type_ === "person") return objectPath('person', resolved.person);
-  if (resolved.type_ === "community") return objectPath('community', resolved.community);
-  return objectPath('multi', resolved.multi);
+  if (resolved.type_ === "person") return objectPath("person", resolved.person);
+  if (resolved.type_ === "community")
+    return objectPath("community", resolved.community);
+  return objectPath("multi", resolved.multi);
 });
 watch(
   () => route.query.q,
@@ -364,43 +374,21 @@ function submit() {
 </script>
 
 <style scoped>
-.page-stack {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 76rem;
-  margin: 0 auto;
-}
-.page-header h1 {
-  margin: 0.25rem 0 0;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-.search-panel {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.9rem;
-  padding: 1.25rem;
-  background: var(--color-surface-container, #fff);
-  border-radius: 12px;
-}
 .query-field {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-2);
   flex: 1 1 20rem;
 }
 .entity-filter {
   display: grid;
   grid-template-columns: minmax(8rem, 1fr) auto;
   align-items: end;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: min(100%, 19rem);
 }
 .entity-filter label {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-2);
 }
 .entity-filter :deep(.localized-select) {
   grid-column: 1 / -1;
@@ -408,19 +396,20 @@ function submit() {
 .check-filter {
   display: flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: var(--space-2);
   min-height: 3rem;
 }
 .result-section {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .result-section h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
 }
 .hint {
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
 .resolved-result {
   border-inline-start: 4px solid var(--color-primary);

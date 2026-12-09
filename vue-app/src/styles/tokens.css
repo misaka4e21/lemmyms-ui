@@ -1,0 +1,185 @@
+:root {
+  --ui-font-family:
+    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans",
+    "Helvetica Neue", Arial, sans-serif;
+
+  --font-size-overline: 0.75rem;
+  --line-height-overline: 1rem;
+  --font-weight-overline: 500;
+  --letter-spacing-overline: 0.08em;
+  --font-size-caption: 0.75rem;
+  --line-height-caption: 1rem;
+  --font-size-body-2: 0.875rem;
+  --line-height-body-2: 1.25rem;
+  --font-size-body-1: 1rem;
+  --line-height-body-1: 1.5rem;
+  --font-size-subtitle: 1rem;
+  --line-height-subtitle: 1.5rem;
+  --font-size-title: 1.25rem;
+  --line-height-title: 1.75rem;
+  --font-size-headline: 1.5rem;
+  --line-height-headline: 2rem;
+  --font-size-display: 2rem;
+  --line-height-display: 2.5rem;
+  --font-size-item-title: 1.125rem;
+  --line-height-item-title: 1.4rem;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-emphasis: 600;
+  --line-heading: 1.2;
+  --line-body: 1.5;
+  --line-reading: 1.65;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 2.5rem;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+
+  --layout-wide: 86rem;
+  --layout-standard: 72rem;
+  --layout-form: 52rem;
+  --layout-auth: 36rem;
+  --measure: 43rem;
+
+  --control-height: 44px;
+  --field-decorator-standard-normal-non-hint-margin-top: 10px;
+  --field-decorator-standard-normal-non-hint-margin-bottom: 10px;
+
+  --card-padding: var(--space-4);
+  --paper-border-radius: var(--radius-sm);
+  --dialog-border-radius: var(--radius-md);
+
+  --surface-page: var(--color-body);
+  --surface-card: var(--color-surface-container-highest);
+  --surface-panel: var(--color-surface-container);
+  --surface-subtle: var(--color-surface-container-low);
+  --text-primary: var(--color-text);
+  --text-secondary: var(--color-on-surface-variant);
+  --divider: var(--color-outline-variant);
+  --status-danger-surface: var(--color-danger-container);
+  --status-on-danger-surface: var(--color-on-danger-container);
+}
+
+.type-overline {
+  font-size: var(--font-size-overline);
+  line-height: var(--line-height-overline);
+  font-weight: var(--font-weight-overline);
+  letter-spacing: var(--letter-spacing-overline);
+  text-transform: uppercase;
+}
+
+.type-caption {
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+  font-weight: var(--weight-regular);
+}
+
+.type-body-2 {
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
+  font-weight: var(--weight-regular);
+}
+
+.type-body-1 {
+  font-size: var(--font-size-body-1);
+  line-height: var(--line-height-body-1);
+  font-weight: var(--weight-regular);
+}
+
+.type-subtitle {
+  font-size: var(--font-size-subtitle);
+  line-height: var(--line-height-subtitle);
+  font-weight: var(--weight-medium);
+}
+
+.type-title {
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
+  font-weight: var(--weight-medium);
+}
+
+.type-headline {
+  font-size: var(--font-size-headline);
+  line-height: var(--line-height-headline);
+  font-weight: var(--weight-medium);
+}
+
+.type-display {
+  font-size: var(--font-size-display);
+  line-height: var(--line-height-display);
+  font-weight: var(--weight-medium);
+}
+
+.type-item-title {
+  font-size: var(--font-size-item-title);
+  line-height: var(--line-height-item-title);
+  font-weight: var(--weight-emphasis);
+}
+
+.page-shell {
+  width: 100%;
+  margin: 0 auto;
+}
+
+.page-shell--wide {
+  max-width: var(--layout-wide);
+}
+
+.page-shell--standard {
+  max-width: var(--layout-standard);
+}
+
+.page-shell--form {
+  max-width: var(--layout-form);
+}
+
+.page-shell--auth {
+  max-width: var(--layout-auth);
+}
+
+.page-shell--reading {
+  max-width: var(--measure);
+}
+
+.surface-panel {
+  background: var(--surface-panel);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+}
+
+.form-grid {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form-field {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.form-field__label {
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
+  font-weight: var(--weight-medium);
+}
+
+.form-field__hint {
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+}
+
+@media (max-width: 40rem) {
+  :root {
+    --font-size-display: 1.75rem;
+    --line-height-display: 2.25rem;
+  }
+}

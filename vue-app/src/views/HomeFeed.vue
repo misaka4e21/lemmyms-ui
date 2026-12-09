@@ -1,20 +1,22 @@
 <template>
-  <section class="page-stack" aria-labelledby="page-title">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">{{ siteName }}</p>
-        <h1 id="page-title" tabindex="-1">
-          {{ t("home", { defaultValue: "Home" }) }}
-        </h1>
-      </div>
-      <LocalizedSelect
-        class="view-select"
-        :label="t('view', { defaultValue: 'View' })"
-        :model-value="mode"
-        :options="modeOptions"
-        @update:model-value="setMode(String($event))"
-      />
-    </header>
+  <section
+    class="page-stack page-shell page-shell--wide"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="siteName"
+      :title="t('home', { defaultValue: 'Home' })"
+    >
+      <template #actions>
+        <LocalizedSelect
+          class="view-select"
+          :label="t('view', { defaultValue: 'View' })"
+          :model-value="mode"
+          :options="modeOptions"
+          @update:model-value="setMode(String($event))"
+        />
+      </template>
+    </PageHeader>
     <SpacedVarCard
       v-if="showDonationReminder"
       class="donation-reminder"
@@ -49,67 +51,69 @@
       v-if="data?.site.tagline?.content"
       :source="data.site.tagline.content"
     />
-    <form class="filter-panel" @submit.prevent>
-      <LocalizedSelect
-        :label="t('listing_type', { defaultValue: 'Feed' })"
-        :model-value="value('listingType', defaultListing)"
-        :options="listingOptions"
-        @update:model-value="setFilter('listingType', String($event))"
-      />
-      <LocalizedSelect
-        :label="t('type', { defaultValue: 'Content' })"
-        :model-value="value('postOrCommentType', 'post')"
-        :options="contentOptions"
-        @update:model-value="setFilter('postOrCommentType', String($event))"
-      />
-      <LocalizedSelect
-        :label="t('sort')"
-        :model-value="value('sort', defaultSort)"
-        :options="sortOptions"
-        @update:model-value="setFilter('sort', String($event))"
-      />
-      <TimeRangeFilter
-        :model-value="value('time', defaultTime)"
-        @update:model-value="setFilter('time', String($event))"
-      />
-      <div
-        class="filter-toggles"
-        :aria-label="t('filters', { defaultValue: 'Feed filters' })"
-      >
-        <label class="check-filter">
-          <var-checkbox
-            :model-value="value('showHidden', 'false') === 'true'"
-            @update:model-value="
-              setFilter('showHidden', $event ? 'true' : undefined)
-            "
-          />
-          <span>{{ t("show_hidden", { defaultValue: "Show hidden" }) }}</span>
-        </label>
-        <label class="check-filter">
-          <var-checkbox
-            :model-value="value('showRead', defaultShowRead) !== 'false'"
-            @update:model-value="
-              setFilter('showRead', $event ? 'true' : 'false')
-            "
-          />
-          <span>{{ t("show_read", { defaultValue: "Show read" }) }}</span>
-        </label>
-        <label class="check-filter">
-          <var-checkbox
-            :model-value="
-              value('hidePostsWithMedia', defaultHideMedia) === 'true'
-            "
-            @update:model-value="
-              setFilter('hidePostsWithMedia', $event ? 'true' : 'false')
-            "
-          />
-          <span>{{
-            t("hide_posts_with_media", {
-              defaultValue: "Hide posts with media",
-            })
-          }}</span>
-        </label>
-      </div>
+    <form @submit.prevent>
+      <FilterPanel class="filter-panel--grid">
+        <LocalizedSelect
+          :label="t('listing_type', { defaultValue: 'Feed' })"
+          :model-value="value('listingType', defaultListing)"
+          :options="listingOptions"
+          @update:model-value="setFilter('listingType', String($event))"
+        />
+        <LocalizedSelect
+          :label="t('type', { defaultValue: 'Content' })"
+          :model-value="value('postOrCommentType', 'post')"
+          :options="contentOptions"
+          @update:model-value="setFilter('postOrCommentType', String($event))"
+        />
+        <LocalizedSelect
+          :label="t('sort')"
+          :model-value="value('sort', defaultSort)"
+          :options="sortOptions"
+          @update:model-value="setFilter('sort', String($event))"
+        />
+        <TimeRangeFilter
+          :model-value="value('time', defaultTime)"
+          @update:model-value="setFilter('time', String($event))"
+        />
+        <div
+          class="filter-toggles"
+          :aria-label="t('filters', { defaultValue: 'Feed filters' })"
+        >
+          <label class="check-filter">
+            <var-checkbox
+              :model-value="value('showHidden', 'false') === 'true'"
+              @update:model-value="
+                setFilter('showHidden', $event ? 'true' : undefined)
+              "
+            />
+            <span>{{ t("show_hidden", { defaultValue: "Show hidden" }) }}</span>
+          </label>
+          <label class="check-filter">
+            <var-checkbox
+              :model-value="value('showRead', defaultShowRead) !== 'false'"
+              @update:model-value="
+                setFilter('showRead', $event ? 'true' : 'false')
+              "
+            />
+            <span>{{ t("show_read", { defaultValue: "Show read" }) }}</span>
+          </label>
+          <label class="check-filter">
+            <var-checkbox
+              :model-value="
+                value('hidePostsWithMedia', defaultHideMedia) === 'true'
+              "
+              @update:model-value="
+                setFilter('hidePostsWithMedia', $event ? 'true' : 'false')
+              "
+            />
+            <span>{{
+              t("hide_posts_with_media", {
+                defaultValue: "Hide posts with media",
+              })
+            }}</span>
+          </label>
+        </div>
+      </FilterPanel>
     </form>
     <CursorPagination
       :previous="page?.prev_page"
@@ -143,6 +147,8 @@ import type {
 
 import CommentFeed from "../components/CommentFeed.vue";
 import CursorPagination from "../components/CursorPagination.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import PostFeed from "../components/PostFeed.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
@@ -263,43 +269,12 @@ function donate() {
 </script>
 
 <style scoped>
-.page-stack {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 86rem;
-  margin: 0 auto;
-}
-.page-header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.eyebrow {
-  color: var(--color-on-surface-variant);
-  margin: 0;
-}
-h1 {
-  margin: 0.25rem 0 0;
-  font-size: clamp(1.8rem, 4vw, 2.5rem);
-}
-.filter-panel {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(9rem, 1fr));
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 1rem;
-  padding: 1.25rem;
-  background: var(--color-surface-container, #fff);
-  border: 1px solid var(--color-outline-variant, #dedede);
-  border-radius: 0.75rem;
-}
 .filter-toggles {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.5rem 1.25rem;
+  gap: var(--space-2) var(--space-5);
 }
 .view-select {
   min-width: 8rem;
@@ -307,30 +282,9 @@ h1 {
 .check-filter {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  color: var(--color-on-surface-variant, #555);
-  font-size: 0.875rem;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
   cursor: pointer;
-}
-@media (max-width: 760px) {
-  .filter-panel {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .view-select {
-    min-width: 7rem;
-  }
-}
-@media (max-width: 480px) {
-  .filter-panel {
-    grid-template-columns: 1fr;
-    padding: 1rem;
-  }
-  .filter-toggles {
-    display: grid;
-    grid-template-columns: 1fr;
-  }
-  .page-header {
-    align-items: start;
-  }
 }
 </style>

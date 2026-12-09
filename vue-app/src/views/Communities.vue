@@ -1,134 +1,146 @@
 <template>
-  <section class="page-stack" aria-labelledby="page-title">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">{{ siteName }}</p>
-        <h1 id="page-title" tabindex="-1">{{ t("communities") }}</h1>
-      </div>
-      <div class="header-actions">
-        <RouterLink v-if="canCreateCommunity" to="/create_community">
+  <section
+    class="page-stack page-shell page-shell--wide"
+    aria-labelledby="page-title"
+  >
+    <PageHeader :eyebrow="siteName" :title="t('communities')">
+      <template #actions>
+        <div class="header-actions">
+          <RouterLink v-if="canCreateCommunity" to="/create_community">
+            <var-button :disabled="randomBusy">{{
+              t("create_community")
+            }}</var-button>
+          </RouterLink>
           <var-button
-            :disabled="randomBusy">{{
-            t("create_community")
-          }}</var-button>
-        </RouterLink>
-        <var-button
-          :aria-label="
-            t('visit_random_community', {
-              defaultValue: 'Visit a random community',
-            })
-          "
-          :disabled="randomBusy"
-          @click="visitRandom"
-          >{{ t("visit_random_community", { defaultValue: "Random" }) }}</var-button
+            :aria-label="
+              t('visit_random_community', {
+                defaultValue: 'Visit a random community',
+              })
+            "
+            :disabled="randomBusy"
+            @click="visitRandom"
+            >{{
+              t("visit_random_community", { defaultValue: "Random" })
+            }}</var-button
+          >
+        </div>
+      </template>
+    </PageHeader>
+    <form @submit.prevent="submitSearch">
+      <FilterPanel>
+        <label
+          >{{ t("listing_type", { defaultValue: "List" }) }}
+          <var-select
+            :model-value="value('listingType', 'local')"
+            @update:model-value="
+              updateQuery({
+                listingType: $event,
+              })
+            "
+          >
+            <template #selected>{{
+              t(value("listingType", "local"))
+            }}</template>
+            <var-option
+              value="local"
+              :disabled="!data?.site.site_view.local_site.federation_enabled"
+              :label="t('local')"
+            >
+              {{ t("local") }}
+            </var-option>
+            <var-option value="all" :label="t('all')">{{
+              t("all")
+            }}</var-option>
+            <var-option value="subscribed" :label="t('subscribed')">{{
+              t("subscribed")
+            }}</var-option>
+            <var-option
+              v-if="
+                data?.site.site_view.local_site.suggested_multi_community_id
+              "
+              value="suggested"
+              :label="t('suggested')"
+            >
+              {{ t("suggested") }}
+            </var-option>
+            <var-option
+              v-if="data?.myUser?.moderates.length"
+              value="moderator_view"
+              :label="t('moderator_view')"
+            >
+              {{ t("moderator_view") }}
+            </var-option>
+          </var-select>
+        </label>
+        <label
+          >{{ t("sort")
+          }}<var-select
+            :model-value="value('sort', 'active_monthly')"
+            @update:model-value="updateQuery({ sort: $event })"
+          >
+            <template #selected>{{
+              t(value("sort", "active_monthly"))
+            }}</template>
+            <var-option
+              v-for="sort in sorts"
+              :key="sort"
+              :value="sort"
+              :label="t(sort, { defaultValue: sort })"
+            >
+              {{ t(sort, { defaultValue: sort }) }}
+            </var-option>
+          </var-select></label
         >
-      </div>
-    </header>
-    <form class="filters" @submit.prevent="submitSearch">
-      <label
-        >{{ t("listing_type", { defaultValue: "List" }) }}
-        <var-select
-          :model-value="value('listingType', 'local')"
-          @update:model-value="
-            updateQuery({
-              listingType: $event,
-            })
-          "
-        >
-          <template #selected>{{ t(value('listingType', 'local')) }}</template>
-          <var-option
-            value="local"
-            :disabled="!data?.site.site_view.local_site.federation_enabled"
-            :label="t('local')"
-          >
-            {{ t("local") }}
-          </var-option>
-          <var-option value="all" :label="t('all')">{{ t("all") }}</var-option>
-          <var-option value="subscribed" :label="t('subscribed')">{{
-            t("subscribed")
-          }}</var-option>
-          <var-option
-            v-if="data?.site.site_view.local_site.suggested_multi_community_id"
-            value="suggested"
-            :label="t('suggested')"
-          >
-            {{ t("suggested") }}
-          </var-option>
-          <var-option
-            v-if="data?.myUser?.moderates.length"
-            value="moderator_view"
-            :label="t('moderator_view')"
-          >
-            {{ t("moderator_view") }}
-          </var-option>
-        </var-select>
-      </label>
-      <label
-        >{{ t("sort")
-        }}<var-select
-          :model-value="value('sort', 'active_monthly')"
-          @update:model-value="updateQuery({ sort: $event })"
-        >
-          <template #selected>{{ t(value('sort', 'active_monthly')) }}</template>
-          <var-option
-            v-for="sort in sorts"
-            :key="sort"
-            :value="sort"
-            :label="t(sort, { defaultValue: sort })"
-          >
-            {{ t(sort, { defaultValue: sort }) }}
-          </var-option>
-        </var-select></label
-      >
-      <label class="search-field"
-        >{{ t("search")
-        }}<var-input v-model="searchText" :placeholder="t('search')"
-      /></label>
-      <var-button native-type="submit" type="primary">{{
-        t("search")
-      }}</var-button>
+        <label class="search-field"
+          >{{ t("search")
+          }}<var-input v-model="searchText" :placeholder="t('search')"
+        /></label>
+        <var-button native-type="submit" type="primary">{{
+          t("search")
+        }}</var-button>
+      </FilterPanel>
     </form>
     <CursorPagination
       :previous="page?.prev_page"
       :next="page?.next_page"
       @change="updateCursor"
     >
-    <div v-if="communities.length" class="community-grid">
-      <SpacedVarCard
-        v-for="item in communities"
-        :key="item.community.id"
-        class="community-card"
+      <div v-if="communities.length" class="community-grid">
+        <SpacedVarCard
+          v-for="item in communities"
+          :key="item.community.id"
+          class="community-card"
+        >
+          <template #title
+            ><RouterLink :to="objectPath('community', item.community)">{{
+              item.community.title
+            }}</RouterLink></template
+          >
+          <template #subtitle
+            >{{ item.community.name }} · {{ item.community.subscribers }}
+            {{ t("subscribers", { defaultValue: "subscribers" }) }}</template
+          >
+          <MarkdownContent
+            class="markdown community-description"
+            :source="item.community.summary || item.community.sidebar || ''"
+          />
+          <template #extra>
+            <div class="card-actions">
+              <RouterLink :to="objectPath('community', item.community)">
+                <var-button>
+                  {{ t("view", { defaultValue: "View" }) }}
+                </var-button>
+              </RouterLink>
+              <CommunityFollowButton :community="item" />
+            </div>
+          </template>
+        </SpacedVarCard>
+      </div>
+      <SpacedVarCard v-else
+        ><p>
+          {{ t("no_communities", { defaultValue: "No communities found." }) }}
+        </p></SpacedVarCard
       >
-        <template #title
-          ><RouterLink :to="objectPath('community', item.community)">{{
-            item.community.title
-          }}</RouterLink></template
-        >
-        <template #subtitle
-          >{{ item.community.name }} · {{ item.community.subscribers }}
-          {{ t("subscribers", { defaultValue: "subscribers" }) }}</template
-        >
-        <MarkdownContent
-          class="markdown community-description"
-          :source="item.community.summary || item.community.sidebar || ''"
-        />
-        <template #extra>
-          <div class="card-actions">
-            <RouterLink :to="objectPath('community', item.community)">
-              <var-button>
-                {{ t("view", { defaultValue: "View" }) }}
-              </var-button>
-            </RouterLink>
-            <CommunityFollowButton :community="item" />
-          </div>
-        </template>
-      </SpacedVarCard>
-    </div>
-    <SpacedVarCard v-else
-      ><p>
-        {{ t("no_communities", { defaultValue: "No communities found." }) }}
-      </p></SpacedVarCard
-    >
     </CursorPagination>
   </section>
 </template>
@@ -145,6 +157,8 @@ import type {
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
 import CommunityFollowButton from "../components/CommunityFollowButton.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -211,7 +225,9 @@ async function visitRandom() {
       type_: value("listingType", "local") as never,
     });
     if (result.state === "success")
-      await router.push(objectPath('community', result.data.community_view.community));
+      await router.push(
+        objectPath("community", result.data.community_view.community),
+      );
   } finally {
     randomBusy.value = false;
   }
@@ -219,45 +235,17 @@ async function visitRandom() {
 </script>
 
 <style scoped>
-.page-stack {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 86rem;
-  margin: 0 auto;
-}
-.page-header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem;
-}
 .header-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
 }
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-h1 {
-  margin: 0.25rem 0 0;
-}
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--color-surface-container, #fff);
-  border-radius: 4px;
-}
-.filters label {
+.filter-panel__content label {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-2);
 }
-.filters .search-field {
+.filter-panel__content .search-field {
   flex: 1;
   min-width: min(100%, 15rem);
 }
@@ -291,11 +279,5 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-}
-@media (max-width: 40rem) {
-  .page-header {
-    align-items: start;
-    flex-direction: column;
-  }
 }
 </style>

@@ -1,67 +1,80 @@
 <template>
-  <section v-if="community" class="page-stack" aria-labelledby="page-title">
-    <header class="entity-header">
-      <div>
-        <p class="eyebrow">
-          {{ t("community", { defaultValue: "Community" }) }}
-        </p>
-        <h1 id="page-title" tabindex="-1">{{ community.community.title }}</h1>
-        <p>{{ community.community.name }}</p>
-      </div>
-      <div class="header-actions">
-        <CommunityFollowButton
-          v-if="!community.community_actions?.received_ban_at"
-          :community="community"
-        />
-        <var-button
-          v-if="canPost && canView"
-          native-type="button"
-          type="primary"
-          text
-          @click="
-            openPostComposer(router, { communityId: community.community.id })
-          "
-          >{{ t("create_post") }}</var-button
-        >
-        <var-menu
-          ref="actionsMenu"
-          trigger="click"
-          placement="bottom-end"
-          :offset-y="8"
-        >
-          <var-button native-type="button">{{
-            t("more", { defaultValue: "More" })
-          }}</var-button>
-          <template #menu>
-            <section
-              class="community-actions-menu"
-              :aria-label="t('community', { defaultValue: 'Community' })"
+  <section
+    v-if="community"
+    class="page-stack page-shell page-shell--wide"
+    aria-labelledby="page-title"
+  >
+    <var-paper
+      class="entity-header surface-panel"
+      variant="outlined"
+      :radius="4"
+    >
+      <PageHeader
+        :eyebrow="t('community', { defaultValue: 'Community' })"
+        :title="community.community.title"
+      >
+        <template #meta>
+          <p class="entity-name">{{ community.community.name }}</p>
+        </template>
+        <template #actions>
+          <div class="header-actions">
+            <CommunityFollowButton
+              v-if="!community.community_actions?.received_ban_at"
+              :community="community"
+            />
+            <var-button
+              v-if="canPost && canView"
+              native-type="button"
+              type="primary"
+              text
+              @click="
+                openPostComposer(router, {
+                  communityId: community.community.id,
+                })
+              "
+              >{{ t("create_post") }}</var-button
             >
-              <div class="community-action-links">
-                <var-link
-                  :to="{
-                    path: '/modlog',
-                    query: { communityId: community.community.id },
-                  }"
-                  @click="actionsMenu?.close()"
-                  >{{ t("modlog") }}</var-link
+            <var-menu
+              ref="actionsMenu"
+              trigger="click"
+              placement="bottom-end"
+              :offset-y="8"
+            >
+              <var-button native-type="button">{{
+                t("more", { defaultValue: "More" })
+              }}</var-button>
+              <template #menu>
+                <section
+                  class="community-actions-menu"
+                  :aria-label="t('community', { defaultValue: 'Community' })"
                 >
-                <RouterLink
-                  v-if="community.can_mod"
-                  :to="`${route.path}/settings`"
-                  @click="actionsMenu?.close()"
-                  >{{ t("settings") }}</RouterLink
-                >
-              </div>
-              <CommunityActions
-                :community="community"
-                @updated="updatedCommunity = $event"
-              />
-            </section>
-          </template>
-        </var-menu>
-      </div>
-    </header>
+                  <div class="community-action-links">
+                    <var-link
+                      :to="{
+                        path: '/modlog',
+                        query: { communityId: community.community.id },
+                      }"
+                      @click="actionsMenu?.close()"
+                      >{{ t("modlog") }}</var-link
+                    >
+                    <RouterLink
+                      v-if="community.can_mod"
+                      :to="`${route.path}/settings`"
+                      @click="actionsMenu?.close()"
+                      >{{ t("settings") }}</RouterLink
+                    >
+                  </div>
+                  <CommunityActions
+                    :community="community"
+                    @updated="updatedCommunity = $event"
+                  />
+                </section>
+              </template>
+            </var-menu>
+          </div>
+        </template>
+      </PageHeader>
+    </var-paper>
     <p v-if="community.community_actions?.received_ban_at" role="alert">
       {{ t("banned_from_community_blurb").replace(/<\/?\d+>/g, "") }}
     </p>
@@ -115,15 +128,18 @@
     >
       {{ t(warning) }}
     </p>
-    <form v-if="canView" class="filters" @submit.prevent="searchCommunity">
-      <var-input
-        v-model="communitySearch"
-        :aria-label="t('search')"
-        :placeholder="t('search')"
-      />
-      <var-button native-type="submit" :disabled="!communitySearch.trim()">{{
-        t("search")
-      }}</var-button>
+    <form v-if="canView" @submit.prevent="searchCommunity">
+      <FilterPanel>
+        <var-input
+          v-model="communitySearch"
+          :hint="false"
+          :aria-label="t('search')"
+          :placeholder="t('search')"
+        />
+        <var-button native-type="submit" :disabled="!communitySearch.trim()">{{
+          t("search")
+        }}</var-button>
+      </FilterPanel>
     </form>
     <SpacedVarCard v-if="!canView" class="private-community-message">
       <h2>{{ t("community_visibility_private") }}</h2>
@@ -166,140 +182,151 @@
       >
     </section>
     <template v-if="canView">
-    <div class="filters">
-      <label
-        >{{ t("type", { defaultValue: "Content" })
-        }}<var-select
-          :model-value="value('postOrCommentType', 'post')"
-          @update:model-value="
-            updateQuery({
-              postOrCommentType: $event,
-            })
-          "
-        >
-          <template #selected>{{
-            t(
-              value("postOrCommentType", "post") === "post"
-                ? "posts"
-                : "comments",
-            )
-          }}</template>
-          <var-option value="post" :label="t('posts')">{{
-            t("posts")
-          }}</var-option>
-          <var-option value="comment" :label="t('comments')">{{
-            t("comments")
-          }}</var-option>
-        </var-select></label
-      >
-      <label v-if="isPostFeed"
-        >{{ t("view", { defaultValue: "View" })
-        }}<var-select :model-value="mode" @update:model-value="setMode($event)">
-          <template #selected>{{ t(mode) }}</template>
-          <var-option value="list" :label="t('list')">{{
-            t("list")
-          }}</var-option>
-          <var-option value="card" :label="t('card')">{{
-            t("card")
-          }}</var-option>
-          <var-option value="small_card" :label="t('small_card')">{{
-            t("small_card")
-          }}</var-option>
-        </var-select></label
-      >
-      <label
-        >{{ t("sort")
-        }}<var-select
-          :model-value="value('sort', defaultSort)"
-          @update:model-value="updateQuery({ sort: $event })"
-        >
-          <template #selected>{{ t(value("sort", defaultSort)) }}</template>
-          <var-option
-            v-for="sort in sorts"
-            :key="sort"
-            :value="sort"
-            :label="t(sort, { defaultValue: sort })"
+      <FilterPanel>
+        <label
+          >{{ t("type", { defaultValue: "Content" })
+          }}<var-select
+            :hint="false"
+            :model-value="value('postOrCommentType', 'post')"
+            @update:model-value="
+              updateQuery({
+                postOrCommentType: $event,
+              })
+            "
           >
-            {{ t(sort, { defaultValue: sort }) }}
-          </var-option>
-        </var-select></label
-      >
-      <label v-if="isPostFeed && community.tags?.length">
-        {{ t("tags") }}
-        <var-select
-          :model-value="value('tagId', '0')"
-          @update:model-value="
-            updateQuery({ tagId: $event === '0' ? undefined : String($event) })
-          "
+            <template #selected>{{
+              t(
+                value("postOrCommentType", "post") === "post"
+                  ? "posts"
+                  : "comments",
+              )
+            }}</template>
+            <var-option value="post" :label="t('posts')">{{
+              t("posts")
+            }}</var-option>
+            <var-option value="comment" :label="t('comments')">{{
+              t("comments")
+            }}</var-option>
+          </var-select></label
         >
-          <template #selected>{{ selectedTagLabel }}</template>
-          <var-option value="0" :label="t('all')">{{ t("all") }}</var-option>
-          <var-option
-            v-for="tag in community.tags"
-            :key="tag.id"
-            :value="String(tag.id)"
-            :label="tag.display_name || tag.name"
+        <label v-if="isPostFeed"
+          >{{ t("view", { defaultValue: "View" })
+          }}<var-select
+            :model-value="mode"
+            :hint="false"
+            @update:model-value="setMode($event)"
           >
-            {{ tag.display_name || tag.name }}
-          </var-option>
-        </var-select>
-      </label>
-      <TimeRangeFilter
-        :model-value="value('time', defaultTime)"
-        @update:model-value="updateQuery({ time: $event })"
-      />
-      <label class="check-filter"
-        ><var-checkbox
-          :model-value="value('showHidden', 'false') === 'true'"
-          @update:model-value="
-            updateQuery({
-              showHidden: $event ? 'true' : undefined,
+            <template #selected>{{ t(mode) }}</template>
+            <var-option value="list" :label="t('list')">{{
+              t("list")
+            }}</var-option>
+            <var-option value="card" :label="t('card')">{{
+              t("card")
+            }}</var-option>
+            <var-option value="small_card" :label="t('small_card')">{{
+              t("small_card")
+            }}</var-option>
+          </var-select></label
+        >
+        <label
+          >{{ t("sort")
+          }}<var-select
+            :hint="false"
+            :model-value="value('sort', defaultSort)"
+            @update:model-value="updateQuery({ sort: $event })"
+          >
+            <template #selected>{{ t(value("sort", defaultSort)) }}</template>
+            <var-option
+              v-for="sort in sorts"
+              :key="sort"
+              :value="sort"
+              :label="t(sort, { defaultValue: sort })"
+            >
+              {{ t(sort, { defaultValue: sort }) }}
+            </var-option>
+          </var-select></label
+        >
+        <label v-if="isPostFeed && community.tags?.length">
+          {{ t("tags") }}
+          <var-select
+            :hint="false"
+            :model-value="value('tagId', '0')"
+            @update:model-value="
+              updateQuery({
+                tagId: $event === '0' ? undefined : String($event),
+              })
+            "
+          >
+            <template #selected>{{ selectedTagLabel }}</template>
+            <var-option value="0" :label="t('all')">{{ t("all") }}</var-option>
+            <var-option
+              v-for="tag in community.tags"
+              :key="tag.id"
+              :value="String(tag.id)"
+              :label="tag.display_name || tag.name"
+            >
+              {{ tag.display_name || tag.name }}
+            </var-option>
+          </var-select>
+        </label>
+        <TimeRangeFilter
+          :model-value="value('time', defaultTime)"
+          @update:model-value="updateQuery({ time: $event })"
+        />
+        <label class="check-filter"
+          ><var-checkbox
+            :model-value="value('showHidden', 'false') === 'true'"
+            @update:model-value="
+              updateQuery({
+                showHidden: $event ? 'true' : undefined,
+              })
+            "
+          />{{ t("show_hidden", { defaultValue: "Show hidden" }) }}</label
+        >
+        <label class="check-filter"
+          ><var-checkbox
+            :model-value="value('showRead', defaultShowRead) !== 'false'"
+            @update:model-value="
+              updateQuery({
+                showRead: $event ? 'true' : 'false',
+              })
+            "
+          />{{ t("show_read", { defaultValue: "Show read" }) }}</label
+        >
+        <label class="check-filter"
+          ><var-checkbox
+            :model-value="
+              value('hidePostsWithMedia', defaultHideMedia) === 'true'
+            "
+            @update:model-value="
+              updateQuery({
+                hidePostsWithMedia: $event ? 'true' : 'false',
+              })
+            "
+          />{{
+            t("hide_posts_with_media", {
+              defaultValue: "Hide posts with media",
             })
-          "
-        />{{ t("show_hidden", { defaultValue: "Show hidden" }) }}</label
+          }}</label
+        >
+      </FilterPanel>
+      <CursorPagination
+        :previous="page?.prev_page"
+        :next="page?.next_page"
+        @change="updateCursor"
       >
-      <label class="check-filter"
-        ><var-checkbox
-          :model-value="value('showRead', defaultShowRead) !== 'false'"
-          @update:model-value="
-            updateQuery({
-              showRead: $event ? 'true' : 'false',
-            })
-          "
-        />{{ t("show_read", { defaultValue: "Show read" }) }}</label
-      >
-      <label class="check-filter"
-        ><var-checkbox
-          :model-value="
-            value('hidePostsWithMedia', defaultHideMedia) === 'true'
-          "
-          @update:model-value="
-            updateQuery({
-              hidePostsWithMedia: $event ? 'true' : 'false',
-            })
-          "
-        />{{
-          t("hide_posts_with_media", { defaultValue: "Hide posts with media" })
-        }}</label
-      >
-    </div>
-    <CursorPagination
-      :previous="page?.prev_page"
-      :next="page?.next_page"
-      @change="updateCursor"
-    >
-      <PostFeed
-        v-if="isPostFeed"
-        :posts="posts"
-        :mode="mode"
-        :empty-text="t('no_posts', { defaultValue: 'No posts found.' })"
-      />
-      <CommentFeed
-        v-else
-        :comments="comments"
-        :empty-text="t('no_comments', { defaultValue: 'No comments found.' })"
-      />
-    </CursorPagination>
+        <PostFeed
+          v-if="isPostFeed"
+          :posts="posts"
+          :mode="mode"
+          :empty-text="t('no_posts', { defaultValue: 'No posts found.' })"
+        />
+        <CommentFeed
+          v-else
+          :comments="comments"
+          :empty-text="t('no_comments', { defaultValue: 'No comments found.' })"
+        />
+      </CursorPagination>
     </template>
   </section>
   <SpacedVarCard v-else
@@ -328,6 +355,8 @@ import CursorPagination from "../components/CursorPagination.vue";
 import CommunityFollowButton from "../components/CommunityFollowButton.vue";
 import CommunityActions from "../components/CommunityActions.vue";
 import CommentFeed from "../components/CommentFeed.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import PostFeed from "../components/PostFeed.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -443,44 +472,31 @@ function value(key: string, fallback: string) {
 </script>
 
 <style scoped>
-.page-stack {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 86rem;
-  margin: 0 auto;
-}
 .entity-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  padding: var(--space-4);
 }
-.eyebrow {
+.entity-name {
   margin: 0;
-  color: var(--color-on-surface-variant);
-}
-h1 {
-  margin: 0.25rem 0;
+  color: var(--text-secondary);
 }
 .header-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
   max-width: 100%;
 }
 .community-actions-menu {
   width: min(22rem, calc(100vw - 2rem));
   max-height: min(70vh, 36rem);
   overflow-y: auto;
-  padding: 1rem;
+  padding: var(--space-4);
 }
 .community-action-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin-bottom: 1rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
 }
 .community-actions-menu :deep(.community-actions) {
   align-items: stretch;
@@ -489,14 +505,14 @@ h1 {
 .community-moderators {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 .community-moderators h2 {
   flex-basis: 100%;
   margin-bottom: 0;
 }
 .community-description {
-  --card-padding: 1rem;
+  --card-padding: var(--space-4);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
@@ -505,31 +521,32 @@ h1 {
 }
 .community-stats {
   display: flex;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .community-stats :deep(.var-card) {
   min-width: 8rem;
-  --card-padding: 0.75rem;
+  --card-padding: var(--space-3);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
 .community-stats :deep(.var-card__content) {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .policy-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.5rem 1rem;
+  gap: var(--space-2) var(--space-4);
   margin: 0;
 }
 .policy-summary div {
   display: grid;
-  gap: 0.15rem;
+  gap: var(--space-1);
 }
 .policy-summary dt {
-  color: var(--color-on-surface-variant);
-  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-size: var(--font-size-overline);
+  line-height: var(--line-height-overline);
   text-transform: uppercase;
 }
 .policy-summary dd {
@@ -538,32 +555,24 @@ h1 {
 .policy-description,
 .policy-warning {
   margin: 0;
-  color: var(--color-on-surface-variant);
-  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
 }
 .policy-warning {
   color: var(--color-danger, #b00020);
 }
 .private-community-message {
-  --card-padding: 1rem;
+  --card-padding: var(--space-4);
 }
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 1rem;
-  padding: 1rem;
-  background: var(--color-surface-container, #fff);
-  border-radius: 4px;
-}
-.filters label {
+.filter-panel__content label {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-2);
 }
-.filters .check-filter {
+.filter-panel__content .check-filter {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-height: 2.75rem;
 }
 </style>

@@ -12,7 +12,7 @@ import { RouterLink } from "vue-router";
 
 <style scoped>
 .message {
-  max-width: 42rem;
+  max-width: 40rem;
   margin: 4rem auto;
   padding: 2rem;
 }

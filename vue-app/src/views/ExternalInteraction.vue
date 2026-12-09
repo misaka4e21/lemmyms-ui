@@ -1,15 +1,9 @@
 <template>
-  <section class="external-page" aria-labelledby="page-title">
-    <p class="eyebrow">
-      {{ t("remote_follow", { defaultValue: "Remote interaction" }) }}
-    </p>
-    <h1 id="page-title" tabindex="-1">
-      {{
-        t("community_federated", {
-          defaultValue: "Community opened on this instance",
-        })
-      }}
-    </h1>
+  <section class="external-page page-stack page-shell page-shell--standard" aria-labelledby="page-title">
+    <PageHeader
+      :eyebrow="t('remote_follow', { defaultValue: 'Remote interaction' })"
+      :title="t('community_federated', { defaultValue: 'Community opened on this instance' })"
+    />
     <template v-if="community">
       <SpacedVarCard class="community-card">
         <VarletImage
@@ -81,6 +75,7 @@ import { objectPath } from "../services/objectPath";
 import { computed } from "vue";
 import type { ResolveObjectView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
+import PageHeader from "../components/layout/PageHeader.vue";
 import CommunityFollowButton from "../components/CommunityFollowButton.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import VarletImage from "../components/VarletImage.vue";
@@ -118,17 +113,7 @@ const resolvedPath = computed(() => {
 
 <style scoped>
 .external-page {
-  display: grid;
-  gap: 1rem;
-  max-width: 48rem;
-  margin: 0 auto;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-h1 {
-  margin: 0;
+  gap: var(--space-4);
 }
 .community-card {
   overflow: hidden;

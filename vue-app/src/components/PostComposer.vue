@@ -146,7 +146,7 @@ async function created(id: number) {
   height: min(68vh, 48rem);
   display: flex;
   flex-direction: column;
-  background: var(--color-surface, #fff);
+  background: var(--surface-card);
   border: 1px solid var(--color-outline-variant, #ddd);
   border-radius: 0.9rem 0.9rem 0 0;
   box-shadow: 0 -8px 32px #0003;

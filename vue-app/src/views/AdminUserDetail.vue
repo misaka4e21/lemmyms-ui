@@ -1,5 +1,8 @@
 <template>
-  <section class="admin-user-detail" aria-labelledby="page-title">
+  <section
+    class="admin-user-detail page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
     <SpacedVarCard v-if="accountLookupError">
       <p role="alert">
         {{
@@ -24,20 +27,22 @@
       </p>
     </SpacedVarCard>
     <template v-else-if="account">
-      <header class="page-header">
-        <p class="eyebrow">{{ account.person.name }}</p>
-        <h1 id="page-title" tabindex="-1">
-          {{ account.person.display_name || account.person.name }}
-        </h1>
-        <p class="badges">
-          <span v-if="account.local_user.admin" class="status-badge">
-            {{ t("admin", { defaultValue: "Administrator" }) }}
-          </span>
-          <span v-if="account.banned" class="status-badge banned">
-            {{ t("banned", { defaultValue: "Banned" }) }}
-          </span>
-        </p>
-      </header>
+      <PageHeader
+        tone="primary"
+        :eyebrow="account.person.name"
+        :title="account.person.display_name || account.person.name"
+      >
+        <template #meta>
+          <p class="badges">
+            <span v-if="account.local_user.admin" class="status-badge">
+              {{ t("admin", { defaultValue: "Administrator" }) }}
+            </span>
+            <span v-if="account.banned" class="status-badge banned">
+              {{ t("banned", { defaultValue: "Banned" }) }}
+            </span>
+          </p>
+        </template>
+      </PageHeader>
 
       <SpacedVarCard class="settings-card">
         <template #title>
@@ -217,6 +222,7 @@ import { computed, ref, watch } from "vue";
 import type { LocalUserView, MyUserInfo } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 
+import PageHeader from "../components/layout/PageHeader.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -398,28 +404,12 @@ function backToUsers() {
 <style scoped>
 .admin-user-detail {
   display: grid;
-  gap: 1rem;
-  max-width: 60rem;
-  margin: 0 auto;
-}
-.page-header {
-  display: grid;
-  gap: 0.35rem;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-h1 {
-  margin: 0;
+  gap: var(--space-4);
 }
 .badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--space-2);
   margin: 0;
 }
 .status-badge {
@@ -427,15 +417,15 @@ h1 {
   border-radius: 0.5rem;
   background: var(--color-primary-container, #e3f2fd);
   color: var(--color-on-primary-container, #0d47a1);
-  font-size: 0.75rem;
+  font-size: var(--font-size-caption);
 }
 .status-badge.banned {
-  background: var(--color-error-container, #fee);
-  color: var(--color-on-error-container, #700);
+  background: var(--status-danger-surface);
+  color: var(--status-on-danger-surface);
 }
 .settings-card {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
 }
 .detail-grid {
   display: grid;

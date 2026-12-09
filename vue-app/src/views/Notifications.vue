@@ -1,21 +1,25 @@
 <template>
-  <section class="notifications-page" aria-labelledby="page-title">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">{{ t("account", { defaultValue: "Account" }) }}</p>
-        <h1 id="page-title" tabindex="-1">{{ t("notifications") }}</h1>
-      </div>
-      <var-button
-        v-if="hasUnread"
-        type="default"
-        :disabled="busy"
-        @click="markAllRead"
-      >
-        {{ t("mark_all_as_read", { defaultValue: "Mark all as read" }) }}
-      </var-button>
-    </header>
+  <section
+    class="notifications-page page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="t('account', { defaultValue: 'Account' })"
+      :title="t('notifications')"
+    >
+      <template #actions>
+        <var-button
+          v-if="hasUnread"
+          type="default"
+          :disabled="busy"
+          @click="markAllRead"
+        >
+          {{ t("mark_all_as_read", { defaultValue: "Mark all as read" }) }}
+        </var-button>
+      </template>
+    </PageHeader>
 
-    <div class="filters">
+    <FilterPanel>
       <LocalizedSelect
         :label="t('type', { defaultValue: 'Type' })"
         :model-value="value('type', 'all')"
@@ -29,7 +33,7 @@
         />
         {{ t("show_unread_only", { defaultValue: "Unread only" }) }}
       </label>
-    </div>
+    </FilterPanel>
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="success" role="status">{{ notice }}</p>
@@ -38,102 +42,104 @@
       :next="page?.next_page"
       @change="updateCursor"
     >
-    <SpacedVarCard v-if="!notifications.length">
-      <p>
-        {{ t("no_notifications", { defaultValue: "No notifications found." }) }}
-      </p>
-    </SpacedVarCard>
-    <SpacedVarCard
-      v-for="item in notifications"
-      :key="item.notification.id"
-      class="notification"
-      :class="{ unread: !isRead(item) }"
-    >
-      <div class="notification-content">
-        <div class="notification-meta">
-          <span>{{ typeLabel(item.data.type_) }}</span>
-          <time :datetime="item.notification.published_at">
-            {{ formatDateTime(item.notification.published_at) }}
-          </time>
-          <span v-if="!isRead(item)" class="unread-dot" aria-label="Unread" />
-        </div>
-        <h2>
-          <RouterLink :to="itemPath(item)">{{ title(item) }}</RouterLink>
-        </h2>
-        <p class="context">{{ context(item) }}</p>
-        <p v-if="description(item)" class="description">
-          {{ description(item) }}
+      <SpacedVarCard v-if="!notifications.length">
+        <p>
+          {{
+            t("no_notifications", { defaultValue: "No notifications found." })
+          }}
         </p>
-        <div
-          v-if="item.data.type_ === 'private_message'"
-          class="message-actions"
-        >
-          <template v-if="isMine(item)">
-            <var-button
-              type="default"
-              :disabled="busy"
-              @click="toggleEdit(item)"
-              >{{ t("edit", { defaultValue: "Edit" }) }}</var-button
-            >
-            <var-button
-              type="default"
-              :disabled="busy"
-              @click="deleteMessage(item)"
-              >{{ t("delete", { defaultValue: "Delete" }) }}</var-button
-            >
-            <div
-              v-if="editingId === item.data.private_message.id"
-              class="message-form"
-            >
-              <var-input
-                v-model="editDraft"
-                textarea
-                :autosize="{ minRows: 3, maxRows: 10 }"
-              />
-              <var-button
-                type="primary"
-                :disabled="busy || !editDraft.trim()"
-                @click="saveMessage(item)"
-              >
-                {{ t("save") }}
-              </var-button>
-            </div>
-          </template>
-          <template v-else>
-            <var-button
-              type="default"
-              :disabled="busy"
-              @click="reportId = item.data.private_message.id"
-              >{{ t("report", { defaultValue: "Report" }) }}</var-button
-            >
-            <div
-              v-if="reportId === item.data.private_message.id"
-              class="message-form"
-            >
-              <var-input
-                v-model="reportDraft"
-                :placeholder="t('reason', { defaultValue: 'Reason' })"
-              />
-              <var-button
-                type="primary"
-                :disabled="busy || !reportDraft.trim()"
-                @click="reportMessage(item)"
-              >
-                {{ t("submit", { defaultValue: "Submit report" }) }}
-              </var-button>
-            </div>
-          </template>
-        </div>
-      </div>
-      <var-button
-        v-if="!isRead(item)"
-        type="default"
-        :disabled="busy"
-        @click="markRead(item)"
+      </SpacedVarCard>
+      <SpacedVarCard
+        v-for="item in notifications"
+        :key="item.notification.id"
+        class="notification"
+        :class="{ unread: !isRead(item) }"
       >
-        {{ t("mark_as_read", { defaultValue: "Mark as read" }) }}
-      </var-button>
-    </SpacedVarCard>
+        <div class="notification-content">
+          <div class="notification-meta">
+            <span>{{ typeLabel(item.data.type_) }}</span>
+            <time :datetime="item.notification.published_at">
+              {{ formatDateTime(item.notification.published_at) }}
+            </time>
+            <span v-if="!isRead(item)" class="unread-dot" aria-label="Unread" />
+          </div>
+          <h2>
+            <RouterLink :to="itemPath(item)">{{ title(item) }}</RouterLink>
+          </h2>
+          <p class="context">{{ context(item) }}</p>
+          <p v-if="description(item)" class="description">
+            {{ description(item) }}
+          </p>
+          <div
+            v-if="item.data.type_ === 'private_message'"
+            class="message-actions"
+          >
+            <template v-if="isMine(item)">
+              <var-button
+                type="default"
+                :disabled="busy"
+                @click="toggleEdit(item)"
+                >{{ t("edit", { defaultValue: "Edit" }) }}</var-button
+              >
+              <var-button
+                type="default"
+                :disabled="busy"
+                @click="deleteMessage(item)"
+                >{{ t("delete", { defaultValue: "Delete" }) }}</var-button
+              >
+              <div
+                v-if="editingId === item.data.private_message.id"
+                class="message-form"
+              >
+                <var-input
+                  v-model="editDraft"
+                  textarea
+                  :autosize="{ minRows: 3, maxRows: 10 }"
+                />
+                <var-button
+                  type="primary"
+                  :disabled="busy || !editDraft.trim()"
+                  @click="saveMessage(item)"
+                >
+                  {{ t("save") }}
+                </var-button>
+              </div>
+            </template>
+            <template v-else>
+              <var-button
+                type="default"
+                :disabled="busy"
+                @click="reportId = item.data.private_message.id"
+                >{{ t("report", { defaultValue: "Report" }) }}</var-button
+              >
+              <div
+                v-if="reportId === item.data.private_message.id"
+                class="message-form"
+              >
+                <var-input
+                  v-model="reportDraft"
+                  :placeholder="t('reason', { defaultValue: 'Reason' })"
+                />
+                <var-button
+                  type="primary"
+                  :disabled="busy || !reportDraft.trim()"
+                  @click="reportMessage(item)"
+                >
+                  {{ t("submit", { defaultValue: "Submit report" }) }}
+                </var-button>
+              </div>
+            </template>
+          </div>
+        </div>
+        <var-button
+          v-if="!isRead(item)"
+          type="default"
+          :disabled="busy"
+          @click="markRead(item)"
+        >
+          {{ t("mark_as_read", { defaultValue: "Mark as read" }) }}
+        </var-button>
+      </SpacedVarCard>
     </CursorPagination>
   </section>
 </template>
@@ -147,6 +153,8 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -255,7 +263,8 @@ function itemPath(item: NotificationView) {
     return "/create_private_message/" + data.creator.id;
   if (data.target_post) return "/post/" + data.target_post.id;
   if (data.target_comment) return "/comment/" + data.target_comment.id;
-  if (data.target_community) return objectPath("community", data.target_community);
+  if (data.target_community)
+    return objectPath("community", data.target_community);
   return "/modlog";
 }
 async function refresh() {
@@ -386,47 +395,22 @@ async function reportMessage(item: NotificationView) {
 <style scoped>
 .notifications-page {
   display: grid;
-  gap: 1rem;
-  max-width: 68rem;
-  margin: 0 auto;
-}
-.page-header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-.page-header h1 {
-  margin: 0.25rem 0 0;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-.filters {
-  display: flex;
-  align-items: end;
-  gap: 1rem;
-  flex-wrap: wrap;
-  padding: 1rem;
-  background: var(--color-surface-container-low);
-  border-radius: 12px;
+  gap: var(--space-5);
 }
 .unread-filter {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: 2.75rem;
 }
 .notification {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-4);
   border: 1px solid transparent;
-  --card-padding: 1rem 1.25rem;
-  --card-border-radius: 0.75rem;
+  --card-padding: var(--space-4) var(--space-5);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
@@ -439,13 +423,16 @@ async function reportMessage(item: NotificationView) {
 .notification-meta {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  color: var(--color-on-surface-variant);
-  font-size: 0.875rem;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
 }
 .notification h2 {
   margin: 0.45rem 0;
-  font-size: 1.05rem;
+  font-size: var(--font-size-subtitle);
+  line-height: var(--line-height-subtitle);
+  font-weight: var(--weight-medium);
 }
 .context,
 .description {
@@ -453,21 +440,21 @@ async function reportMessage(item: NotificationView) {
   overflow-wrap: anywhere;
 }
 .context {
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
 .description {
   white-space: pre-wrap;
 }
 .unread-dot {
-  width: 0.55rem;
-  height: 0.55rem;
+  width: var(--space-2);
+  height: var(--space-2);
   background: var(--color-primary);
   border-radius: 50%;
 }
 .error {
   color: var(--color-danger);
 }
-@media (max-width: 38rem) {
+@media (max-width: 40rem) {
   .notification {
     align-items: start;
     flex-direction: column;

@@ -1,11 +1,16 @@
 <template>
-  <main class="legal-page" aria-labelledby="page-title">
-    <p class="eyebrow">
-      {{ t("legal_information_page", { defaultValue: "Legal information" }) }}
-    </p>
-    <h1 id="page-title" tabindex="-1">
-      {{ t("legal_information_page", { defaultValue: "Legal information" }) }}
-    </h1>
+  <main
+    class="legal-page page-stack page-shell page-shell--reading"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :eyebrow="
+        t('legal_information_page', { defaultValue: 'Legal information' })
+      "
+      :title="
+        t('legal_information_page', { defaultValue: 'Legal information' })
+      "
+    />
     <p v-if="route.meta.loadError" role="alert">{{ route.meta.loadError }}</p>
     <p v-else-if="navigationPending && !data" role="status">
       {{
@@ -31,6 +36,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { GetSiteResponse } from "lemmy-js-client";
+import PageHeader from "../components/layout/PageHeader.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
@@ -45,19 +51,9 @@ const legalInformation = computed(
 
 <style scoped>
 .legal-page {
-  display: grid;
-  gap: 1rem;
-  max-width: 64rem;
-  margin: 0 auto;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-h1 {
-  margin: 0;
+  gap: var(--space-4);
 }
 .empty-state {
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
 }
 </style>

@@ -189,7 +189,7 @@ describe("community feed", () => {
     document.body.append(host);
     app.mount(host);
 
-    expect(host.querySelector("form.filters")).not.toBeNull();
+    expect(host.querySelector("form .filter-panel")).not.toBeNull();
     expect(host.textContent).toContain("Public");
     expect(host.textContent).toContain("Approval required");
     expect(host.textContent).toContain(

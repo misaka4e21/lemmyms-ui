@@ -44,6 +44,16 @@ const themes = {
     "--hsl-surface-container-high": "0, 0%, 94%",
     "--hsl-outline": "3, 8%, 48%",
     "--color-outline": "hsla(var(--hsl-outline), 1)",
+    "--color-outline-variant": "hsla(var(--hsl-outline), 0.12)",
+    "--surface-page": "var(--color-body)",
+    "--surface-card": "var(--color-surface-container-highest)",
+    "--surface-panel": "var(--color-surface-container)",
+    "--surface-subtle": "var(--color-surface-container-low)",
+    "--text-primary": "var(--color-text)",
+    "--text-secondary": "var(--color-on-surface-variant)",
+    "--divider": "var(--color-outline-variant)",
+    "--status-danger-surface": "var(--color-danger-container)",
+    "--status-on-danger-surface": "var(--color-on-danger-container)",
     "--button-border-radius": "4px",
     "--card-border-radius": "4px",
   },
@@ -75,6 +85,16 @@ const themes = {
     "--hsl-surface-container-high": "0, 0%, 20%",
     "--hsl-outline": "3, 10%, 59%",
     "--color-outline": "hsla(var(--hsl-outline), 1)",
+    "--color-outline-variant": "hsla(var(--hsl-outline), 0.12)",
+    "--surface-page": "var(--color-body)",
+    "--surface-card": "var(--color-surface-container-highest)",
+    "--surface-panel": "var(--color-surface-container)",
+    "--surface-subtle": "var(--color-surface-container-low)",
+    "--text-primary": "var(--color-text)",
+    "--text-secondary": "var(--color-on-surface-variant)",
+    "--divider": "var(--color-outline-variant)",
+    "--status-danger-surface": "var(--color-danger-container)",
+    "--status-on-danger-surface": "var(--color-on-danger-container)",
     "--button-border-radius": "4px",
     "--card-border-radius": "4px",
   },
@@ -109,6 +129,25 @@ function paletteMode(mode: ThemeSelection): "light" | "dark" {
   return mode === "dark" ? "dark" : "light";
 }
 
+function primaryFor(mode: ThemeSelection): string {
+  return (
+    namedThemePalettes[mode]?.primary ??
+    themes[paletteMode(mode)]["--hsl-primary"]
+  );
+}
+
+function updateThemeColor(mode: ThemeSelection) {
+  let meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  );
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.append(meta);
+  }
+  meta.content = `hsl(${primaryFor(mode)})`;
+}
+
 export function applyTheme(mode: ThemeSelection) {
   themeMode.value = mode;
   setPreference("theme", mode);
@@ -141,6 +180,7 @@ export function applyTheme(mode: ThemeSelection) {
         }
       : {}),
   });
+  updateThemeColor(mode);
 }
 
 if (typeof window !== "undefined" && window.matchMedia) {

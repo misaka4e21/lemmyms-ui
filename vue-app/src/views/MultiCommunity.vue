@@ -1,31 +1,38 @@
 <template>
   <section
     v-if="multiCommunity"
-    class="page-stack"
+    class="page-stack page-shell page-shell--wide"
     aria-labelledby="page-title"
   >
-    <header class="entity-header">
-      <div>
-        <p class="eyebrow">{{ t("multi_communities") }}</p>
-        <h1 id="page-title" tabindex="-1">
-          {{
-            multiCommunity.multi_community_view.multi.title ||
-            multiCommunity.multi_community_view.multi.name
-          }}
-        </h1>
-        <p>{{ multiCommunity.multi_community_view.multi.summary }}</p>
-        <p v-if="multiCommunity.multi_community_view.multi.deleted">
-          {{ t("deleted") }}
-        </p>
-      </div>
-      <div class="header-actions">
-        <MultiCommunityFollowButton
-          :multi-community="multiCommunity.multi_community_view"
-        /><RouterLink v-if="isOwner" :to="`${route.path}/settings`">{{
-          t("settings")
-        }}</RouterLink>
-      </div>
-    </header>
+    <var-paper
+      class="entity-header surface-panel"
+      variant="outlined"
+      :radius="4"
+    >
+      <PageHeader
+        :eyebrow="t('multi_communities')"
+        :title="
+          multiCommunity.multi_community_view.multi.title ||
+          multiCommunity.multi_community_view.multi.name
+        "
+        :intro="multiCommunity.multi_community_view.multi.summary || undefined"
+      >
+        <template #meta>
+          <p v-if="multiCommunity.multi_community_view.multi.deleted">
+            {{ t("deleted") }}
+          </p>
+        </template>
+        <template #actions>
+          <div class="header-actions">
+            <MultiCommunityFollowButton
+              :multi-community="multiCommunity.multi_community_view"
+            /><RouterLink v-if="isOwner" :to="`${route.path}/settings`">{{
+              t("settings")
+            }}</RouterLink>
+          </div>
+        </template>
+      </PageHeader>
+    </var-paper>
     <SpacedVarCard>
       <p>
         {{ t("creator") }}:
@@ -81,10 +88,14 @@
         </li>
       </ul></SpacedVarCard
     >
-    <div class="filters">
+    <FilterPanel>
       <label
         >{{ t("view", { defaultValue: "View" })
-        }}<var-select :model-value="mode" @update:model-value="setMode($event)">
+        }}<var-select
+          :model-value="mode"
+          :hint="false"
+          @update:model-value="setMode($event)"
+        >
           <template #selected>{{ t(mode) }}</template>
           <var-option value="list" :label="t('list')">{{
             t("list")
@@ -99,6 +110,7 @@
       ><label
         >{{ t("sort")
         }}<var-select
+          :hint="false"
           :model-value="value('sort', defaultSort)"
           @update:model-value="updateQuery({ sort: $event })"
         >
@@ -125,7 +137,7 @@
           "
         />{{ t("show_hidden", { defaultValue: "Show hidden" }) }}</label
       >
-    </div>
+    </FilterPanel>
     <CursorPagination
       :previous="data?.posts.prev_page"
       :next="data?.posts.next_page"
@@ -152,6 +164,8 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import MultiCommunityFollowButton from "../components/MultiCommunityFollowButton.vue";
 import PostFeed from "../components/PostFeed.vue";
 import TimeRangeFilter from "../components/TimeRangeFilter.vue";
@@ -203,48 +217,22 @@ function value(key: string, fallback: string) {
 </script>
 
 <style scoped>
-.page-stack {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 86rem;
-  margin: 0 auto;
-}
 .entity-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-h1 {
-  margin: 0.25rem 0;
+  padding: var(--space-4);
 }
 .header-actions {
   display: flex;
-  gap: 1rem;
+  gap: var(--space-4);
   align-items: center;
 }
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-  padding: 1rem;
-  background: var(--color-surface-container, #fff);
-  border-radius: 4px;
-}
-.filters label {
+.filter-panel__content label {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-2);
 }
-.filters .check {
+.filter-panel__content .check {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: var(--space-2);
   min-height: 2.75rem;
 }
 </style>

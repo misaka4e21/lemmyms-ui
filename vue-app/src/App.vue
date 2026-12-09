@@ -4,43 +4,65 @@
   <div v-else class="app-shell">
     <a class="skip-link" href="#main-content" @click.prevent="focusMain">{{
       t("jump_to_content", { defaultValue: "Skip to content" })
-      }}</a>
+    }}</a>
     <header class="topbar" role="banner">
       <var-app-bar class="topbar-bar" type="surface" :elevation="4">
         <template #left>
-          <var-button ref="menuButton" class="menu-button" text native-type="button"
-            :aria-label="t('navigation', { defaultValue: 'Navigation' })" :aria-expanded="navigationOpen"
-            :aria-controls="isMobile ? 'primary-navigation-dialog' : 'primary-navigation'
-              " round @click="toggleNavigation">
+          <TopbarIconButton
+            ref="menuButton"
+            class="menu-button"
+            native-type="button"
+            :label="t('navigation', { defaultValue: 'Navigation' })"
+            :aria-expanded="navigationOpen"
+            :aria-controls="
+              isMobile ? 'primary-navigation-dialog' : 'primary-navigation'
+            "
+            @click="toggleNavigation"
+          >
             <var-icon aria-hidden="true" name="menu" />
-          </var-button>
+          </TopbarIconButton>
           <RouterLink class="brand" to="/" :aria-label="`${brandName} home`">
             <var-space>
-              <img v-if="brandIcon" class="brand-icon" :src="brandIcon" alt="site logo"
-                @error="brandIconFailed = true" />
+              <img
+                v-if="brandIcon"
+                class="brand-icon"
+                :src="brandIcon"
+                alt="site logo"
+                @error="brandIconFailed = true"
+              />
               <span style="vertical-align: middle">{{ brandName }}</span>
             </var-space>
           </RouterLink>
         </template>
         <template #right>
           <div class="topbar-actions">
-            <var-select class="language-picker" :label="t('language', { defaultValue: 'Language' })" inline
-              :hint="false" :model-value="language" :options="languageOptions" @update:model-value="changeLanguage">
-              <template #selected>{{ languageOptions.find(option => option.value === language)?.label || language }}</template>
-              <template #prepend-icon>
-                <var-icon aria-hidden="true" name="translate" />
-              </template>
-            </var-select>
+            <label class="language-picker-field">
+              <var-icon
+                class="language-icon"
+                aria-hidden="true"
+                name="translate"
+              />
+              <var-select
+                class="language-picker"
+                :aria-label="t('language', { defaultValue: 'Language' })"
+                :hint="false"
+                :model-value="language"
+                :options="languageOptions"
+                @update:model-value="changeLanguage"
+              >
+                <template #selected>{{
+                  languageOptions.find(option => option.value === language)
+                    ?.label || language
+                }}</template>
+              </var-select>
+            </label>
             <ThemeToggle />
             <template v-if="myUser">
               <NotificationMenu :unread-count="unreadCount" />
-              <var-button
+              <TopbarIconButton
                 class="topbar-icon-button invitation-button"
-                type="default"
-                text
                 :title="t('community_invitations')"
-                :aria-label="t('community_invitations')"
-                round
+                :label="t('community_invitations')"
                 @click="router.push('/community_invitations')"
               >
                 <var-badge
@@ -52,52 +74,102 @@
                   <var-icon aria-hidden="true" name="email-outline" />
                 </var-badge>
                 <var-icon v-else aria-hidden="true" name="email-outline" />
-              </var-button>
+              </TopbarIconButton>
               <var-space align="center" size="mini">
-                <var-button type="default" text @click="
-                  router.push(`/u/${myUser.local_user_view.person.name}`)
-                  " round class="topbar-icon-button">
-                  <UserAvatar :src="myUser.local_user_view.person.avatar"
-                    :text="myUser.local_user_view.person.name.slice(0, 1)" size="mini" />
-                </var-button>
-                <var-button class="account-link" type="default" text @click="
-                  router.push(`/u/${myUser.local_user_view.person.name}`)
-                  ">
+                <TopbarIconButton
+                  :label="myUser.local_user_view.person.name"
+                  @click="
+                    router.push(`/u/${myUser.local_user_view.person.name}`)
+                  "
+                >
+                  <UserAvatar
+                    :src="myUser.local_user_view.person.avatar"
+                    :text="myUser.local_user_view.person.name.slice(0, 1)"
+                    size="mini"
+                  />
+                </TopbarIconButton>
+                <var-button
+                  class="account-link"
+                  type="default"
+                  text
+                  @click="
+                    router.push(`/u/${myUser.local_user_view.person.name}`)
+                  "
+                >
                   {{ myUser.local_user_view.person.name }}
                 </var-button>
               </var-space>
-              <var-button class="topbar-icon-button" type="default" text :title="t('logout')" :aria-label="t('logout')"
-                @click="signOut" round>
+              <TopbarIconButton :label="t('logout')" @click="signOut">
                 <var-icon aria-hidden="true" name="power" />
-              </var-button>
+              </TopbarIconButton>
             </template>
-            <var-loading v-else-if="
-              currentUserStatus === 'unknown' ||
-              currentUserStatus === 'loading'
-            " :aria-label="t('loading', { defaultValue: 'Loading' })" aria-live="polite" type="circle" size="mini" />
-            <var-icon v-else-if="currentUserStatus === 'error'" name="warning" role="img" :aria-label="t('account_unavailable', {
-              defaultValue: 'Account status unavailable',
-            })
-              " />
-            <var-button v-else-if="currentUserStatus === 'anonymous'" class="account-link" type="default" text
-              @click="router.push('/login')">{{ t("login", { defaultValue: "Log in" }) }}</var-button>
+            <var-loading
+              v-else-if="
+                currentUserStatus === 'unknown' ||
+                currentUserStatus === 'loading'
+              "
+              :aria-label="t('loading', { defaultValue: 'Loading' })"
+              aria-live="polite"
+              type="circle"
+              size="mini"
+            />
+            <var-icon
+              v-else-if="currentUserStatus === 'error'"
+              name="warning"
+              role="img"
+              :aria-label="
+                t('account_unavailable', {
+                  defaultValue: 'Account status unavailable',
+                })
+              "
+            />
+            <var-button
+              v-else-if="currentUserStatus === 'anonymous'"
+              class="account-link"
+              type="default"
+              text
+              @click="router.push('/login')"
+              >{{ t("login", { defaultValue: "Log in" }) }}</var-button
+            >
           </div>
         </template>
       </var-app-bar>
     </header>
 
     <div class="workspace">
-      <var-overlay v-if="isMobile && navigationOpen" class="scrim" @click="closeNavigation(true)" />
-      <aside v-if="!isMobile || navigationOpen" :id="isMobile ? 'primary-navigation-dialog' : 'primary-navigation'"
-        ref="navigationPanel" class="navigation-panel" :class="{
+      <var-overlay
+        v-if="isMobile && navigationOpen"
+        class="scrim"
+        @click="closeNavigation(true)"
+      />
+      <aside
+        v-if="!isMobile || navigationOpen"
+        :id="isMobile ? 'primary-navigation-dialog' : 'primary-navigation'"
+        ref="navigationPanel"
+        class="navigation-panel"
+        :class="{
           'navigation-panel-modal': isMobile,
           'navigation-panel-collapsed': !isMobile && !navigationOpen,
-        }" :role="isMobile ? 'dialog' : 'complementary'" :aria-label="t('navigation', { defaultValue: 'Navigation' })"
-        :aria-modal="isMobile ? 'true' : undefined" @keydown="handleNavigationKeydown">
-        <var-tree-menu class="navigation-tree-menu" :options="navigationOptions" :active="route.path" ripple />
+        }"
+        :role="isMobile ? 'dialog' : 'complementary'"
+        :aria-label="t('navigation', { defaultValue: 'Navigation' })"
+        :aria-modal="isMobile ? 'true' : undefined"
+        @keydown="handleNavigationKeydown"
+      >
+        <var-tree-menu
+          class="navigation-tree-menu"
+          :options="navigationOptions"
+          :active="route.path"
+          ripple
+        />
       </aside>
 
-      <main id="main-content" ref="mainContent" tabindex="-1" :aria-busy="navigationPending">
+      <main
+        id="main-content"
+        ref="mainContent"
+        tabindex="-1"
+        :aria-busy="navigationPending"
+      >
         <div class="main-content-frame">
           <div v-if="routeLoadError" class="error-banner" role="alert">
             <h1 tabindex="-1">
@@ -139,6 +211,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
 import { useLocalization } from "./composables/useLocalization";
 import LocalizedButton from "./components/LocalizedButton.vue";
 import AdultConsentGate from "./components/AdultConsentGate.vue";
+import TopbarIconButton from "./components/layout/TopbarIconButton.vue";
 import VarletImage from "./components/VarletImage.vue";
 import ThemeToggle from "./components/ThemeToggle.vue";
 import NotificationMenu from "./components/NotificationMenu.vue";
@@ -220,19 +293,19 @@ const routeTitle = computed(() => {
 
   const data = state.data as
     | {
-      post?: { post_view?: { post?: { name?: string } } };
-      person?: {
-        person_view?: {
-          person?: { display_name?: string | null; name?: string };
+        post?: { post_view?: { post?: { name?: string } } };
+        person?: {
+          person_view?: {
+            person?: { display_name?: string | null; name?: string };
+          };
         };
-      };
-      community?: {
-        community_view?: { community?: { title?: string; name?: string } };
-      };
-      multiCommunity?: {
-        multi_community_view?: { multi?: { title?: string; name?: string } };
-      };
-    }
+        community?: {
+          community_view?: { community?: { title?: string; name?: string } };
+        };
+        multiCommunity?: {
+          multi_community_view?: { multi?: { title?: string; name?: string } };
+        };
+      }
     | undefined;
 
   switch (route.name) {
@@ -281,21 +354,38 @@ function navigationItem(value: string, label: string): TreeMenuOption {
   return {
     value,
     label,
-    render: ({ node }) => value === "/create_post" ? h(
-      "a",
-      { href: value, class: "tree-menu-route-link", onClick: (event: MouseEvent) => {
-        if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && event.button === 0) {
-          event.preventDefault();
-          void openPostComposer(router);
-        }
-        onDestination();
-      } },
-      node,
-    ) : h(
-        RouterLink,
-        { to: value, class: "tree-menu-route-link", onClick: onDestination },
-        () => node,
-      ),
+    render: ({ node }) =>
+      value === "/create_post"
+        ? h(
+            "a",
+            {
+              href: value,
+              class: "tree-menu-route-link",
+              onClick: (event: MouseEvent) => {
+                if (
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  !event.shiftKey &&
+                  !event.altKey &&
+                  event.button === 0
+                ) {
+                  event.preventDefault();
+                  void openPostComposer(router);
+                }
+                onDestination();
+              },
+            },
+            node,
+          )
+        : h(
+            RouterLink,
+            {
+              to: value,
+              class: "tree-menu-route-link",
+              onClick: onDestination,
+            },
+            () => node,
+          ),
   };
 }
 
@@ -311,7 +401,10 @@ const navigationOptions = computed<TreeMenuOption[]>(() => {
         navigationItem("/multi_communities", t("multi_communities")),
         navigationItem("/instances", t("instances")),
         navigationItem("/search", t("search")),
-        navigationItem("/site", t("site_information", { defaultValue: "Site information" })),
+        navigationItem(
+          "/site",
+          t("site_information", { defaultValue: "Site information" }),
+        ),
       ],
     },
   ];
@@ -347,10 +440,7 @@ const navigationOptions = computed<TreeMenuOption[]>(() => {
           t("profile", { defaultValue: "Profile" }),
         ),
         navigationItem("/notifications", t("notifications")),
-        navigationItem(
-          "/community_invitations",
-          t("community_invitations"),
-        ),
+        navigationItem("/community_invitations", t("community_invitations")),
         navigationItem("/settings", t("settings")),
       ],
     });
@@ -400,7 +490,7 @@ const navigationOptions = computed<TreeMenuOption[]>(() => {
   return options;
 });
 const mainContent = ref<HTMLElement>();
-const menuButton = ref<{ $el: HTMLButtonElement }>();
+const menuButton = ref<{ focus: () => void }>();
 const navigationPanel = ref<HTMLElement>();
 const isMobile = ref(false);
 const navigationOpen = ref(true);
@@ -423,7 +513,7 @@ function toggleNavigation() {
 function closeNavigation(restoreFocus = false) {
   if (!isMobile.value) return;
   navigationOpen.value = false;
-  if (restoreFocus) void nextTick(() => menuButton.value?.$el.focus());
+  if (restoreFocus) void nextTick(() => menuButton.value?.focus());
 }
 
 function handleNavigationKeydown(event: KeyboardEvent) {
@@ -542,323 +632,3 @@ onErrorCaptured(error => {
   return false;
 });
 </script>
-
-<style>
-:root {
-  font-family: Roboto, Arial, sans-serif;
-  --shell-topbar-height: 64px;
-}
-
-* {
-  box-sizing: border-box;
-}
-
-html,
-body,
-#app {
-  min-height: 100%;
-  margin: 0;
-}
-
-body {
-  background: var(--color-body, #f7f5fa);
-  color: var(--color-text, #212121);
-}
-
-a {
-  color: var(--color-primary, #6200ee);
-}
-
-.app-shell {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.topbar-bar {
-  --app-bar-height: var(--shell-topbar-height);
-  --app-bar-surface-color: var(--color-surface-container, var(--color-body));
-  --app-bar-surface-text-color: var(--color-text);
-}
-
-.topbar .menu-button {
-  display: inline-flex;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 48px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  max-width: min(40vw, 18rem);
-  overflow: hidden;
-  font-size: 1.25rem;
-  font-weight: 700;
-  text-decoration: none;
-  color: inherit;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.brand-icon {
-  display: block;
-  height: 2rem;
-  object-fit: contain;
-}
-
-.brand>span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.filters>label>.var-select {
-  min-width: 10rem;
-}
-
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.language-picker {
-  width: clamp(7.5rem, 20vw, 9rem);
-  min-width: 0;
-  font-size: 0.875rem;
-}
-
-.topbar-actions .topbar-icon-button {
-  display: inline-flex;
-  width: 48px;
-  min-width: 48px;
-  height: 48px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-}
-
-.account-link {
-  min-width: 0;
-}
-
-.workspace {
-  display: flex;
-  flex: 1;
-  min-height: calc(100vh - var(--shell-topbar-height));
-}
-
-.navigation-panel {
-  width: 17rem;
-  flex: 0 0 17rem;
-  display: flex;
-  flex-direction: column;
-  overflow-y: auto;
-  background: var(--color-surface-container-low, #f1eff5);
-}
-
-.navigation-panel-collapsed {
-  width: 0;
-  flex-basis: 0;
-  overflow: hidden;
-  border: 0;
-}
-
-.tree-menu-route-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
-}
-
-main {
-  min-width: 0;
-  flex: 1;
-  outline: none;
-  padding: clamp(1rem, 3vw, 2.5rem);
-  background: var(--color-body, #f7f5fa);
-}
-
-.markdown .task-list-checkbox {
-  display: inline-grid;
-  width: 1.25em;
-  color: var(--color-primary);
-  font-weight: 700;
-}
-
-.markdown {
-  overflow-wrap: anywhere;
-  line-height: 1.65;
-}
-
-.markdown img,
-.markdown video {
-  max-width: 100%;
-  height: auto;
-}
-
-.markdown table {
-  border-collapse: collapse;
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-.markdown th,
-.markdown td {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-outline-variant, #dedede);
-  text-align: start;
-}
-
-.main-content-frame {
-  width: min(100%, 86rem);
-  margin: 0 auto;
-}
-
-.app-shell :focus-visible {
-  outline: 3px solid var(--color-primary, #6200ee);
-  outline-offset: 3px;
-}
-
-.app-shell main:focus-visible {
-  outline: none;
-}
-
-.skip-link {
-  position: fixed;
-  top: 0.5rem;
-  left: 0.5rem;
-  z-index: 10;
-  padding: 0.75rem 1rem;
-  background: var(--color-surface-container, #fff);
-  transform: translateY(-150%);
-}
-
-.skip-link:focus {
-  transform: translateY(0);
-}
-
-.error-banner {
-  margin: 2rem auto;
-  max-width: 42rem;
-  padding: 1.5rem;
-  border: 1px solid var(--color-danger, #b00020);
-  border-radius: 4px;
-}
-
-.page-enter-active,
-.page-leave-active {
-  transition: opacity 0.12s ease;
-}
-
-.page-enter-from,
-.page-leave-to {
-  opacity: 0;
-}
-
-.scrim {
-  position: fixed;
-  inset: var(--shell-topbar-height) 0 0;
-  z-index: 4;
-  background: rgb(0 0 0 / 48%);
-}
-
-.navigation-panel-modal {
-  position: fixed;
-  z-index: 5;
-  top: var(--shell-topbar-height);
-  bottom: 0;
-  left: 0;
-  width: min(20rem, calc(100vw - 3rem));
-  box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
-}
-
-@media (max-width: 40rem) {
-  :root {
-    --shell-topbar-height: 56px;
-  }
-
-  main {
-    padding: 1rem;
-  }
-
-  .topbar {
-    gap: 0.5rem;
-    padding-inline: 0.75rem;
-  }
-
-  .topbar-actions {
-    gap: 0.5rem;
-  }
-
-  .topbar-bar .var-app-bar__toolbar {
-    padding-inline: 0.75rem;
-    justify-content: space-between;
-  }
-
-  .topbar-bar .var-app-bar__left {
-    position: static;
-    flex: 1 1 0;
-    min-width: 0;
-  }
-
-  .topbar-bar .var-app-bar__right {
-    position: static;
-    flex: 0 0 auto;
-  }
-
-  .topbar-bar .var-app-bar__toolbar > .var-app-bar__title {
-    display: none;
-  }
-
-  .brand {
-    min-width: 0;
-  }
-
-  .language-picker {
-    min-width: 0;
-  }
-
-  .topbar-actions .var-space .account-link {
-    display: none;
-  }
-}
-
-@media (min-width: 75rem) {
-  .menu-button {
-    display: block;
-  }
-}
-
-@media (max-width: 22.5rem) {
-  .brand {
-    display: none;
-  }
-  .topbar-actions {
-    gap: 0;
-  }
-  .language-picker {
-    width: 6.5rem;
-  }
-}
-
-@media (max-width: 74.999rem) {
-  .navigation-panel {
-    border: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-  }
-}
-</style>

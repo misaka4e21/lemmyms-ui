@@ -1,78 +1,121 @@
 <template>
-  <section class="page-stack" aria-labelledby="page-title">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">{{ siteName }}</p>
-        <h1 id="page-title" tabindex="-1">{{ t("multi_communities") }}</h1>
-      </div>
-      <RouterLink v-if="canCreateMultiCommunity" to="/create_multi_community">
-        <var-button>
-          {{t("create_multi_community", { defaultValue: "Create multi-community" })}}
-        </var-button>
-      </RouterLink>
-    </header>
-    <form class="filters" @submit.prevent="submitSearch">
-      <label>{{ t("listing_type", { defaultValue: "List" })
-      }}<var-select :model-value="value('listingType', 'local')" @update:model-value="
-          updateQuery({
-            listingType: $event,
-          })
-          ">
-          <template #selected>{{ t(value('listingType', 'local')) }}</template>
-          <var-option value="local" :disabled="!data?.site.site_view.local_site.federation_enabled" :label="t('local')">
-            {{ t("local") }}
-          </var-option>
-          <var-option value="all" :label="t('all')">{{ t("all") }}</var-option>
-          <var-option value="subscribed" :label="t('subscribed')">{{
-            t("subscribed")
+  <section
+    class="page-stack page-shell page-shell--wide"
+    aria-labelledby="page-title"
+  >
+    <PageHeader :eyebrow="siteName" :title="t('multi_communities')">
+      <template #actions>
+        <RouterLink v-if="canCreateMultiCommunity" to="/create_multi_community">
+          <var-button>
+            {{
+              t("create_multi_community", {
+                defaultValue: "Create multi-community",
+              })
+            }}
+          </var-button>
+        </RouterLink>
+      </template>
+    </PageHeader>
+    <form @submit.prevent="submitSearch">
+      <FilterPanel>
+        <label
+          >{{ t("listing_type", { defaultValue: "List" })
+          }}<var-select
+            :model-value="value('listingType', 'local')"
+            @update:model-value="
+              updateQuery({
+                listingType: $event,
+              })
+            "
+          >
+            <template #selected>{{
+              t(value("listingType", "local"))
+            }}</template>
+            <var-option
+              value="local"
+              :disabled="!data?.site.site_view.local_site.federation_enabled"
+              :label="t('local')"
+            >
+              {{ t("local") }}
+            </var-option>
+            <var-option value="all" :label="t('all')">{{
+              t("all")
             }}</var-option>
-        </var-select></label>
-      <label>{{ t("sort")
-      }}<var-select :model-value="value('sort', 'subscribers')" @update:model-value="updateQuery({ sort: $event })">
-          <template #selected>{{ t(value('sort', 'subscribers')) }}</template>
-          <var-option v-for="sort in sorts" :key="sort" :value="sort" :label="t(sort, { defaultValue: sort })">
-            {{ t(sort, { defaultValue: sort }) }}
-          </var-option>
-        </var-select></label>
-      <label class="search-field">{{ t("search")
-      }}<var-input v-model="searchText" :placeholder="t('search')" /></label><var-button native-type="submit"
-        type="primary">{{
+            <var-option value="subscribed" :label="t('subscribed')">{{
+              t("subscribed")
+            }}</var-option>
+          </var-select></label
+        >
+        <label
+          >{{ t("sort")
+          }}<var-select
+            :model-value="value('sort', 'subscribers')"
+            @update:model-value="updateQuery({ sort: $event })"
+          >
+            <template #selected>{{ t(value("sort", "subscribers")) }}</template>
+            <var-option
+              v-for="sort in sorts"
+              :key="sort"
+              :value="sort"
+              :label="t(sort, { defaultValue: sort })"
+            >
+              {{ t(sort, { defaultValue: sort }) }}
+            </var-option>
+          </var-select></label
+        >
+        <label class="search-field"
+          >{{ t("search")
+          }}<var-input v-model="searchText" :placeholder="t('search')" /></label
+        ><var-button native-type="submit" type="primary">{{
           t("search")
         }}</var-button>
+      </FilterPanel>
     </form>
-    <CursorPagination :previous="page?.prev_page" :next="page?.next_page" @change="updateCursor">
-    <div v-if="items.length" class="community-grid">
-      <SpacedVarCard v-for="item in items" :key="item.multi.id" class="community-card">
-        <template #title>
-          <RouterLink :to="objectPath('multi', item.multi)">{{
-            item.multi.title || item.multi.name
+    <CursorPagination
+      :previous="page?.prev_page"
+      :next="page?.next_page"
+      @change="updateCursor"
+    >
+      <div v-if="items.length" class="community-grid">
+        <SpacedVarCard
+          v-for="item in items"
+          :key="item.multi.id"
+          class="community-card"
+        >
+          <template #title>
+            <RouterLink :to="objectPath('multi', item.multi)">{{
+              item.multi.title || item.multi.name
             }}</RouterLink>
-        </template>
-        <template #subtitle>{{ item.multi.communities }} {{ t("communities") }} ·
-          {{ item.multi.subscribers }}
-          {{ t("subscribers", { defaultValue: "subscribers" }) }}</template>
-        <MarkdownContent
-          class="markdown community-description"
-          :source="item.multi.summary || ''"
-        />
-        <template #extra>
-          <div class="card-actions">
-            <span>{{ t("created_by", { defaultValue: "Created by" }) }}
-              {{ item.owner.display_name || item.owner.name }}</span>
-            <MultiCommunityFollowButton :multi-community="item" />
-          </div>
-        </template>
+          </template>
+          <template #subtitle
+            >{{ item.multi.communities }} {{ t("communities") }} ·
+            {{ item.multi.subscribers }}
+            {{ t("subscribers", { defaultValue: "subscribers" }) }}</template
+          >
+          <MarkdownContent
+            class="markdown community-description"
+            :source="item.multi.summary || ''"
+          />
+          <template #extra>
+            <div class="card-actions">
+              <span
+                >{{ t("created_by", { defaultValue: "Created by" }) }}
+                {{ item.owner.display_name || item.owner.name }}</span
+              >
+              <MultiCommunityFollowButton :multi-community="item" />
+            </div>
+          </template>
+        </SpacedVarCard>
+      </div>
+      <SpacedVarCard v-else>
+        <p>
+          {{
+            t("no_multi_communities", {
+              defaultValue: "No multi-communities found.",
+            })
+          }}
+        </p>
       </SpacedVarCard>
-    </div>
-    <SpacedVarCard v-else>
-      <p>
-        {{
-          t("no_multi_communities", {
-            defaultValue: "No multi-communities found.",
-          })
-        }}
-      </p>
-    </SpacedVarCard>
     </CursorPagination>
   </section>
 </template>
@@ -89,6 +132,8 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
+import FilterPanel from "../components/layout/FilterPanel.vue";
+import PageHeader from "../components/layout/PageHeader.vue";
 import MultiCommunityFollowButton from "../components/MultiCommunityFollowButton.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import { useLocalization } from "../composables/useLocalization";
@@ -140,45 +185,12 @@ function submitSearch() {
 </script>
 
 <style scoped>
-.page-stack {
+.filter-panel__content label {
   display: grid;
-  gap: 1.25rem;
-  max-width: 86rem;
-  margin: 0 auto;
+  gap: var(--space-2);
 }
 
-.page-header {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.eyebrow {
-  margin: 0;
-  color: var(--color-on-surface-variant);
-}
-
-h1 {
-  margin: 0.25rem 0 0;
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--color-surface-container, #fff);
-  border-radius: 4px;
-}
-
-.filters label {
-  display: grid;
-  gap: 0.35rem;
-}
-
-.filters .search-field {
+.filter-panel__content .search-field {
   flex: 1;
   min-width: min(100%, 15rem);
 }
@@ -218,12 +230,5 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem;
-}
-
-@media (max-width: 40rem) {
-  .page-header {
-    align-items: start;
-    flex-direction: column;
-  }
 }
 </style>

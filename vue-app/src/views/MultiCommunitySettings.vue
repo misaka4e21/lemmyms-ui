@@ -1,19 +1,21 @@
 <template>
-  <section class="settings-page" aria-labelledby="page-title">
-    <header>
-      <p class="eyebrow">
+  <section
+    class="page-stack page-shell page-shell--standard"
+    aria-labelledby="page-title"
+  >
+    <PageHeader
+      :title="
+        t('multi_community_settings', {
+          defaultValue: 'Multi-community settings',
+        })
+      "
+    >
+      <template #eyebrow>
         <RouterLink v-if="multi" :to="objectPath('multi', multi)">{{
           multi?.title || multi?.name
         }}</RouterLink>
-      </p>
-      <h1 id="page-title" tabindex="-1">
-        {{
-          t("multi_community_settings", {
-            defaultValue: "Multi-community settings",
-          })
-        }}
-      </h1>
-    </header>
+      </template>
+    </PageHeader>
     <div v-if="isOwner" class="settings-grid">
       <SpacedVarCard class="form-card"
         ><form class="form-content" @submit.prevent="save">
@@ -110,6 +112,7 @@ import type {
   MyUserInfo,
 } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
+import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedButton from "../components/LocalizedButton.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import { useLocalization } from "../composables/useLocalization";
@@ -291,50 +294,37 @@ async function removeCommunity(communityId: number) {
 </script>
 
 <style scoped>
-.settings-page {
-  display: grid;
-  gap: 1.25rem;
-  max-width: 78rem;
-  margin: 0 auto;
-}
-.eyebrow {
-  color: var(--color-on-surface-variant);
-  margin: 0;
-}
-h1 {
-  margin: 0.25rem 0 0;
-}
 .settings-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(18rem, 0.9fr);
-  gap: 1.25rem;
+  gap: var(--space-5);
   align-items: start;
 }
 .form-card {
-  --card-padding: clamp(1rem, 3vw, 2rem);
-  --card-border-radius: 0.75rem;
+  --card-padding: var(--space-5);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
 .form-content {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-5);
 }
 .field {
   display: grid;
-  gap: 0.5rem;
-  font-weight: 600;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .error {
   color: var(--color-danger, #b00020);
 }
 .community-members {
-  --card-padding: 1rem;
+  --card-padding: var(--space-4);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }
@@ -346,20 +336,20 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.4rem 0;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
 }
 .search-form,
 .search-results {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 .search-form var-input {
   flex: 1;
   min-width: 12rem;
 }
-@media (max-width: 55rem) {
+@media (max-width: 64rem) {
   .settings-grid {
     grid-template-columns: 1fr;
   }

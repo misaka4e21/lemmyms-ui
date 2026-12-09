@@ -261,14 +261,14 @@ function revealSensitive(postId: number) {
 }
 .post-card {
   --card-background: var(--color-surface-container-highest);
-  --card-padding: 1.25rem;
+  --card-padding: var(--space-5);
   --card-title-padding: 0;
   --card-title-margin: 0;
   --card-content-padding: 0;
   --card-content-margin: 1rem 0 0;
   --card-extra-padding: 0;
   --card-extra-margin: 1rem 0 0;
-  --card-border-radius: 0.75rem;
+  --card-border-radius: var(--radius-sm);
 }
 .post-heading {
   display: flex;
@@ -344,7 +344,7 @@ function revealSensitive(postId: number) {
   display: none;
 }
 .empty-card {
-  --card-padding: 1rem;
+  --card-padding: var(--space-4);
   --card-content-padding: 0;
   --card-content-margin: 0;
 }

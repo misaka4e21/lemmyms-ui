@@ -61,9 +61,7 @@ async function submit() {
     direct.value = false;
   } catch (cause) {
     error.value =
-      cause instanceof Error
-        ? cause.message
-        : t("community_invitation_failed");
+      cause instanceof Error ? cause.message : t("community_invitation_failed");
   } finally {
     busy.value = false;
   }
@@ -72,7 +70,7 @@ async function submit() {
 
 <style scoped>
 .invite-member-card {
-  --card-padding: 1rem;
+  --card-padding: var(--space-4);
 }
 .invite-member-form {
   display: grid;

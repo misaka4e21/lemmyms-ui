@@ -1,6 +1,8 @@
 import { createApp } from "vue";
 import { Dialog } from "@varlet/ui";
 import "@varlet/ui/es/dialog/style/index.mjs";
+import "./styles/tokens.css";
+import "./styles/global.css";
 
 import App from "./App.vue";
 import { router } from "./router";
