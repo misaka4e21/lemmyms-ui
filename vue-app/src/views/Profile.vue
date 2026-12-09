@@ -114,6 +114,9 @@
         <p v-if="registrationLoading" role="status">
           {{ t("loading_registration") }}
         </p>
+        <p v-else-if="registrationEmpty" role="status">
+          {{ t("no_registration_application") }}
+        </p>
         <p v-else-if="registrationError" role="alert">
           {{ registrationError }}
         </p>
@@ -423,6 +426,7 @@ const removeBanContent = ref(false);
 const adminNotice = ref("");
 const registrationOpen = ref(false);
 const registrationLoading = ref(false);
+const registrationEmpty = ref(false);
 const registrationError = ref("");
 const registrationAnswer = ref<string>();
 let registrationRequest = 0;
@@ -434,6 +438,7 @@ watch(
     registrationRequest++;
     registrationOpen.value = false;
     registrationLoading.value = false;
+    registrationEmpty.value = false;
     registrationAnswer.value = undefined;
     registrationError.value = "";
   },
@@ -470,6 +475,7 @@ async function viewRegistration() {
   if (!person?.local || !myUser.value?.local_user_view.local_user.admin) return;
   registrationOpen.value = true;
   registrationLoading.value = true;
+  registrationEmpty.value = false;
   registrationError.value = "";
   registrationAnswer.value = undefined;
   const requestId = ++registrationRequest;
@@ -481,9 +487,15 @@ async function viewRegistration() {
     if (requestId === registrationRequest)
       registrationAnswer.value =
         result.data.registration_application.registration_application.answer;
-  } catch {
-    if (requestId === registrationRequest)
-      registrationError.value = t("fetch_registration_error");
+  } catch (cause) {
+    if (requestId === registrationRequest) {
+      if (cause instanceof Error && cause.name === "not_found") {
+        registrationEmpty.value = true;
+        registrationError.value = "";
+      } else {
+        registrationError.value = t("fetch_registration_error");
+      }
+    }
   } finally {
     if (requestId === registrationRequest) registrationLoading.value = false;
   }

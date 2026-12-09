@@ -174,6 +174,55 @@ describe("profile administration actions", () => {
     router.options.history.destroy();
   });
 
+  it("shows an empty state when the user has no registration application", async () => {
+    const missing = Object.assign(new Error("not_found"), {
+      name: "not_found",
+      status: 404,
+    });
+    const request = vi
+      .spyOn(lemmyApi, "getRegistrationApplication")
+      .mockResolvedValue({ state: "failed", err: missing } as never);
+    const localData = structuredClone(routeData);
+    Object.assign(localData.data.person.person_view.person, { local: true });
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/u/:name",
+          component: Profile,
+          meta: { routeData: localData },
+        },
+      ],
+    });
+    await router.push("/u/alice");
+    await router.isReady();
+    const app = createApp(Profile);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+    const button = Array.from(host.querySelectorAll("button")).find(item =>
+      item.textContent?.includes("View registration"),
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    await vi.waitFor(() =>
+      expect(request).toHaveBeenCalledWith({ person_id: 5 }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector('[role="dialog"] [role="status"]')
+          ?.textContent,
+      ).toContain("This user has no registration application."),
+    );
+    expect(
+      document.body.querySelector('[role="dialog"] [role="alert"]'),
+    ).toBeNull();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("hides registration for non-admins and reports request failures", async () => {
     vi.spyOn(lemmyApi, "getRegistrationApplication").mockResolvedValue({
       state: "failed",

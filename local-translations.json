@@ -52,7 +52,8 @@
     "open_profile": "Open profile",
     "back_to_users": "Back to users",
     "ban_expires": "Ban expires",
-    "purge_user_reason": "Purge reason"
+    "purge_user_reason": "Purge reason",
+    "no_registration_application": "This user has no registration application."
   },
   "zh": {
     "search_all_site_users": "搜索全站用户",
@@ -107,7 +108,8 @@
     "community_invitation_decline": "拒绝",
     "community_invitation_accepted": "已接受邀请。",
     "community_invitation_declined": "已拒绝邀请。",
-    "community_invitation_remote_issuer": "远端社群管理者"
+    "community_invitation_remote_issuer": "远端社群管理者",
+    "no_registration_application": "该用户没有注册申请。"
   },
   "zh_Hant": {
     "community_policy": "社群策略",
@@ -149,6 +151,184 @@
     "community_invitation_decline": "拒絕",
     "community_invitation_accepted": "已接受邀請。",
     "community_invitation_declined": "已拒絕邀請。",
-    "community_invitation_remote_issuer": "遠端社群管理者"
+    "community_invitation_remote_issuer": "遠端社群管理者",
+    "no_registration_application": "此使用者沒有註冊申請。"
+  },
+  "ar": {
+    "no_registration_application": "هذا المستخدم ليس لديه طلب تسجيل."
+  },
+  "as": {
+    "no_registration_application": "এই ব্যৱহাৰকাৰীৰ কোনো পঞ্জীয়ন আবেদন নাই।"
+  },
+  "bg": {
+    "no_registration_application": "Този потребител няма кандидатура за регистрация."
+  },
+  "bn": {
+    "no_registration_application": "এই ব্যবহারকারীর কোনো নিবন্ধন আবেদন নেই।"
+  },
+  "br": {
+    "no_registration_application": "N'eus ket a c'houlenn enskrivadur gant an implijer-mañ."
+  },
+  "bs": {
+    "no_registration_application": "Ovaj korisnik nema prijavu za registraciju."
+  },
+  "ca": {
+    "no_registration_application": "Aquest usuari no té cap sol·licitud de registre."
+  },
+  "cs": {
+    "no_registration_application": "Tento uživatel nemá žádost o registraci."
+  },
+  "cy": {
+    "no_registration_application": "Nid oes gan y defnyddiwr hwn gais cofrestru."
+  },
+  "da": {
+    "no_registration_application": "Denne bruger har ingen oprettelsesansøgning."
+  },
+  "de": {
+    "no_registration_application": "Dieser Benutzer hat keinen Registrierungsantrag."
+  },
+  "el": {
+    "no_registration_application": "Αυτός ο χρήστης δεν έχει αίτηση εγγραφής."
+  },
+  "eo": {
+    "no_registration_application": "Ĉi tiu uzanto ne havas aliĝpeton."
+  },
+  "es": {
+    "no_registration_application": "Este usuario no tiene ninguna solicitud de registro."
+  },
+  "et": {
+    "no_registration_application": "Sellel kasutajal pole registreerumistaotlust."
+  },
+  "eu": {
+    "no_registration_application": "Erabiltzaile honek ez du erregistro-eskaerarik."
+  },
+  "fa": {
+    "no_registration_application": "این کاربر هیچ درخواست ثبت‌نامی ندارد."
+  },
+  "fi": {
+    "no_registration_application": "Tällä käyttäjällä ei ole jäsenyyshakemusta."
+  },
+  "fr": {
+    "no_registration_application": "Cet utilisateur n'a aucune demande d'inscription."
+  },
+  "ga": {
+    "no_registration_application": "Níl aon iarratas cláraithe ag an úsáideoir seo."
+  },
+  "gl": {
+    "no_registration_application": "Este usuario non ten ningunha solicitude de rexistro."
+  },
+  "got": {
+    "no_registration_application": "Nist bida gamēleinōs þis gabrukjins."
+  },
+  "he": {
+    "no_registration_application": "למשתמש זה אין בקשת רישום."
+  },
+  "hi": {
+    "no_registration_application": "इस उपयोगकर्ता के पास कोई पंजीकरण आवेदन नहीं है।"
+  },
+  "hr": {
+    "no_registration_application": "Ovaj korisnik nema prijavu za registraciju."
+  },
+  "hu": {
+    "no_registration_application": "Ennek a felhasználónak nincs regisztrációs jelentkezése."
+  },
+  "hy": {
+    "no_registration_application": "Այս օգտատերը գրանցման հայտ չունի։"
+  },
+  "id": {
+    "no_registration_application": "Pengguna ini tidak memiliki aplikasi pendaftaran."
+  },
+  "is": {
+    "no_registration_application": "Þessi notandi hefur enga skráningarumsókn."
+  },
+  "it": {
+    "no_registration_application": "Questo utente non ha alcuna domanda di registrazione."
+  },
+  "ja": {
+    "no_registration_application": "このユーザーには新規登録申し込みがありません。"
+  },
+  "ka": {
+    "no_registration_application": "ამ მომხმარებელს რეგისტრაციის განაცხადი არ აქვს."
+  },
+  "kk": {
+    "no_registration_application": "Бұл пайдаланушының тіркелу өтініші жоқ."
+  },
+  "km": {
+    "no_registration_application": "អ្នកប្រើប្រាស់នេះមិនមានពាក្យសុំចុះឈ្មោះទេ។"
+  },
+  "ko": {
+    "no_registration_application": "이 사용자에게는 등록 신청이 없습니다."
+  },
+  "lt": {
+    "no_registration_application": "Šis naudotojas neturi registracijos paraiškos."
+  },
+  "lv": {
+    "no_registration_application": "Šim lietotājam nav reģistrācijas pieteikuma."
+  },
+  "mk": {
+    "no_registration_application": "Овој корисник нема апликација за регистрација."
+  },
+  "ml": {
+    "no_registration_application": "ഈ ഉപയോക്താവിന് രജിസ്ട്രേഷൻ അപേക്ഷയില്ല."
+  },
+  "mnc": {
+    "no_registration_application": "ᡝᡵᡝ ᠪᠠᡳᡨᠠᡵᠠᠰᡳ ᠪᡳᡨᡥᡝᠯᡝᠮᡝ ᠪᠠᡳᡍᠠᠨᠠᡵᠠ ᠪᡳᡨᡥᡝ ᠠᡴᡡ᠉"
+  },
+  "nb_NO": {
+    "no_registration_application": "Denne brukeren har ingen registreringssøknad."
+  },
+  "nl": {
+    "no_registration_application": "Deze gebruiker heeft geen registratieaanvraag."
+  },
+  "nn": {
+    "no_registration_application": "Denne brukaren har ingen registreringssøknad."
+  },
+  "oc": {
+    "no_registration_application": "Aqueste utilizaire a pas cap de candidatura d'inscripcion."
+  },
+  "pl": {
+    "no_registration_application": "Ten użytkownik nie ma podania o członkostwo."
+  },
+  "pt": {
+    "no_registration_application": "Este utilizador não tem qualquer candidatura de registo."
+  },
+  "pt_BR": {
+    "no_registration_application": "Este usuário não tem nenhuma solicitação de cadastro."
+  },
+  "ro": {
+    "no_registration_application": "Acest utilizator nu are nicio cerere de înregistrare."
+  },
+  "ru": {
+    "no_registration_application": "У этого пользователя нет заявки на регистрацию."
+  },
+  "sk": {
+    "no_registration_application": "Tento používateľ nemá žiadosť o registráciu."
+  },
+  "sl": {
+    "no_registration_application": "Ta uporabnik nima prijave za registracijo."
+  },
+  "sq": {
+    "no_registration_application": "Ky përdorues nuk ka aplikacion regjistrimi."
+  },
+  "sr_Latn": {
+    "no_registration_application": "Ovaj korisnik nema prijavu za registraciju."
+  },
+  "sv": {
+    "no_registration_application": "Den här användaren har ingen registreringsansökan."
+  },
+  "ta": {
+    "no_registration_application": "இந்தப் பயனருக்கு பதிவு விண்ணப்பம் இல்லை."
+  },
+  "th": {
+    "no_registration_application": "ผู้ใช้นี้ไม่มีใบสมัครลงทะเบียน"
+  },
+  "tr": {
+    "no_registration_application": "Bu kullanıcının kayıt başvurusu yok."
+  },
+  "uk": {
+    "no_registration_application": "У цього користувача немає заявки на реєстрацію."
+  },
+  "vi": {
+    "no_registration_application": "Người dùng này không có yêu cầu đăng ký."
   }
 }
