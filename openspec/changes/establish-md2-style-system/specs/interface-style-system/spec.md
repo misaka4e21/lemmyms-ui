@@ -18,7 +18,7 @@ The interface SHALL take typography, line height, spacing, corner radius, layout
 - **THEN** it selects an existing role instead of defining a new local size or radius
 
 ### Requirement: Typography hierarchy is consistent across page types
-The interface SHALL use one MD2 type scale for page titles, section headings, body text, captions, and overlines. Equivalent elements SHALL share font size, weight, line height, and spacing at each viewport.
+The interface SHALL use one MD2 type scale for page titles, section headings, body text, captions, and overlines. Equivalent elements SHALL share font size, weight, line height, and spacing at each viewport. The interface SHALL use the device default font stack for all interface text.
 
 #### Scenario: Compare two feed pages
 - **WHEN** a user opens Home, Communities, or another feed page
@@ -27,6 +27,10 @@ The interface SHALL use one MD2 type scale for page titles, section headings, bo
 #### Scenario: Compare a feed and a settings page
 - **WHEN** a user moves between a feed and a settings page
 - **THEN** the page title uses the shared title role and section headings use the shared heading role, with responsive sizes applied uniformly
+
+#### Scenario: Use the device default font
+- **WHEN** a page renders interface text under any theme
+- **THEN** the text uses the device default font stack and no bundled webfont is loaded
 
 ### Requirement: Form controls share one label and alignment model
 The interface SHALL use one label model for text fields, selects, date and time pickers, and other form controls. It SHALL align controls in a row on a common baseline and use consistent label, hint, and error spacing.

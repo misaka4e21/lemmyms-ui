@@ -18,7 +18,7 @@ The source audit found 109 `var-input` instances with the default floating-label
 
 **Non-Goals:**
 
-- Adding a web font dependency or font asset. The change keeps the existing Roboto-first stack with a complete fallback list.
+- Adding a web font dependency or font asset. The interface uses the device default font stack.
 - Redesigning the theme palettes or the navigation hierarchy.
 - Copying Discourse's layout, card appearance, or Bootstrap theme.
 - Adding a visual regression service.
@@ -45,6 +45,16 @@ The type entries below show size and line height in pixels, followed by weight.
 | Field height | `--control-height` | 44 px |
 
 Use `rem` for type and spacing tokens. Media queries use literal rem values because custom properties do not work in media conditions.
+
+### Font stack
+
+Use `--ui-font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif` for all interface text. Do not load a webfont or name Roboto in the Vue styles. Android resolves `system-ui` to its device default, which may be Roboto, without a project font asset.
+
+Named theme CSS sets `body` font-family. Apply the token on `html body` and `#app` so the named theme cannot replace it. The theme stylesheet remains loaded for colors.
+
+Device fonts have different metrics. The type roles fix size, line height, weight, and letter spacing. Review long labels, control rows, and title wrapping at 320px and 1280px.
+
+Replace the hardcoded Roboto stack in `EmbedPost.vue` with the shared token.
 
 ### Semantic color aliases
 
@@ -133,27 +143,29 @@ Add a focused test around the theme module and the localized controls.
 
 | File | Responsibility |
 |---|---|
-| `vue-app/src/styles/tokens.css` | type, spacing, radius, layout, field-height, and semantic aliases |
-| `vue-app/src/styles/global.css` | base elements, shell, Markdown, focus, shared page classes |
+| `vue-app/src/styles/tokens.css` | type, font stack, spacing, radius, layout, field-height, and semantic aliases |
+| `vue-app/src/styles/global.css` | base elements, font application, shell, Markdown, focus, shared page classes |
 | `vue-app/src/services/theme.ts` | palette values, named themes, theme-color update |
 | `vue-app/src/components/layout/PageHeader.vue` | shared page title block |
 | `vue-app/src/components/layout/FilterPanel.vue` | shared paper filter surface |
 | `vue-app/src/components/layout/TopbarIconButton.vue` | shared 48px app-bar icon button |
 | `vue-app/src/components/LocalizedTextField.vue` | external label text field |
 | `vue-app/src/components/LocalizedSelect.vue` | external label select |
+| `vue-app/src/views/EmbedPost.vue` | embed route font and surface |
 
 ## Risks / Trade-offs
 
 - [Visual density changes on every page] -> Keep the current outer padding, review the eight representative pages at three widths, and adjust only shared tokens when a page needs more room.
 - [External labels make forms taller than floating labels] -> Use 44px control rows and 8px label gaps, then check dense filter rows at 1280px.
 - [Long translations overflow a control] -> Labels sit outside the control and can wrap. Check a long locale such as German or Finnish during acceptance.
+- [Device font metrics vary by operating system] -> Check long labels, control rows, and title wrapping at 320px, 768px, and 1280px.
 - [`var-paper` and card internals change between Varlet releases] -> Prefer public props and documented CSS variables, and keep deep selectors to a small set.
 - [Dark-theme contrast still fails on a custom color] -> Add the token test and inspect every status surface in both schemes.
 - [Page width changes move familiar content] -> Use the page map above and compare 1280px and 1440px layouts before merging.
 
 ## Migration Plan
 
-1. Add the token and global style files and import them from `main.ts`.
+1. Add the token and global style files, including the device font stack, and import them from `main.ts`.
 2. Add the missing palette tokens, replace undefined color names, and update the theme-color meta value.
 3. Update the localized field controls and add the shared PageHeader, FilterPanel, and TopbarIconButton components.
 4. Migrate pages in groups: feeds, discussions, profiles, auth, settings, and administration.

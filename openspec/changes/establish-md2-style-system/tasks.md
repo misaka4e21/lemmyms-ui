@@ -3,10 +3,11 @@
 ## 1. Token foundation
 
 - [ ] 1.1 Create `vue-app/src/styles/tokens.css` with the MD2 type roles, spacing, radii, layout widths, control height, and field-decorator margins from `design.md`. Verify the file is imported and `pnpm dev:vue` starts with no missing styles.
-- [ ] 1.2 Move the base, shell, Markdown, focus, and shared page-layout rules from the `<style>` block in `App.vue` to `vue-app/src/styles/global.css`, set a complete Roboto fallback stack, then import both style files in `main.ts`. Verify `App.vue` has no global style block and `pnpm test:vue` still passes.
+- [ ] 1.2 Move the base, shell, Markdown, focus, and shared page-layout rules from the `<style>` block in `App.vue` to `vue-app/src/styles/global.css`, set the device default font stack on `html body` and `#app`, then import both style files in `main.ts`. Verify `App.vue` has no global style block, `pnpm test:vue` still passes, and a named theme leaves the computed font family unchanged.
 - [ ] 1.3 Add `--color-outline-variant` and the semantic aliases from `design.md` to both palettes in `vue-app/src/services/theme.ts`. Verify a new theme test asserts that every required alias and outline token exists in both palettes.
 - [ ] 1.4 Update `applyTheme` and the `theme-color` meta value in `vue-app/index.html` so the browser chrome follows the active primary color. Verify the light and dark values in a jsdom test and confirm the initial HTML no longer uses `#6750a4`.
 - [ ] 1.5 Add a source test that fails when `--color-surface`, `--color-on-surface`, `--color-error-container`, or `--color-on-error-container` appears in a Vue style. Verify the test passes on the current tree and fails when one of those names is added temporarily.
+- [ ] 1.6 Remove the hardcoded Roboto declarations from `EmbedPost.vue` and use the shared font token. Verify `rg -n 'Roboto' vue-app/src` returns no matches and the embed page keeps its layout at 320px and 800px.
 
 ## 2. Shared components and form controls
 
@@ -36,16 +37,16 @@
 - [ ] 4.3 Replace the AdultConsentGate native buttons and local section surface with `var-popup`, `SpacedVarCard`, and `var-button`. Verify the component test covers the continue and back actions and keyboard focus stays inside the gate.
 - [ ] 4.4 Replace the suggested-title native button in PostForm with a Varlet text button. Verify the PostForm test still applies the suggestion and no native button remains in the file.
 - [ ] 4.5 Run a native-control audit across `vue-app/src` and document the remaining semantic `form`, `label`, `a`, heading, media, and iframe elements. Verify `rg -n '<button|<input|<select|<textarea' vue-app/src -g '*.vue'` returns only documented exceptions.
-- [ ] 4.6 Update `docs-varlet-audit.md` and `docs/vue3-application.md` with the token layer, shared layout components, form label model, and current component inventory. Verify the documented exceptions match the source audit.
+- [ ] 4.6 Update `docs-varlet-audit.md` and `docs/vue3-application.md` with the token layer, device font stack, shared layout components, form label model, and current component inventory. Verify the documented exceptions match the source audit.
 
 ## 5. Theme and dark-mode verification
 
 - [ ] 5.1 Replace the undefined color names in AdultConsentGate, PostComposer, PostDiscussion, MarkdownEditor, AdminUserDetail, and SiteUserManagement with the semantic aliases. Verify the source scan from task 1.5 passes and the affected tests still pass.
 - [ ] 5.2 Add a component test for AdultConsentGate and the error surfaces that renders both light and dark palettes. Verify the card, border, and status text resolve without light-only fallback values.
-- [ ] 5.3 Check the light, dark, and named theme palettes on the representative pages and record the theme-color values. Verify every page keeps readable text and a matching browser theme color.
+- [ ] 5.3 Check the light, dark, and named theme palettes and the device font on the representative pages, then record the theme-color values. Verify every page keeps readable text, a matching browser theme color, and the expected font family.
 
 ## 6. Integration verification
 
 - [ ] 6.1 Run `pnpm test:vue`, `pnpm typecheck:vue`, and `pnpm build:vue`. Verify all three commands pass.
-- [ ] 6.2 Review HomeFeed, Communities, PostDiscussion, Profile, Login, AccountSettings, AdminSettings, and Notifications at 320, 768, and 1280px in light and dark themes, including one long-label locale. Verify titles, filters, forms, cards, and theme colors align and no horizontal overflow appears.
+- [ ] 6.2 Review HomeFeed, Communities, PostDiscussion, Profile, Login, AccountSettings, AdminSettings, and Notifications at 320, 768, and 1280px in light and dark themes, including one long-label locale. Verify titles, filters, forms, cards, and theme colors align, the computed font-family matches the device stack in light, dark, and one named theme, and no horizontal overflow appears.
 - [ ] 6.3 Run the final source audit for native buttons, undefined color names, duplicate page-header rules, and page-specific card radii. Verify every remaining exception is listed in `docs-varlet-audit.md`.
