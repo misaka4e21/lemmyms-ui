@@ -6,7 +6,7 @@ Scope: every Vue single-file component under `vue-app/src/views` and `vue-app/sr
 
 - Form fields and actions use Varlet components (`var-input`, `var-select`, `var-checkbox`, `var-uploader`, `var-date-picker`, `var-time-picker`, and `var-button`). Delete and moderation confirmations use the Varlet `Dialog` service.
 - Repeated content and form surfaces use `var-card`, including posts, comments, notifications, embeds, administration sections, and empty states. CSS customizes VarCard tokens for spacing and MD2 shape; it does not draw substitute card surfaces.
-- Filter panels, profile headers, and entity headers use `var-paper` with the shared `FilterPanel` wrapper or the shared `.surface-panel` class. These surfaces use the theme surface and divider tokens instead of page-local backgrounds and radii.
+- Filter panels, profile headers, and entity headers use an elevated `var-paper` with the shared `FilterPanel` wrapper or the shared `.surface-panel` class. These surfaces use the theme surface and elevation scale instead of page-local backgrounds, borders, and radii.
 - The application header uses `var-app-bar`; the mobile navigation scrim uses `var-overlay`; the Markdown editor uses `var-tabs` and `var-tab`.
 - Standard page titles use `PageHeader`, and app-bar icon actions use `TopbarIconButton`. Both components keep the shared typography, spacing, and 48px icon-button behavior.
 - `LocalizedTextField` and `LocalizedSelect` use external labels and pass `hint="false"` to their Varlet controls. Their rows use the shared 44px control height and 8px label gap.

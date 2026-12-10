@@ -41,7 +41,7 @@ describe("shared layout components", () => {
     app.unmount();
   });
 
-  it("uses the Varlet paper surface for filter content", () => {
+  it("uses an elevated Varlet paper surface for filter content", () => {
     const host = document.createElement("div");
     document.body.append(host);
     const app = createApp({
@@ -52,7 +52,8 @@ describe("shared layout components", () => {
     app.mount(host);
 
     const paper = host.querySelector(".filter-panel");
-    expect(paper?.classList.contains("var-paper--outlined")).toBe(true);
+    expect(paper?.classList.contains("var-paper--outlined")).toBe(false);
+    expect(paper?.classList.contains("var-elevation--1")).toBe(true);
     expect(paper?.textContent).toContain("Filters");
     expect(paper?.querySelector(".filter-panel__content")).not.toBeNull();
     app.unmount();

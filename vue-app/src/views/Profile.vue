@@ -6,7 +6,8 @@
   >
     <var-paper
       class="profile-header surface-panel"
-      variant="outlined"
+      variant="standard"
+      :elevation="1"
       :radius="4"
     >
       <VarletImage

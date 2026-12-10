@@ -151,7 +151,6 @@
 
 .surface-panel {
   background: var(--surface-panel);
-  border: 1px solid var(--divider);
   border-radius: var(--radius-sm);
 }
 

@@ -6,7 +6,8 @@
   >
     <var-paper
       class="entity-header surface-panel"
-      variant="outlined"
+      variant="standard"
+      :elevation="1"
       :radius="4"
     >
       <PageHeader
