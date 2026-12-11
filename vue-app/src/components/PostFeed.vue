@@ -2,130 +2,19 @@
   <div
     v-if="visiblePosts.length"
     class="post-feed"
-    :class="`post-feed-${mode}`"
+    :class="'post-feed-' + mode"
   >
-    <SpacedVarCard
+    <PostCard
       v-for="item in visiblePosts"
       :key="item.post.id"
-      class="post-card"
-      ripple
-    >
-      <template #title>
-        <div class="post-heading">
-          <RouterLink
-            class="creator-avatar-link"
-            :to="objectPath('person', item.creator)"
-            :aria-label="personIdentity(item.creator)"
-          >
-            <UserAvatar
-              :src="item.creator.avatar ?? undefined"
-              :text="item.creator.name.slice(0, 1)"
-              size="normal"
-            />
-          </RouterLink>
-          <div class="post-heading-content">
-            <RouterLink class="post-title" :to="`/post/${item.post.id}`">{{
-              item.post.name
-            }}</RouterLink>
-            <div class="post-meta">
-              <span v-if="effectiveUserPreferences.show_scores"
-                >{{ item.post.score }}
-                {{ t("points", { defaultValue: "points" }) }}</span
-              >
-              <VoteCounts
-                :upvotes="item.post.upvotes"
-                :downvotes="item.post.downvotes"
-                :show-upvotes="
-                  effectiveUserPreferences.show_upvotes &&
-                  voteEnabled(item.community, currentUser, 'post', true)
-                "
-                :show-downvotes="
-                  shouldShowDownvotes(item.creator.id) &&
-                  voteEnabled(item.community, currentUser, 'post', false)
-                "
-              />
-              <RouterLink :to="objectPath('community', item.community)">{{
-                item.community.title
-              }}</RouterLink>
-              <RouterLink :to="objectPath('person', item.creator)">{{
-                personIdentity(item.creator)
-              }}</RouterLink>
-              <time :datetime="item.post.published_at">{{
-                formatDateTime(item.post.published_at)
-              }}</time>
-            </div>
-          </div>
-        </div>
-      </template>
-      <div class="post-summary">
-        <div
-          v-if="isSensitiveHidden(item)"
-          class="sensitive-notice"
-          role="status"
-        >
-          <span>{{
-            t("show_nsfw", { defaultValue: "Content with warnings" })
-          }}</span>
-          <var-button
-            type="default"
-            text
-            @click="revealSensitive(item.post.id)"
-          >
-            {{ t("show", { defaultValue: "Show" }) }}
-          </var-button>
-        </div>
-        <VarletImage
-          v-if="
-            item.post.thumbnail_url &&
-            mode !== 'small_card' &&
-            !isSensitiveHidden(item)
-          "
-          :src="item.post.thumbnail_url"
-          :preview-src="item.post.url"
-          :alt="item.post.name"
-          :sensitive="item.post.nsfw || item.community.nsfw"
-          loading="lazy"
-        />
-        <div
-          v-if="
-            item.post.body && mode !== 'small_card' && !isSensitiveHidden(item)
-          "
-          class="markdown post-body"
-        >
-          <MarkdownContent
-            :source="item.post.body"
-            :sensitive="item.post.nsfw || item.community.nsfw"
-          />
-        </div>
-        <a
-          v-if="item.post.url && !isSensitiveHidden(item)"
-          :href="item.post.url"
-          rel="noopener noreferrer nofollow"
-          :target="
-            effectiveUserPreferences.open_links_in_new_tab ? '_blank' : '_self'
-          "
-          >{{ item.post.url }}</a
-        >
-      </div>
-      <template #extra>
-        <var-button
-          type="primary"
-          text
-          @click="router.push(`/post/${item.post.id}`)"
-          >{{ item.post.comments }} {{ t("comments") }}</var-button
-        >
-        <var-button
-          v-if="currentUser"
-          type="default"
-          text
-          :disabled="pendingPostIds.has(item.post.id) || bulkLoading"
-          :aria-label="t(isRead(item) ? 'mark_as_unread' : 'mark_as_read')"
-          @click="toggleRead(item)"
-          >{{ t(isRead(item) ? "mark_as_unread" : "mark_as_read") }}</var-button
-        >
-        <FeedItemActions :item="item" />
-      </template>
-    </SpacedVarCard>
+      :item="item"
+      :mode="mode"
+      :read="isRead(item)"
+      :pending-read="pendingPostIds.has(item.post.id)"
+      :sensitive-hidden="isSensitiveHidden(item)"
+      @toggle-read="toggleRead(item)"
+      @reveal-sensitive="revealSensitive(item.post.id)"
+    />
     <p v-if="readError" role="alert">{{ readError }}</p>
     <var-button
       v-if="currentUser && unreadPosts.length"
@@ -143,22 +32,12 @@
 </template>
 
 <script setup lang="ts">
-import { objectPath } from "../services/objectPath";
-import { voteEnabled } from "../services/voting";
 import { computed, ref } from "vue";
 import type { PostView } from "lemmy-js-client";
-import { RouterLink, useRouter } from "vue-router";
-import MarkdownContent from "./MarkdownContent.vue";
-import FeedItemActions from "./FeedItemActions.vue";
-import VarletImage from "./VarletImage.vue";
-import VoteCounts from "./VoteCounts.vue";
+import PostCard from "./PostCard.vue";
+import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
-import { personIdentity } from "../services/person";
-import {
-  effectiveUserPreferences,
-  currentUser,
-  shouldShowDownvotes,
-} from "../services/session";
+import { currentUser, effectiveUserPreferences } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
 
 const props = withDefaults(
@@ -170,8 +49,7 @@ const props = withDefaults(
   { mode: "list", emptyText: "No posts found." },
 );
 
-const { formatDateTime, t } = useLocalization();
-const router = useRouter();
+const { t } = useLocalization();
 const visiblePosts = computed(() =>
   effectiveUserPreferences.value.show_bot_accounts
     ? props.posts
@@ -254,103 +132,14 @@ function revealSensitive(postId: number) {
 <style scoped>
 .post-feed {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-3);
 }
 .post-feed-card {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-}
-.post-card {
-  --card-background: var(--color-surface-container-highest);
-  --card-padding: var(--space-5);
-  --card-title-padding: 0;
-  --card-title-margin: 0;
-  --card-content-padding: 0;
-  --card-content-margin: 1rem 0 0;
-  --card-extra-padding: 0;
-  --card-extra-margin: 1rem 0 0;
-  --card-border-radius: var(--radius-sm);
-}
-.post-heading {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-.post-heading-content {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: 0.5rem;
-}
-.post-title {
-  color: var(--color-text);
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.4;
-  text-decoration: none;
-}
-.post-title:hover {
-  color: var(--color-primary, #6200ee);
-}
-.post-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem 0.75rem;
-  color: var(--color-on-surface-variant, #666);
-  font-size: 0.875rem;
-}
-.creator-avatar-link {
-  display: inline-flex;
-  flex: 0 0 auto;
-  text-decoration: none;
-}
-.post-meta :deep(a) {
-  color: inherit;
-  text-decoration: none;
-}
-.post-meta :deep(a:hover) {
-  color: var(--color-primary, #6200ee);
-}
-.post-summary {
-  display: grid;
-  gap: 1rem;
-  overflow-wrap: anywhere;
-  color: var(--color-text);
-  line-height: 1.65;
-}
-.post-summary img {
-  max-width: min(100%, 32rem);
-  max-height: 24rem;
-  object-fit: contain;
-}
-.post-body :deep(p:first-child) {
-  margin-top: 0;
-}
-.post-body :deep(p:last-child) {
-  margin-bottom: 0;
-}
-.post-body {
-  display: -webkit-box;
-  max-height: calc(1.65em * 6);
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-}
-.post-summary > a {
-  overflow-wrap: anywhere;
-  color: var(--color-primary, #6200ee);
-}
-.post-feed-small_card :deep(.var-card__content) {
-  display: none;
 }
 .empty-card {
   --card-padding: var(--space-4);
   --card-content-padding: 0;
   --card-content-margin: 0;
-}
-.sensitive-notice {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
 }
 </style>

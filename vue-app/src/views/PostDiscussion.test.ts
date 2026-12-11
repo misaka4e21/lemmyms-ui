@@ -134,6 +134,18 @@ describe("post discussion", () => {
     return { app, host, router };
   }
 
+  it("renders the discussion rail without a discovery request", async () => {
+    const listCommunities = vi.spyOn(lemmyApi, "listCommunities");
+    const search = vi.spyOn(lemmyApi, "search");
+    const { app, host, router } = await mount();
+    expect(host.textContent).toContain("News");
+    expect(host.textContent).toContain("Alice");
+    expect(listCommunities).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("hides other users' deleted leaf comments while retaining the author's own", async () => {
     const data = structuredClone(discussion) as any;
     data.comments.items[0].comment.deleted = true;

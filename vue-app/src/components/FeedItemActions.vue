@@ -1,6 +1,121 @@
 <template>
-  <div v-if="currentUser" class="feed-item-actions">
-    <div class="user-actions">
+  <div
+    v-if="currentUser"
+    class="feed-item-actions"
+    :class="{ 'feed-item-actions--compact': compact }"
+  >
+    <div v-if="compact" class="compact-actions">
+      <var-button
+        v-if="canUpvote"
+        type="default"
+        text
+        round
+        :disabled="voteDisabled"
+        :aria-label="t('upvote', { defaultValue: 'Upvote' })"
+        :aria-pressed="voteState.voted && voteState.up === true"
+        @click="vote(true)"
+      >
+        <var-icon name="arrow-up" aria-hidden="true" />
+      </var-button>
+      <span v-if="showScore" class="compact-score">{{ score }}</span>
+      <var-button
+        v-if="canDownvote"
+        type="default"
+        text
+        round
+        :disabled="voteDisabled"
+        :aria-label="t('downvote', { defaultValue: 'Downvote' })"
+        :aria-pressed="voteState.voted && voteState.up === false"
+        @click="vote(false)"
+      >
+        <var-icon name="arrow-down" aria-hidden="true" />
+      </var-button>
+      <var-button
+        type="default"
+        text
+        round
+        :disabled="busy"
+        :aria-label="
+          saved
+            ? t('unsave', { defaultValue: 'Unsave' })
+            : t('save', { defaultValue: 'Save' })
+        "
+        @click="saveItem"
+      >
+        <var-icon
+          :name="saved ? 'bookmark' : 'bookmark-outline'"
+          aria-hidden="true"
+        />
+      </var-button>
+      <var-menu trigger="click" placement="bottom-end" :offset-y="6">
+        <var-button
+          type="default"
+          text
+          round
+          :aria-label="t('more', { defaultValue: 'More' })"
+        >
+          <var-icon name="dots-vertical" aria-hidden="true" />
+        </var-button>
+        <template #menu>
+          <div class="feed-action-menu">
+            <slot name="more" />
+            <var-button
+              v-if="isPost"
+              type="default"
+              text
+              :disabled="busy"
+              @click="hidePost"
+              >{{
+                hidden
+                  ? t("unhide", { defaultValue: "Unhide" })
+                  : t("hide", { defaultValue: "Hide" })
+              }}</var-button
+            >
+            <var-button
+              type="default"
+              text
+              :disabled="busy"
+              @click="reportOpen = true"
+              >{{ t("report", { defaultValue: "Report" }) }}</var-button
+            >
+            <var-button
+              type="default"
+              text
+              :disabled="busy"
+              @click="togglePersonBlock"
+              >{{
+                blockedPerson
+                  ? t("unblock_user", { defaultValue: "Unblock user" })
+                  : t("block_user", { defaultValue: "Block user" })
+              }}</var-button
+            >
+            <var-button
+              type="default"
+              text
+              :disabled="busy"
+              @click="toggleCommunityBlock"
+              >{{
+                blockedCommunity
+                  ? t("unblock_community", {
+                      defaultValue: "Unblock community",
+                    })
+                  : t("block_community", {
+                      defaultValue: "Block community",
+                    })
+              }}</var-button
+            >
+            <var-button
+              v-if="item.can_mod"
+              type="default"
+              text
+              @click="moderationOpen = true"
+              >{{ t("moderation", { defaultValue: "Moderation" }) }}</var-button
+            >
+          </div>
+        </template>
+      </var-menu>
+    </div>
+    <div v-else class="user-actions">
       <var-button
         v-if="
           voteEnabled(
@@ -70,7 +185,7 @@
       >
     </form>
     <section
-      v-if="item.can_mod"
+      v-if="item.can_mod && (!compact || moderationOpen)"
       class="moderator-actions"
       :aria-label="t('moderation', { defaultValue: 'Moderation' })"
     >
@@ -141,13 +256,38 @@
 import { computed, ref } from "vue";
 import type { CommentView, PostView } from "lemmy-js-client";
 import { useLocalization } from "../composables/useLocalization";
-import { currentUser } from "../services/session";
+import { currentUser, effectiveUserPreferences } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
 import { voteEnabled } from "../services/voting";
 
-const props = defineProps<{ item: PostView | CommentView }>();
+const props = withDefaults(
+  defineProps<{ item: PostView | CommentView; compact?: boolean }>(),
+  { compact: false },
+);
 const { t } = useLocalization();
 const isPost = computed(() => !("comment" in props.item));
+const canUpvote = computed(() =>
+  voteEnabled(
+    props.item.community,
+    currentUser.value,
+    isPost.value ? "post" : "comment",
+    true,
+  ),
+);
+const canDownvote = computed(() =>
+  voteEnabled(
+    props.item.community,
+    currentUser.value,
+    isPost.value ? "post" : "comment",
+    false,
+  ),
+);
+const score = computed(() =>
+  isPost.value
+    ? (props.item as PostView).post.score
+    : (props.item as CommentView).comment.score,
+);
+const showScore = computed(() => effectiveUserPreferences.value.show_scores);
 const busy = ref(false);
 const voteDisabled = computed(
   () =>
@@ -159,6 +299,7 @@ const voteDisabled = computed(
 );
 const error = ref("");
 const reportOpen = ref(false);
+const moderationOpen = ref(false);
 const reportReason = ref("");
 const moderationReason = ref("");
 const saved = ref(
@@ -421,6 +562,32 @@ async function distinguish() {
 .feed-item-actions {
   flex-direction: column;
   align-items: stretch;
+}
+.compact-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.compact-actions :deep(.var-button) {
+  width: 2.25rem;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+}
+.compact-score {
+  min-width: 1.5rem;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  text-align: center;
+}
+.feed-action-menu {
+  display: grid;
+  gap: var(--space-1);
+  width: min(16rem, calc(100vw - 2rem));
+  padding: var(--space-2);
+}
+.feed-action-menu :deep(.var-button) {
+  justify-content: flex-start;
 }
 .moderator-actions {
   padding-top: 0.5rem;

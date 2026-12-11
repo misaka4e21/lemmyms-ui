@@ -10,6 +10,8 @@ const requiredTokens = [
   "--surface-card",
   "--surface-panel",
   "--surface-subtle",
+  "--surface-hover",
+  "--surface-selected",
   "--text-primary",
   "--text-secondary",
   "--divider",

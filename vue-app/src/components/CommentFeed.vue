@@ -1,44 +1,42 @@
 <template>
   <div v-if="visibleComments.length" class="comment-feed">
-    <SpacedVarCard
+    <article
       v-for="item in visibleComments"
       :key="item.comment.id"
-      class="comment-card"
+      class="comment-row"
     >
-      <template #title>
-        <div class="comment-heading">
+      <header class="comment-heading">
+        <RouterLink
+          class="creator-avatar-link"
+          :to="objectPath('person', item.creator)"
+          :aria-label="personIdentity(item.creator)"
+        >
+          <UserAvatar
+            :src="item.creator.avatar ?? undefined"
+            :text="item.creator.name.slice(0, 1)"
+            size="small"
+          />
+        </RouterLink>
+        <div class="comment-heading-content">
           <RouterLink
-            class="creator-avatar-link"
-            :to="objectPath('person', item.creator)"
-            :aria-label="personIdentity(item.creator)"
+            class="comment-post-title"
+            :to="'/comment/' + item.comment.id"
+            >{{ item.post.name }}</RouterLink
           >
-            <UserAvatar
-              :src="item.creator.avatar ?? undefined"
-              :text="item.creator.name.slice(0, 1)"
-              size="small"
-            />
-          </RouterLink>
-          <div class="comment-heading-content">
-            <RouterLink
-              class="comment-post-title"
-              :to="`/comment/${item.comment.id}`"
-              >{{ item.post.name }}</RouterLink
-            >
-            <div class="comment-meta">
-              <RouterLink :to="objectPath('person', item.creator)">{{
-                personIdentity(item.creator)
-              }}</RouterLink>
-              ·
-              <RouterLink :to="objectPath('community', item.community)">{{
-                item.community.title
-              }}</RouterLink>
-              <time :datetime="item.comment.published_at">{{
-                formatDateTime(item.comment.published_at)
-              }}</time>
-            </div>
+          <div class="comment-meta">
+            <RouterLink :to="objectPath('person', item.creator)">{{
+              personIdentity(item.creator)
+            }}</RouterLink>
+            <span>·</span>
+            <RouterLink :to="objectPath('community', item.community)">{{
+              item.community.title
+            }}</RouterLink>
+            <time :datetime="item.comment.published_at">{{
+              formatDateTime(item.comment.published_at)
+            }}</time>
           </div>
         </div>
-      </template>
+      </header>
       <p
         v-if="item.comment.removed || item.comment.deleted"
         class="removed-comment"
@@ -58,13 +56,17 @@
         class="markdown comment-content"
         :source="item.comment.content"
       />
-      <FeedItemActions :item="item" />
-      <template #extra>
-        <RouterLink :to="`/post/${item.post.id}/${item.comment.id}`">{{
-          t("view_discussion", { defaultValue: "View discussion" })
-        }}</RouterLink>
+      <footer class="comment-actions">
+        <FeedItemActions :item="item" compact />
+        <RouterLink
+          class="discussion-link"
+          :to="'/post/' + item.post.id + '/' + item.comment.id"
+          >{{
+            t("view_discussion", { defaultValue: "View discussion" })
+          }}</RouterLink
+        >
         <span v-if="effectiveUserPreferences.show_scores">
-          · {{ item.comment.score }}
+          {{ item.comment.score }}
           {{ t("points", { defaultValue: "points" }) }}</span
         >
         <VoteCounts
@@ -79,8 +81,8 @@
             voteEnabled(item.community, currentUser, 'comment', false)
           "
         />
-      </template>
-    </SpacedVarCard>
+      </footer>
+    </article>
   </div>
   <SpacedVarCard v-else
     ><p>{{ props.emptyText }}</p></SpacedVarCard
@@ -96,6 +98,8 @@ import { RouterLink } from "vue-router";
 import MarkdownContent from "./MarkdownContent.vue";
 import FeedItemActions from "./FeedItemActions.vue";
 import VoteCounts from "./VoteCounts.vue";
+import UserAvatar from "./UserAvatar.vue";
+import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { personIdentity } from "../services/person";
 import {
@@ -134,42 +138,62 @@ function revealBotComment(commentId: number) {
 <style scoped>
 .comment-feed {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-2);
+}
+.comment-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-inline-start: 2px solid var(--divider);
+}
+.comment-row:hover {
+  background: var(--surface-hover);
 }
 .comment-content {
   overflow-wrap: anywhere;
+  line-height: var(--line-reading);
 }
 .removed-comment {
-  color: var(--color-on-surface-variant);
+  color: var(--text-secondary);
   font-style: italic;
 }
 .comment-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  color: var(--color-on-surface-variant);
-  font-size: 0.875rem;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
 }
 .comment-heading {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  align-items: flex-start;
+  gap: var(--space-3);
 }
 .comment-heading-content {
   display: grid;
   flex: 1;
   min-width: 0;
-  gap: 0.25rem;
+  gap: var(--space-1);
 }
 .comment-post-title {
-  color: var(--color-text);
-  font-weight: 600;
+  color: var(--text-primary);
+  font-weight: var(--weight-emphasis);
   text-decoration: none;
 }
 .creator-avatar-link {
   display: inline-flex;
   flex: 0 0 auto;
   text-decoration: none;
+}
+.comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.discussion-link {
+  font-size: var(--font-size-body-2);
 }
 </style>

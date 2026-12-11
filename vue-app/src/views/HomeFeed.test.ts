@@ -1,14 +1,16 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "vue";
 import { createMemoryHistory, createRouter } from "vue-router";
 import HomeFeed from "./HomeFeed.vue";
 import { createLocalization } from "../services/localization";
 import { currentRouteState } from "../router";
+import { lemmyApi } from "../services/api";
 
 describe("home site notices", () => {
   afterEach(() => {
     currentRouteState.value = undefined;
     document.body.innerHTML = "";
+    vi.restoreAllMocks();
   });
 
   async function mount(
@@ -73,6 +75,10 @@ describe("home site notices", () => {
         { path: "/modlog", component: { template: "<div />" } },
         { path: "/c/:name", component: { template: "<div />" } },
         { path: "/m/:name", component: { template: "<div />" } },
+        { path: "/site", component: { template: "<div />" } },
+        { path: "/communities", component: { template: "<div />" } },
+        { path: "/instances", component: { template: "<div />" } },
+        { path: "/search", component: { template: "<div />" } },
       ],
     });
     await router.push("/");
@@ -91,12 +97,24 @@ describe("home site notices", () => {
     expect(
       Array.from(host.querySelectorAll("strong"), el => el.textContent),
     ).toContain("everyone");
-    expect(host.textContent).not.toContain("Site summary");
-    expect(host.textContent).not.toContain("Remote news");
+    expect(host.textContent).toContain("Site summary");
+    expect(host.textContent).toContain("Remote news");
     expect(host.querySelector(".site-information")).toBeNull();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       "banned",
     );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("renders the home rail without a discovery request", async () => {
+    const listCommunities = vi.spyOn(lemmyApi, "listCommunities");
+    const search = vi.spyOn(lemmyApi, "search");
+    const { app, host, router } = await mount(false);
+    expect(host.textContent).toContain("Site summary");
+    expect(host.textContent).toContain("Remote news");
+    expect(listCommunities).not.toHaveBeenCalled();
+    expect(search).not.toHaveBeenCalled();
     app.unmount();
     router.options.history.destroy();
   });

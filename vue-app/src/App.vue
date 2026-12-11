@@ -5,136 +5,22 @@
     <a class="skip-link" href="#main-content" @click.prevent="focusMain">{{
       t("jump_to_content", { defaultValue: "Skip to content" })
     }}</a>
-    <header class="topbar" role="banner">
-      <var-app-bar class="topbar-bar" type="surface" :elevation="4">
-        <template #left>
-          <TopbarIconButton
-            ref="menuButton"
-            class="menu-button"
-            native-type="button"
-            :label="t('navigation', { defaultValue: 'Navigation' })"
-            :aria-expanded="navigationOpen"
-            :aria-controls="
-              isMobile ? 'primary-navigation-dialog' : 'primary-navigation'
-            "
-            @click="toggleNavigation"
-          >
-            <var-icon aria-hidden="true" name="menu" />
-          </TopbarIconButton>
-          <RouterLink class="brand" to="/" :aria-label="`${brandName} home`">
-            <var-space>
-              <img
-                v-if="brandIcon"
-                class="brand-icon"
-                :src="brandIcon"
-                alt="site logo"
-                @error="brandIconFailed = true"
-              />
-              <span style="vertical-align: middle">{{ brandName }}</span>
-            </var-space>
-          </RouterLink>
-        </template>
-        <template #right>
-          <div class="topbar-actions">
-            <label class="language-picker-field">
-              <var-icon
-                class="language-icon"
-                aria-hidden="true"
-                name="translate"
-              />
-              <var-select
-                class="language-picker"
-                :aria-label="t('language', { defaultValue: 'Language' })"
-                :hint="false"
-                :model-value="language"
-                :options="languageOptions"
-                @update:model-value="changeLanguage"
-              >
-                <template #selected>{{
-                  languageOptions.find(option => option.value === language)
-                    ?.label || language
-                }}</template>
-              </var-select>
-            </label>
-            <ThemeToggle />
-            <template v-if="myUser">
-              <NotificationMenu :unread-count="unreadCount" />
-              <TopbarIconButton
-                class="topbar-icon-button invitation-button"
-                :title="t('community_invitations')"
-                :label="t('community_invitations')"
-                @click="router.push('/community_invitations')"
-              >
-                <var-badge
-                  v-if="invitationCount > 0"
-                  class="invitation-count"
-                  :value="invitationCount"
-                  max-value="99"
-                >
-                  <var-icon aria-hidden="true" name="email-outline" />
-                </var-badge>
-                <var-icon v-else aria-hidden="true" name="email-outline" />
-              </TopbarIconButton>
-              <var-space align="center" size="mini">
-                <TopbarIconButton
-                  :label="myUser.local_user_view.person.name"
-                  @click="
-                    router.push(`/u/${myUser.local_user_view.person.name}`)
-                  "
-                >
-                  <UserAvatar
-                    :src="myUser.local_user_view.person.avatar"
-                    :text="myUser.local_user_view.person.name.slice(0, 1)"
-                    size="mini"
-                  />
-                </TopbarIconButton>
-                <var-button
-                  class="account-link"
-                  type="default"
-                  text
-                  @click="
-                    router.push(`/u/${myUser.local_user_view.person.name}`)
-                  "
-                >
-                  {{ myUser.local_user_view.person.name }}
-                </var-button>
-              </var-space>
-              <TopbarIconButton :label="t('logout')" @click="signOut">
-                <var-icon aria-hidden="true" name="power" />
-              </TopbarIconButton>
-            </template>
-            <var-loading
-              v-else-if="
-                currentUserStatus === 'unknown' ||
-                currentUserStatus === 'loading'
-              "
-              :aria-label="t('loading', { defaultValue: 'Loading' })"
-              aria-live="polite"
-              type="circle"
-              size="mini"
-            />
-            <var-icon
-              v-else-if="currentUserStatus === 'error'"
-              name="warning"
-              role="img"
-              :aria-label="
-                t('account_unavailable', {
-                  defaultValue: 'Account status unavailable',
-                })
-              "
-            />
-            <var-button
-              v-else-if="currentUserStatus === 'anonymous'"
-              class="account-link"
-              type="default"
-              text
-              @click="router.push('/login')"
-              >{{ t("login", { defaultValue: "Log in" }) }}</var-button
-            >
-          </div>
-        </template>
-      </var-app-bar>
-    </header>
+    <AppTopbar
+      ref="topbar"
+      :brand-name="brandName"
+      :brand-icon="brandIcon"
+      :show-menu="isMobile"
+      :menu-expanded="navigationOpen"
+      :account="account"
+      :unread-count="unreadCount"
+      :status="currentUserStatus"
+      @menu="toggleNavigation"
+      @search="submitSearch"
+      @create="openComposer"
+      @profile="openProfile"
+      @login="router.push('/login')"
+      @brand-icon-error="brandIconFailed = true"
+    />
 
     <div class="workspace">
       <var-overlay
@@ -147,20 +33,24 @@
         :id="isMobile ? 'primary-navigation-dialog' : 'primary-navigation'"
         ref="navigationPanel"
         class="navigation-panel"
-        :class="{
-          'navigation-panel-modal': isMobile,
-          'navigation-panel-collapsed': !isMobile && !navigationOpen,
-        }"
+        :class="{ 'navigation-panel-modal': isMobile }"
         :role="isMobile ? 'dialog' : 'complementary'"
         :aria-label="t('navigation', { defaultValue: 'Navigation' })"
         :aria-modal="isMobile ? 'true' : undefined"
         @keydown="handleNavigationKeydown"
       >
-        <var-tree-menu
-          class="navigation-tree-menu"
-          :options="navigationOptions"
-          :active="route.path"
-          ripple
+        <AppNavigation
+          :groups="navigationGroups"
+          :current-path="route.path"
+          :account="account"
+          :language="language"
+          :language-options="languageOptions"
+          :unread-count="unreadCount"
+          :invitation-count="invitationCount"
+          @navigate="onDestination"
+          @login="router.push('/login')"
+          @logout="signOut"
+          @change-language="changeLanguage"
         />
       </aside>
 
@@ -195,10 +85,8 @@
 </template>
 
 <script setup lang="ts">
-import type { TreeMenuOption } from "@varlet/ui";
 import {
   computed,
-  h,
   nextTick,
   onErrorCaptured,
   onMounted,
@@ -206,18 +94,19 @@ import {
   ref,
   watch,
 } from "vue";
-import { RouterLink, RouterView, useRoute, useRouter } from "vue-router";
+import { RouterView, useRoute, useRouter } from "vue-router";
 
 import { useLocalization } from "./composables/useLocalization";
 import LocalizedButton from "./components/LocalizedButton.vue";
 import AdultConsentGate from "./components/AdultConsentGate.vue";
-import TopbarIconButton from "./components/layout/TopbarIconButton.vue";
-import VarletImage from "./components/VarletImage.vue";
-import ThemeToggle from "./components/ThemeToggle.vue";
-import NotificationMenu from "./components/NotificationMenu.vue";
+import AppTopbar from "./components/layout/AppTopbar.vue";
+import AppNavigation from "./components/layout/AppNavigation.vue";
+import type {
+  NavigationGroup,
+  NavigationItem,
+} from "./components/layout/navigation";
 import PostComposer from "./components/PostComposer.vue";
 import { openPostComposer, postComposer } from "./services/postComposer";
-import LocalizedSelect from "./components/LocalizedSelect.vue";
 import {
   currentRouteState,
   navigationPending,
@@ -338,6 +227,12 @@ const languageOptions = computed(() =>
     value: language.code,
   })),
 );
+const account = computed(() => {
+  const person = myUser.value?.local_user_view.person;
+  return person
+    ? { name: person.name, avatar: person.avatar ?? undefined }
+    : undefined;
+});
 const isAdmin = computed(() =>
   Boolean(myUser.value?.local_user_view.local_user.admin),
 );
@@ -350,147 +245,161 @@ const canCreateCommunity = computed(() =>
     (!localSite.value?.community_creation_admin_only || isAdmin.value),
   ),
 );
-function navigationItem(value: string, label: string): TreeMenuOption {
-  return {
-    value,
-    label,
-    render: ({ node }) =>
-      value === "/create_post"
-        ? h(
-            "a",
-            {
-              href: value,
-              class: "tree-menu-route-link",
-              onClick: (event: MouseEvent) => {
-                if (
-                  !event.ctrlKey &&
-                  !event.metaKey &&
-                  !event.shiftKey &&
-                  !event.altKey &&
-                  event.button === 0
-                ) {
-                  event.preventDefault();
-                  void openPostComposer(router);
-                }
-                onDestination();
-              },
-            },
-            node,
-          )
-        : h(
-            RouterLink,
-            {
-              to: value,
-              class: "tree-menu-route-link",
-              onClick: onDestination,
-            },
-            () => node,
-          ),
-  };
-}
 
-const navigationOptions = computed<TreeMenuOption[]>(() => {
-  const options: TreeMenuOption[] = [
+const navigationGroups = computed<NavigationGroup[]>(() => {
+  const groups: NavigationGroup[] = [
     {
-      type: "group",
-      value: "explore",
       label: t("feeds", { defaultValue: "Explore" }),
-      children: [
-        navigationItem("/", t("home", { defaultValue: "Home" })),
-        navigationItem("/communities", t("communities")),
-        navigationItem("/multi_communities", t("multi_communities")),
-        navigationItem("/instances", t("instances")),
-        navigationItem("/search", t("search")),
-        navigationItem(
-          "/site",
-          t("site_information", { defaultValue: "Site information" }),
-        ),
+      items: [
+        {
+          label: t("home", { defaultValue: "Home" }),
+          to: "/",
+          icon: "home",
+        },
+        {
+          label: t("communities"),
+          to: "/communities",
+          icon: "view",
+          prefixes: ["/communities", "/c/"],
+        },
+        {
+          label: t("multi_communities"),
+          to: "/multi_communities",
+          icon: "view-outline",
+          prefixes: ["/multi_communities", "/m/"],
+        },
+        {
+          label: t("instances"),
+          to: "/instances",
+          icon: "map-marker",
+        },
+        {
+          label: t("search"),
+          to: "/search",
+          icon: "magnify",
+        },
+        {
+          label: t("site_information", { defaultValue: "Site information" }),
+          to: "/site",
+          icon: "information-outline",
+        },
       ],
     },
   ];
 
   if (myUser.value && !myUser.value.local_user_view.banned) {
-    options.push({
-      type: "group",
-      value: "create",
-      label: t("create_post", { defaultValue: "Create" }),
-      children: [
-        navigationItem("/create_post", t("create_post")),
-        ...(canCreateCommunity.value
-          ? [navigationItem("/create_community", t("create_community"))]
-          : []),
-        navigationItem(
-          "/create_multi_community",
-          t("create_multi_community", {
-            defaultValue: "Create multi-community",
-          }),
-        ),
-      ],
+    const items: NavigationItem[] = [];
+    if (canCreateCommunity.value) {
+      items.push({
+        label: t("create_community"),
+        to: "/create_community",
+        icon: "plus-circle-outline",
+      });
+    }
+    items.push({
+      label: t("create_multi_community", {
+        defaultValue: "Create multi-community",
+      }),
+      to: "/create_multi_community",
+      icon: "plus",
+    });
+    groups.push({
+      label: t("create", { defaultValue: "Create" }),
+      items,
     });
   }
 
   if (myUser.value) {
-    options.push({
-      type: "group",
-      value: "account",
+    const person = myUser.value.local_user_view.person;
+    groups.push({
       label: t("settings"),
-      children: [
-        navigationItem(
-          `/u/${myUser.value.local_user_view.person.name}`,
-          t("profile", { defaultValue: "Profile" }),
-        ),
-        navigationItem("/notifications", t("notifications")),
-        navigationItem("/community_invitations", t("community_invitations")),
-        navigationItem("/settings", t("settings")),
+      items: [
+        {
+          label: t("profile", { defaultValue: "Profile" }),
+          to: "/u/" + person.name,
+          icon: "account-circle-outline",
+          prefixes: ["/u/"],
+        },
+        {
+          label: t("notifications"),
+          to: "/notifications",
+          icon: "bell-outline",
+          badge: unreadCount.value || undefined,
+        },
+        {
+          label: t("community_invitations"),
+          to: "/community_invitations",
+          icon: "email-outline",
+          badge: invitationCount.value || undefined,
+        },
+        {
+          label: t("settings"),
+          to: "/settings",
+          icon: "cog-outline",
+        },
       ],
     });
   }
 
   if (myUser.value && canModerate.value) {
-    options.push({
-      type: "group",
-      value: "moderation",
+    groups.push({
       label: t("moderation", { defaultValue: "Moderation" }),
-      children: [
-        navigationItem(
-          "/pending_follows",
-          t("pending_follows", { defaultValue: "Pending follows" }),
-        ),
-        navigationItem("/modlog", t("modlog")),
-        navigationItem("/reports", t("reports")),
+      items: [
+        {
+          label: t("pending_follows", { defaultValue: "Pending follows" }),
+          to: "/pending_follows",
+          icon: "account-circle",
+        },
+        {
+          label: t("modlog"),
+          to: "/modlog",
+          icon: "format-list-checkbox",
+        },
+        {
+          label: t("reports"),
+          to: "/reports",
+          icon: "alert-outline",
+        },
       ],
     });
   }
 
   if (isAdmin.value) {
-    options.push({
-      type: "group",
-      value: "administration",
+    groups.push({
       label: t("admin", { defaultValue: "Administration" }),
-      children: [
-        navigationItem("/admin", t("admin", { defaultValue: "Site settings" })),
-        navigationItem(
-          "/registration_applications",
-          t("registration_applications", {
+      items: [
+        {
+          label: t("admin", { defaultValue: "Site settings" }),
+          to: "/admin",
+          icon: "wrench",
+        },
+        {
+          label: t("registration_applications", {
             defaultValue: "Registration applications",
           }),
-        ),
+          to: "/registration_applications",
+          icon: "card-account-details-outline",
+        },
       ],
     });
   }
 
-  options.push(
-    { type: "divider", value: "legal-divider" },
-    navigationItem(
-      "/legal",
-      t("legal_information", { defaultValue: "Legal information" }),
-    ),
-  );
+  groups.push({
+    label: t("legal_information", { defaultValue: "Legal information" }),
+    items: [
+      {
+        label: t("legal_information", { defaultValue: "Legal information" }),
+        to: "/legal",
+        icon: "information",
+      },
+    ],
+  });
 
-  return options;
+  return groups;
 });
+
 const mainContent = ref<HTMLElement>();
-const menuButton = ref<{ focus: () => void }>();
+const topbar = ref<{ focusMenu: () => void }>();
 const navigationPanel = ref<HTMLElement>();
 const isMobile = ref(false);
 const navigationOpen = ref(true);
@@ -502,8 +411,9 @@ function updateNavigationMode(event?: MediaQueryListEvent) {
 }
 
 function toggleNavigation() {
+  if (!isMobile.value) return;
   navigationOpen.value = !navigationOpen.value;
-  if (isMobile.value && navigationOpen.value) {
+  if (navigationOpen.value) {
     void nextTick(() =>
       navigationPanel.value?.querySelector<HTMLElement>("a")?.focus(),
     );
@@ -513,7 +423,7 @@ function toggleNavigation() {
 function closeNavigation(restoreFocus = false) {
   if (!isMobile.value) return;
   navigationOpen.value = false;
-  if (restoreFocus) void nextTick(() => menuButton.value?.focus());
+  if (restoreFocus) void nextTick(() => topbar.value?.focusMenu());
 }
 
 function handleNavigationKeydown(event: KeyboardEvent) {
@@ -544,6 +454,27 @@ function onDestination() {
 
 function focusMain() {
   mainContent.value?.focus();
+}
+
+function submitSearch(query: string) {
+  void router.push({ name: "search", query: query ? { q: query } : {} });
+}
+
+function openComposer() {
+  const data = currentRouteState.value?.data as
+    | {
+        community?: {
+          community_view?: { community?: { id?: number } };
+        };
+      }
+    | undefined;
+  const communityId = data?.community?.community_view?.community?.id;
+  void openPostComposer(router, communityId ? { communityId } : {});
+}
+
+function openProfile() {
+  const person = myUser.value?.local_user_view.person;
+  if (person) void router.push("/u/" + person.name);
 }
 
 async function loadShellData() {
@@ -608,14 +539,14 @@ watch(
 watch(
   [() => route.fullPath, routeTitle, brandName],
   ([, pageName, siteName]) => {
-    document.title = pageName ? `${pageName} - ${siteName}` : siteName;
+    document.title = pageName ? pageName + " - " + siteName : siteName;
   },
   { immediate: true },
 );
 
 onMounted(() => {
   void loadShellData();
-  navigationMedia = window.matchMedia("(max-width: 74.999rem)");
+  navigationMedia = window.matchMedia("(max-width: 47.999rem)");
   updateNavigationMode();
   navigationMedia.addEventListener("change", updateNavigationMode);
 });

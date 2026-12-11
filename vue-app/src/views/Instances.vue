@@ -125,4 +125,14 @@ function value(key: string, fallback: string) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: var(--space-4);
 }
+@media (min-width: 64rem) {
+  .instance-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 63.999rem) {
+  .instance-grid {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

@@ -47,7 +47,16 @@
   --layout-standard: 72rem;
   --layout-form: 52rem;
   --layout-auth: 36rem;
+  --layout-feed: 40rem;
+  --layout-discussion: 42rem;
   --measure: 43rem;
+
+  /* Shell breakpoints: 30rem, 40rem, 48rem, 64rem, 75rem, 80rem. */
+  --shell-nav-width: 14rem;
+  --shell-nav-collapsed: 4.5rem;
+  --shell-rail-width: 18rem;
+  --shell-gap: 1.5rem;
+  --shell-padding: 1.5rem;
 
   --control-height: 44px;
   --field-decorator-standard-normal-non-hint-margin-top: 10px;
@@ -131,6 +140,14 @@
 
 .page-shell--wide {
   max-width: var(--layout-wide);
+}
+
+.page-shell--feed {
+  max-width: var(--layout-feed);
+}
+
+.page-shell--discussion {
+  max-width: var(--layout-discussion);
 }
 
 .page-shell--standard {

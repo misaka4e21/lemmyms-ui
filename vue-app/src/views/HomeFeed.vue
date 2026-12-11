@@ -1,137 +1,136 @@
 <template>
-  <section
-    class="page-stack page-shell page-shell--wide"
-    aria-labelledby="page-title"
-  >
-    <PageHeader
-      :eyebrow="siteName"
-      :title="t('home', { defaultValue: 'Home' })"
-    >
-      <template #actions>
-        <LocalizedSelect
-          class="view-select"
-          :label="t('view', { defaultValue: 'View' })"
-          :model-value="mode"
-          :options="modeOptions"
-          @update:model-value="setMode(String($event))"
+  <section class="page-shell" aria-labelledby="page-title">
+    <SocialLayout width="feed">
+      <div class="page-stack feed-stack">
+        <PageHeader
+          class="feed-header"
+          :eyebrow="siteName"
+          :title="t('home', { defaultValue: 'Home' })"
         />
-      </template>
-    </PageHeader>
-    <SpacedVarCard
-      v-if="showDonationReminder"
-      class="donation-reminder"
-      role="status"
-    >
-      <template #title>{{
-        t("donation_dialog_title", { defaultValue: "Support Lemmy" })
-      }}</template>
-      <MarkdownContent
-        :source="
-          t('donation_dialog_message', {
-            defaultValue:
-              'If you enjoy Lemmy, consider supporting its development.',
-          })
-        "
-      />
-      <p v-if="donationError" class="error" role="alert">{{ donationError }}</p>
-      <div class="donation-actions">
-        <var-button type="primary" @click="donate">{{
-          t("donation_dialog_button_donate", { defaultValue: "Donate" })
-        }}</var-button>
-        <var-button type="default" @click="dismissDonation">{{
-          t("donation_dialog_button_hide", { defaultValue: "Dismiss" })
-        }}</var-button>
-      </div>
-    </SpacedVarCard>
-    <SpacedVarCard v-if="data?.myUser?.local_user_view.banned" role="alert">
-      <template #title>{{ banTitle }}</template>
-      <p>{{ t("banned_dialog_body") }}</p>
-    </SpacedVarCard>
-    <MarkdownContent
-      v-if="data?.site.tagline?.content"
-      :source="data.site.tagline.content"
-    />
-    <form @submit.prevent>
-      <FilterPanel class="filter-panel--grid">
-        <LocalizedSelect
-          :label="t('listing_type', { defaultValue: 'Feed' })"
-          :model-value="value('listingType', defaultListing)"
-          :options="listingOptions"
-          @update:model-value="setFilter('listingType', String($event))"
-        />
-        <LocalizedSelect
-          :label="t('type', { defaultValue: 'Content' })"
-          :model-value="value('postOrCommentType', 'post')"
-          :options="contentOptions"
-          @update:model-value="setFilter('postOrCommentType', String($event))"
-        />
-        <LocalizedSelect
-          :label="t('sort')"
-          :model-value="value('sort', defaultSort)"
-          :options="sortOptions"
-          @update:model-value="setFilter('sort', String($event))"
-        />
-        <TimeRangeFilter
-          :model-value="value('time', defaultTime)"
-          @update:model-value="setFilter('time', String($event))"
-        />
-        <div
-          class="filter-toggles"
-          :aria-label="t('filters', { defaultValue: 'Feed filters' })"
+        <SpacedVarCard
+          v-if="showDonationReminder"
+          class="donation-reminder"
+          role="status"
         >
-          <label class="check-filter">
-            <var-checkbox
-              :model-value="value('showHidden', 'false') === 'true'"
-              @update:model-value="
-                setFilter('showHidden', $event ? 'true' : undefined)
-              "
-            />
-            <span>{{ t("show_hidden", { defaultValue: "Show hidden" }) }}</span>
-          </label>
-          <label class="check-filter">
-            <var-checkbox
-              :model-value="value('showRead', defaultShowRead) !== 'false'"
-              @update:model-value="
-                setFilter('showRead', $event ? 'true' : 'false')
-              "
-            />
-            <span>{{ t("show_read", { defaultValue: "Show read" }) }}</span>
-          </label>
-          <label class="check-filter">
-            <var-checkbox
-              :model-value="
-                value('hidePostsWithMedia', defaultHideMedia) === 'true'
-              "
-              @update:model-value="
-                setFilter('hidePostsWithMedia', $event ? 'true' : 'false')
-              "
-            />
-            <span>{{
-              t("hide_posts_with_media", {
-                defaultValue: "Hide posts with media",
+          <template #title>{{
+            t("donation_dialog_title", { defaultValue: "Support Lemmy" })
+          }}</template>
+          <MarkdownContent
+            :source="
+              t('donation_dialog_message', {
+                defaultValue:
+                  'If you enjoy Lemmy, consider supporting its development.',
               })
-            }}</span>
-          </label>
-        </div>
-      </FilterPanel>
-    </form>
-    <CursorPagination
-      :previous="page?.prev_page"
-      :next="page?.next_page"
-      @change="updateCursor"
-    >
-      <PostFeed
-        v-if="isPostFeed"
-        :posts="posts"
-        :mode="mode"
-        :empty-text="t('no_posts', { defaultValue: 'No posts found.' })"
-      />
-      <CommentFeed
-        v-else
-        :comments="comments"
-        :empty-text="t('no_comments', { defaultValue: 'No comments found.' })"
-      />
-    </CursorPagination>
+            "
+          />
+          <p v-if="donationError" class="error" role="alert">
+            {{ donationError }}
+          </p>
+          <div class="donation-actions">
+            <var-button type="primary" @click="donate">{{
+              t("donation_dialog_button_donate", { defaultValue: "Donate" })
+            }}</var-button>
+            <var-button type="default" @click="dismissDonation">{{
+              t("donation_dialog_button_hide", { defaultValue: "Dismiss" })
+            }}</var-button>
+          </div>
+        </SpacedVarCard>
+        <SpacedVarCard v-if="data?.myUser?.local_user_view.banned" role="alert">
+          <template #title>{{ banTitle }}</template>
+          <p>{{ t("banned_dialog_body") }}</p>
+        </SpacedVarCard>
+        <MarkdownContent
+          v-if="data?.site.tagline?.content"
+          :source="data.site.tagline.content"
+        />
+        <FeedToolbar
+          :listing-type="value('listingType', defaultListing)"
+          :content-type="value('postOrCommentType', 'post')"
+          :sort="value('sort', defaultSort)"
+          :view="mode"
+          :time="value('time', defaultTime)"
+          :show-hidden="value('showHidden', 'false') === 'true'"
+          :show-read="value('showRead', defaultShowRead) !== 'false'"
+          :hide-media="value('hidePostsWithMedia', defaultHideMedia) === 'true'"
+          :listing-options="listingOptions"
+          :content-options="contentOptions"
+          :sort-options="sortOptions"
+          :view-options="modeOptions"
+          @update:listingType="setFilter('listingType', $event)"
+          @update:contentType="setFilter('postOrCommentType', $event)"
+          @update:sort="setFilter('sort', $event)"
+          @update:view="setMode"
+          @update:time="setFilter('time', $event)"
+          @update:showHidden="
+            setFilter('showHidden', $event ? 'true' : undefined)
+          "
+          @update:showRead="setFilter('showRead', $event ? 'true' : 'false')"
+          @update:hideMedia="
+            setFilter('hidePostsWithMedia', $event ? 'true' : 'false')
+          "
+        />
+        <CursorPagination
+          :previous="page?.prev_page"
+          :next="page?.next_page"
+          @change="updateCursor"
+        >
+          <PostFeed
+            v-if="isPostFeed"
+            :posts="posts"
+            :mode="mode"
+            :empty-text="t('no_posts', { defaultValue: 'No posts found.' })"
+          />
+          <CommentFeed
+            v-else
+            :comments="comments"
+            :empty-text="
+              t('no_comments', { defaultValue: 'No comments found.' })
+            "
+          />
+        </CursorPagination>
+      </div>
+
+      <template #rail>
+        <ContextRail :label="t('about', { defaultValue: 'About' })">
+          <SpacedVarCard v-if="site">
+            <template #title>{{ site.name }}</template>
+            <p v-if="site.summary">{{ site.summary }}</p>
+            <MarkdownContent v-if="site.sidebar" :source="site.sidebar" />
+            <RouterLink class="rail-link" to="/site">{{
+              t("site_information", { defaultValue: "Site information" })
+            }}</RouterLink>
+          </SpacedVarCard>
+          <SpacedVarCard v-if="followedCommunities.length">
+            <template #title>{{ t("subscribed") }}</template>
+            <ul class="rail-link-list">
+              <li v-for="item in followedCommunities" :key="item.community.id">
+                <RouterLink :to="objectPath('community', item.community)">{{
+                  item.community.title || item.community.name
+                }}</RouterLink>
+              </li>
+            </ul>
+          </SpacedVarCard>
+          <SpacedVarCard>
+            <template #title>{{
+              t("feeds", { defaultValue: "Explore" })
+            }}</template>
+            <ul class="rail-link-list">
+              <li>
+                <RouterLink to="/communities">{{
+                  t("communities")
+                }}</RouterLink>
+              </li>
+              <li>
+                <RouterLink to="/instances">{{ t("instances") }}</RouterLink>
+              </li>
+              <li>
+                <RouterLink to="/search">{{ t("search") }}</RouterLink>
+              </li>
+            </ul>
+          </SpacedVarCard>
+        </ContextRail>
+      </template>
+    </SocialLayout>
   </section>
 </template>
 
@@ -144,15 +143,17 @@ import type {
   PagedResponse,
   PostView,
 } from "lemmy-js-client";
+import { RouterLink } from "vue-router";
 
 import CommentFeed from "../components/CommentFeed.vue";
 import CursorPagination from "../components/CursorPagination.vue";
-import FilterPanel from "../components/layout/FilterPanel.vue";
+import ContextRail from "../components/layout/ContextRail.vue";
+import FeedToolbar from "../components/layout/FeedToolbar.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
+import SocialLayout from "../components/layout/SocialLayout.vue";
 import PostFeed from "../components/PostFeed.vue";
-import LocalizedSelect from "../components/LocalizedSelect.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
-import TimeRangeFilter from "../components/TimeRangeFilter.vue";
+import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { usePostListingMode } from "../composables/usePostListingMode";
@@ -161,6 +162,7 @@ import {
   recordDonationReminderDismissal,
 } from "../services/donation";
 import { formatRelativeDate } from "../services/date";
+import { objectPath } from "../services/objectPath";
 const donateLemmyUrl = "https://join-lemmy.org/donate";
 
 type HomeData = {
@@ -179,8 +181,10 @@ const page = computed(() => data.value?.posts ?? data.value?.comments);
 const posts = computed(() => data.value?.posts?.items ?? []);
 const comments = computed(() => data.value?.comments?.items ?? []);
 const isPostFeed = computed(() => route.query.postOrCommentType !== "comment");
-const siteName = computed(
-  () => data.value?.site.site_view.site.name ?? "Lemmy",
+const site = computed(() => data.value?.site.site_view.site);
+const siteName = computed(() => site.value?.name ?? "Lemmy");
+const followedCommunities = computed(() =>
+  (data.value?.myUser?.follows ?? []).slice(0, 6),
 );
 const banTitle = computed(() => {
   const expires = data.value?.myUser?.local_user_view.ban_expires_at;
@@ -220,7 +224,10 @@ const defaultHideMedia = computed(() =>
 );
 const defaultTime = computed(
   () =>
-    `${data.value?.myUser?.local_user_view.local_user.default_post_time_range_seconds ?? 0}seconds`,
+    String(
+      data.value?.myUser?.local_user_view.local_user
+        .default_post_time_range_seconds ?? 0,
+    ) + "seconds",
 );
 const sorts = [
   "active",
@@ -269,22 +276,23 @@ function donate() {
 </script>
 
 <style scoped>
-.filter-toggles {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+.feed-stack {
+  gap: var(--space-4);
 }
-.view-select {
-  min-width: 8rem;
+.feed-header {
+  padding-block: var(--space-2);
 }
-.check-filter {
-  display: flex;
-  align-items: center;
+.rail-link {
+  display: inline-block;
+  margin-top: var(--space-2);
+}
+.rail-link-list {
+  display: grid;
   gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--font-size-body-2);
-  cursor: pointer;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+.rail-link-list a {
+  overflow-wrap: anywhere;
 }
 </style>

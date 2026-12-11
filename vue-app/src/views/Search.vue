@@ -9,7 +9,7 @@
     />
 
     <form @submit.prevent="submit">
-      <FilterPanel>
+      <FilterPanel class="search-toolbar">
         <label class="query-field">
           {{ t("search") }}
           <var-input v-model="queryText" :placeholder="t('search')" />
@@ -413,5 +413,14 @@ function submit() {
 }
 .resolved-result {
   border-inline-start: 4px solid var(--color-primary);
+}
+.search-toolbar :deep(.filter-panel__content) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+.search-toolbar :deep(.filter-panel__content > .var-button) {
+  justify-self: start;
 }
 </style>

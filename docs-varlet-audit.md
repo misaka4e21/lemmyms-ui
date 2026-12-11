@@ -5,9 +5,9 @@ Scope: every Vue single-file component under `vue-app/src/views` and `vue-app/sr
 ## Results
 
 - Form fields and actions use Varlet components (`var-input`, `var-select`, `var-checkbox`, `var-uploader`, `var-date-picker`, `var-time-picker`, and `var-button`). Delete and moderation confirmations use the Varlet `Dialog` service.
-- Repeated content and form surfaces use `var-card`, including posts, comments, notifications, embeds, administration sections, and empty states. CSS customizes VarCard tokens for spacing and MD2 shape; it does not draw substitute card surfaces.
-- Filter panels, profile headers, and entity headers use an elevated `var-paper` with the shared `FilterPanel` wrapper or the shared `.surface-panel` class. These surfaces use the theme surface and elevation scale instead of page-local backgrounds, borders, and radii.
-- The application header uses `var-app-bar`; the mobile navigation scrim uses `var-overlay`; the Markdown editor uses `var-tabs` and `var-tab`.
+- Repeated content and form surfaces use var-card, including feed posts, embeds, administration sections, and empty states. Discussion comments and comment feeds use semantic thread rows with Varlet action buttons. CSS customizes VarCard tokens for spacing and MD2 shape; it does not draw substitute card surfaces.
+- Filter panels, profile headers, and entity headers use an elevated var-paper with the shared FilterPanel wrapper or the shared .surface-panel class. Feed pages use FeedToolbar, which combines var-paper, var-segmented-buttons, localized selects, var-button, var-popup, and var-checkbox. These surfaces use the theme surface and elevation scale instead of page-local backgrounds, borders, and radii.
+- The application header is a semantic header with a Varlet input for search, a single primary var-button for composition, NotificationMenu, and a Varlet avatar button. The mobile navigation scrim uses var-overlay; the Markdown editor uses var-tabs and var-tab.
 - Standard page titles use `PageHeader`, and app-bar icon actions use `TopbarIconButton`. Both components keep the shared typography, spacing, and 48px icon-button behavior.
 - `LocalizedTextField` and `LocalizedSelect` use external labels and pass `hint="false"` to their Varlet controls. Their rows use the shared 44px control height and 8px label gap.
 - A source scan found no native `input`, `select`, `textarea`, or `button` elements in Vue templates. The remaining native confirmation prompts were replaced with Varlet Dialog.
@@ -20,10 +20,12 @@ Scope: every Vue single-file component under `vue-app/src/views` and `vue-app/sr
 
 ## Intentional semantic compositions
 
-- The responsive navigation panel is composed from a semantic `aside` and Vue Router links, with Varlet buttons and overlay. The installed VarletJS version has no drawer/navigation-drawer component that supports the required desktop rail and mobile modal behavior.
+- The responsive navigation panel is composed from a semantic aside and a flat list of Vue Router links. It uses Varlet icons, badges, menu, avatar, and buttons. The same component renders the full navigation, the 72px icon rail, and the mobile drawer. The installed VarletJS version has no drawer/navigation-drawer component that supports the required desktop rail and mobile modal behavior.
+- ContextRail uses a semantic aside and a native details/summary pair so the same cards can collapse below the main column on mobile without rendering twice. The cards inside remain Varlet cards.
+- FeedItemActions keeps primary vote and save actions as compact Varlet buttons and places hide, report, block, read-state, and moderation actions in a Varlet menu.
 - Cursor pagination uses Varlet buttons. Its opaque backend cursors cannot be represented by Varlet's numbered-page pagination component.
 - Native `form`, `fieldset`, `label`, headings, lists, links, `video`, `audio`, and `iframe` provide browser semantics or media playback/embed behavior; fields and actions inside forms use Varlet components. VarletJS has no equivalent media player or iframe component.
-- The two `<article>` elements in `AdminSettings.vue` are compact semantic rows inside VarCards (emoji and OAuth provider lists), not independent card surfaces. They use Varlet buttons for their actions.
+- The `<article>` elements in `AdminSettings.vue` are compact semantic rows inside VarCards (emoji and OAuth provider lists), not independent card surfaces. Discussion and comment feeds also use semantic article rows for threaded comments. Their actions use Varlet buttons.
 - Content markup produced by the Markdown renderer and ordinary anchors remain semantic HTML; they are content, not hand-built interactive widgets.
 - `PageHeader` renders the semantic `header` and `h1` inside the layout component. Its actions slot holds Varlet controls.
 - The embed route keeps a compact `h1` because it renders inside another site. It uses the shared type and surface tokens, and it has no page navigation or app-bar controls.

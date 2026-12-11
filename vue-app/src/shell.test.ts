@@ -10,6 +10,17 @@ import {
   _UploaderComponent as Uploader,
   _AppBarComponent as AppBar,
   _OverlayComponent as Overlay,
+  _MenuComponent as Menu,
+  _BadgeComponent as Badge,
+  _IconComponent as Icon,
+  _LoadingComponent as Loading,
+  _ListComponent as List,
+  _CellComponent as Cell,
+  _AvatarComponent as Avatar,
+  _SegmentedButtonsComponent as SegmentedButtons,
+  _PopupComponent as Popup,
+  _PaperComponent as Paper,
+  _TooltipComponent as Tooltip,
 } from "@varlet/ui";
 
 import App from "./App.vue";
@@ -76,6 +87,17 @@ describe("responsive navigation shell", () => {
     app.component("var-uploader", Uploader);
     app.component("var-app-bar", AppBar);
     app.component("var-overlay", Overlay);
+    app.component("var-menu", Menu);
+    app.component("var-badge", Badge);
+    app.component("var-icon", Icon);
+    app.component("var-loading", Loading);
+    app.component("var-list", List);
+    app.component("var-cell", Cell);
+    app.component("var-avatar", Avatar);
+    app.component("var-segmented-buttons", SegmentedButtons);
+    app.component("var-popup", Popup);
+    app.component("var-paper", Paper);
+    app.component("var-tooltip", Tooltip);
     app.provide("i18n", localization);
     app.use(router);
     app.mount(host);
@@ -86,12 +108,16 @@ describe("responsive navigation shell", () => {
       expect(host.querySelector(".unread-count")?.textContent).toBe("3"),
     );
     await vi.waitFor(() =>
-      expect(host.querySelector(".invitation-count")?.textContent).toBe("2"),
+      expect(
+        host.querySelector('a[href="/community_invitations"] .var-badge')
+          ?.textContent,
+      ).toBe("2"),
     );
-    expect(host.querySelector(".invitation-button")).not.toBeNull();
     clearUnreadCounts();
     await vi.waitFor(() =>
-      expect(host.querySelector(".invitation-count")).toBeNull(),
+      expect(
+        host.querySelector('a[href="/community_invitations"] .var-badge'),
+      ).toBeNull(),
     );
     await vi.waitFor(() =>
       expect(
@@ -131,6 +157,17 @@ describe("responsive navigation shell", () => {
     app.component("var-option", Option);
     app.component("var-app-bar", AppBar);
     app.component("var-overlay", Overlay);
+    app.component("var-menu", Menu);
+    app.component("var-badge", Badge);
+    app.component("var-icon", Icon);
+    app.component("var-loading", Loading);
+    app.component("var-list", List);
+    app.component("var-cell", Cell);
+    app.component("var-avatar", Avatar);
+    app.component("var-segmented-buttons", SegmentedButtons);
+    app.component("var-popup", Popup);
+    app.component("var-paper", Paper);
+    app.component("var-tooltip", Tooltip);
     app.provide("i18n", localization);
     app.use(router);
     app.mount(host);
@@ -146,19 +183,21 @@ describe("responsive navigation shell", () => {
     expect(dialog?.getAttribute("aria-modal")).toBe("true");
     expect(dialog?.querySelector('a[href="/communities"]')).not.toBeNull();
     expect(dialog?.querySelector('a[href="/site"]')).not.toBeNull();
-    expect(host.querySelector("button.account-link")?.textContent).toContain(
+    expect(host.querySelector("button.login-button")?.textContent).toContain(
       "Login",
     );
     expect(host.querySelector(".invitation-button")).toBeNull();
     expect(host.querySelector(".main-content-frame")).not.toBeNull();
     expect(document.activeElement).toBe(dialog?.querySelector("a"));
 
-    const links = dialog?.querySelectorAll<HTMLAnchorElement>("a");
-    links?.[links.length - 1].focus();
+    const focusable = dialog?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    );
+    focusable?.[focusable.length - 1].focus();
     dialog?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Tab", bubbles: true }),
     );
-    expect(document.activeElement).toBe(links?.[0]);
+    expect(document.activeElement).toBe(focusable?.[0]);
 
     dialog?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),

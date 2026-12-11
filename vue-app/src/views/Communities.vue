@@ -260,6 +260,16 @@ async function visitRandom() {
   height: 100%;
   box-sizing: border-box;
 }
+@media (min-width: 64rem) {
+  .community-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 63.999rem) {
+  .community-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .community-description {
   display: -webkit-box;
   height: 4.5em;

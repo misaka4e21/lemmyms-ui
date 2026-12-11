@@ -253,20 +253,24 @@ describe("post feed display preferences", () => {
     );
     expect(host.textContent).toContain("Bot post");
     expect(host.textContent).toContain("points");
-    const markRead = () =>
-      host.querySelector<HTMLButtonElement>(
-        'button[aria-label="Mark as read"]',
-      );
-    markRead()?.click();
+    host.querySelector<HTMLButtonElement>('button[aria-label="More"]')?.click();
+    await vi.waitFor(() =>
+      expect(
+        document.body.querySelector('button[aria-label="Mark as read"]'),
+      ).not.toBeNull(),
+    );
+    document.body
+      .querySelector<HTMLButtonElement>('button[aria-label="Mark as read"]')
+      ?.click();
     await vi.waitFor(() =>
       expect(markPostAsRead).toHaveBeenCalledWith({ post_id: 11, read: true }),
     );
     await vi.waitFor(() =>
       expect(
-        host.querySelector('button[aria-label="Mark as unread"]'),
+        document.body.querySelector('button[aria-label="Mark as unread"]'),
       ).not.toBeNull(),
     );
-    host
+    document.body
       .querySelector<HTMLButtonElement>('button[aria-label="Mark as unread"]')
       ?.click();
     await vi.waitFor(() =>
@@ -275,7 +279,7 @@ describe("post feed display preferences", () => {
       ),
     );
     expect(
-      host.querySelector('button[aria-label="Mark as unread"]'),
+      document.body.querySelector('button[aria-label="Mark as unread"]'),
     ).not.toBeNull();
     Array.from(host.querySelectorAll("button"))
       .find(button => button.textContent?.includes("Mark page as read"))

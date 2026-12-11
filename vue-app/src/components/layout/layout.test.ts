@@ -8,6 +8,8 @@ import {
 
 import FilterPanel from "./FilterPanel.vue";
 import PageHeader from "./PageHeader.vue";
+import SocialLayout from "./SocialLayout.vue";
+import ContextRail from "./ContextRail.vue";
 import TopbarIconButton from "./TopbarIconButton.vue";
 
 describe("shared layout components", () => {
@@ -80,6 +82,51 @@ describe("shared layout components", () => {
     expect(button?.getAttribute("aria-label")).toBe("Menu");
     button?.click();
     expect(clicked).toHaveBeenCalledOnce();
+    app.unmount();
+  });
+
+  it("centers the feed column and omits an empty rail", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp({
+      render: () =>
+        h(SocialLayout, { width: "feed" }, { default: () => h("p", "Feed") }),
+    });
+    app.mount(host);
+
+    expect(host.querySelector(".social-layout--feed")).not.toBeNull();
+    expect(host.querySelector(".social-layout__rail")).toBeNull();
+    expect(host.querySelector(".social-layout__main")?.textContent).toContain(
+      "Feed",
+    );
+    app.unmount();
+  });
+
+  it("renders the discussion width and an optional rail", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp({
+      render: () =>
+        h(
+          SocialLayout,
+          { width: "discussion" },
+          {
+            default: () => h("p", "Discussion"),
+            rail: () =>
+              h(ContextRail, { label: "About" }, () => h("p", "Rail")),
+          },
+        ),
+    });
+    app.mount(host);
+
+    expect(host.querySelector(".social-layout--discussion")).not.toBeNull();
+    expect(host.querySelector(".social-layout--with-rail")).not.toBeNull();
+    expect(host.querySelector(".social-layout__rail")?.textContent).toContain(
+      "Rail",
+    );
+    expect(host.querySelector(".context-rail__summary")?.textContent).toContain(
+      "About",
+    );
     app.unmount();
   });
 });

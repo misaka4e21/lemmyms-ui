@@ -1,726 +1,252 @@
 <template>
   <section
     v-if="postView"
-    class="discussion page-shell page-shell--standard"
+    class="discussion-page page-shell"
     aria-labelledby="page-title"
   >
-    <header class="post-heading">
-      <div>
-        <p class="eyebrow">
-          <RouterLink :to="objectPath('community', postView.community)">{{
-            postView.community.title
-          }}</RouterLink>
-        </p>
-        <h1 id="page-title" tabindex="-1" class="type-display">
-          {{ postView.post.name }}
-        </h1>
-        <p class="byline">
-          <RouterLink
-            class="creator-avatar-link"
-            :to="objectPath('person', postView.creator)"
-            :aria-label="personIdentity(postView.creator)"
-          >
-            <UserAvatar
-              :src="postView.creator.avatar ?? undefined"
-              :text="postView.creator.name.slice(0, 1)"
-              size="normal"
-            />
-          </RouterLink>
-          <RouterLink :to="objectPath('person', postView.creator)">{{
-            personIdentity(postView.creator)
-          }}</RouterLink>
-          <span v-if="effectiveUserPreferences.show_scores">
-            · {{ postView.post.score }}
-            {{ t("points", { defaultValue: "points" }) }}
-          </span>
-          <VoteCounts
-            :upvotes="postView.post.upvotes"
-            :downvotes="postView.post.downvotes"
-            :show-upvotes="
-              effectiveUserPreferences.show_upvotes &&
-              voteEnabled(postView.community, myUser, 'post', true)
-            "
-            :show-downvotes="
-              shouldShowDownvotes(postView.creator.id) &&
-              voteEnabled(postView.community, myUser, 'post', false)
-            "
-          />
-          ·
-          {{ postView.post.comments }} {{ t("comments") }} ·
-          <time :datetime="postView.post.published_at">{{
-            formatDateTime(postView.post.published_at)
-          }}</time>
-        </p>
-      </div>
-    </header>
-
-    <SpacedVarCard class="post-body">
-      <var-menu
-        v-if="myUser"
-        trigger="click"
-        placement="bottom-end"
-        :offset-y="6"
-        class="post-utilities"
-      >
-        <var-button native-type="button" text size="small">{{
-          t("more", { defaultValue: "More" })
-        }}</var-button>
-        <template #menu>
-          <div class="utility-menu">
-            <NotificationSettings
-              kind="post"
-              :id="postView.post.id"
-              :initial-mode="postView.post_actions?.notifications"
-            />
-            <VoteDetails kind="post" :id="postView.post.id" />
-          </div>
-        </template>
-      </var-menu>
-      <var-button
-        v-if="
-          (postView.post.nsfw || postView.community.nsfw) &&
-          !effectiveUserPreferences.show_nsfw &&
-          !showSensitive
-        "
-        type="default"
-        @click="showSensitive = true"
-        >{{
-          t("show_nsfw", { defaultValue: "Show content with warnings" })
-        }}</var-button
-      >
-      <div v-else>
-        <p v-if="postView.post.url">
-          <a
-            :href="postView.post.url"
-            :target="
-              effectiveUserPreferences.open_links_in_new_tab
-                ? '_blank'
-                : '_self'
-            "
-            rel="noopener noreferrer nofollow"
-            >{{ postView.post.url }}</a
-          >
-        </p>
-        <MarkdownContent
-          v-if="postView.post.body"
-          class="markdown"
-          :source="postView.post.body"
-          :sensitive="postView.post.nsfw || postView.community.nsfw"
-        />
-        <video
-          v-if="
-            videoSource &&
-            effectiveUserPreferences.show_media &&
-            !adultConsentRequired
-          "
-          controls
-          :aria-label="postView.post.alt_text || postView.post.name"
-          @loadstart="restoreMediaPreferences"
-          @play="restoreMediaPreferences"
-          @volumechange="saveMediaPreferences"
-        >
-          <source :src="videoSource" />
-        </video>
-        <audio
-          v-else-if="
-            audioSource &&
-            effectiveUserPreferences.show_media &&
-            !adultConsentRequired
-          "
-          controls
-          :aria-label="postView.post.alt_text || postView.post.name"
-          @loadstart="restoreMediaPreferences"
-          @play="restoreMediaPreferences"
-          @volumechange="saveMediaPreferences"
-        >
-          <source :src="audioSource" />
-        </audio>
-        <iframe
-          v-else-if="
-            iframeSource &&
-            effectiveUserPreferences.show_media &&
-            !adultConsentRequired
-          "
-          :src="iframeSource"
-          :title="t('video_embed', { defaultValue: 'Embedded video' })"
-          sandbox="allow-same-origin allow-scripts"
-          allowfullscreen
-          referrerpolicy="strict-origin-when-cross-origin"
-        />
-        <VarletImage
-          v-if="
-            postView.post.thumbnail_url && effectiveUserPreferences.show_media
-          "
-          class="post-image"
-          :src="postView.post.thumbnail_url"
-          :preview-src="postView.post.url"
-          :alt="postView.post.alt_text || postView.post.name"
-          :sensitive="postView.post.nsfw || postView.community.nsfw"
-        />
-      </div>
-      <div class="actions">
-        <template v-if="myUser">
-          <var-button
-            type="default"
-            :disabled="busy"
-            @click="openPostComposer(router, { crossPostId: postView.post.id })"
-          >
-            {{ t("cross_post", { defaultValue: "Cross-post" }) }}
-          </var-button>
-          <var-button
-            v-if="voteEnabled(postView.community, myUser, 'post', true)"
-            type="default"
-            :disabled="voteDisabled(postView)"
-            :aria-pressed="
-              Boolean(
-                postView.post_actions?.voted_at &&
-                postView.post_actions.vote_is_upvote === true,
-              )
-            "
-            @click="votePost(true)"
-            >{{ t("upvote", { defaultValue: "Upvote" }) }}</var-button
-          >
-          <var-button
-            v-if="voteEnabled(postView.community, myUser, 'post', false)"
-            type="default"
-            :disabled="voteDisabled(postView)"
-            :aria-pressed="
-              Boolean(
-                postView.post_actions?.voted_at &&
-                postView.post_actions.vote_is_upvote === false,
-              )
-            "
-            @click="votePost(false)"
-            >{{ t("downvote", { defaultValue: "Downvote" }) }}</var-button
-          >
-          <var-button type="default" :disabled="busy" @click="savePost">{{
-            postView.post_actions?.saved_at
-              ? t("unsave", { defaultValue: "Unsave" })
-              : t("save", { defaultValue: "Save" })
-          }}</var-button>
-          <var-button
-            type="default"
-            :disabled="busy"
-            @click="
-              postView.post_actions?.hidden_at
-                ? hidePost(false)
-                : hidePost(true)
-            "
-            >{{
-              postView.post_actions?.hidden_at
-                ? t("unhide", { defaultValue: "Unhide" })
-                : t("hide", { defaultValue: "Hide" })
-            }}</var-button
-          >
-          <var-button
-            v-if="isPostOwner || postView.can_mod"
-            type="default"
-            @click="editingPost = !editingPost"
-            >{{
-              t(isPostOwner ? "edit" : "edit_as_mod", { defaultValue: "Edit" })
-            }}</var-button
-          >
-          <var-button
-            v-if="isPostOwner"
-            type="danger"
-            :disabled="busy"
-            @click="deletePost"
-            >{{ t("delete") }}</var-button
-          >
-          <var-button
-            type="default"
-            @click="reportTarget = reportTarget ? '' : 'post'"
-            >{{ t("report") }}</var-button
-          >
-        </template>
-        <RouterLink v-else to="/login">{{
-          t("login", { defaultValue: "Log in" })
-        }}</RouterLink>
-      </div>
-      <var-menu
-        v-if="postView.can_mod"
-        class="post-moderation-menu"
-        trigger="click"
-        placement="bottom-start"
-        :offset-y="6"
-      >
-        <var-button native-type="button" text size="small">{{
-          t("moderation", { defaultValue: "Moderation" })
-        }}</var-button>
-        <template #menu>
-          <section
-            class="moderation-actions post-moderation"
-            :aria-label="t('moderation', { defaultValue: 'Moderation' })"
-          >
-            <label class="field"
-              >{{ t("reason", { defaultValue: "Reason" })
-              }}<var-input v-model="moderationReason"
-            /></label>
-            <var-button
-              type="default"
-              :disabled="busy"
-              @click="moderatePost('lock')"
-              >{{
-                postView.post.locked
-                  ? t("unlock", { defaultValue: "Unlock" })
-                  : t("lock", { defaultValue: "Lock" })
-              }}
-              {{ t("post") }}</var-button
-            >
-            <var-button
-              type="default"
-              :disabled="busy"
-              @click="moderatePost('remove')"
-              >{{
-                postView.post.removed
-                  ? t("restore", { defaultValue: "Restore" })
-                  : t("remove")
-              }}
-              {{ t("post") }}</var-button
-            >
-            <var-button
-              type="default"
-              :disabled="busy"
-              @click="moderatePost('feature-community')"
-              >{{
-                postView.post.featured_community
-                  ? t("unfeature", { defaultValue: "Unpin" })
-                  : t("feature", { defaultValue: "Pin" })
-              }}
-              {{ t("community") }}</var-button
-            >
-            <var-button
-              v-if="myUser?.local_user_view.local_user?.admin"
-              type="default"
-              :disabled="busy"
-              @click="moderatePost('feature-local')"
-              >{{
-                postView.post.featured_local
-                  ? t("unfeature", { defaultValue: "Unpin" })
-                  : t("feature", { defaultValue: "Pin" })
-              }}
-              {{ t("site", { defaultValue: "site" }) }}</var-button
-            >
-            <var-button
-              type="default"
-              :disabled="busy || !moderationReason.trim()"
-              @click="warnPostCreator"
-              >{{ t("warn_user", { defaultValue: "Warn author" }) }}</var-button
-            >
-            <var-button
-              v-if="!postView.creator_is_moderator"
-              type="default"
-              :disabled="busy"
-              @click="banPostCreator"
-              >{{
-                postView.creator_banned_from_community
-                  ? t("unban_from_community", {
-                      defaultValue: "Unban from community",
-                    })
-                  : t("ban_from_community", {
-                      defaultValue: "Ban from community",
-                    })
-              }}</var-button
-            >
-            <var-button
-              v-if="myUser?.local_user_view.local_user?.admin"
-              type="danger"
-              :disabled="busy || !moderationReason.trim()"
-              @click="purgePost"
-              >{{ t("purge_post", { defaultValue: "Purge post" }) }}</var-button
-            >
-            <var-button
-              v-if="
-                myUser?.local_user_view.local_user?.admin &&
-                !postView.creator_is_admin
-              "
-              type="default"
-              :disabled="busy"
-              @click="
-                banPersonFromSite(postView.creator.id, postView.creator_banned)
-              "
-              >{{
-                postView.creator_banned
-                  ? t("unban_from_site", { defaultValue: "Unban from site" })
-                  : t("ban_from_site", { defaultValue: "Ban from site" })
-              }}</var-button
-            >
-          </section>
-        </template>
-      </var-menu>
-      <form v-if="editingPost" class="editor" @submit.prevent="savePostEdit">
-        <template v-if="isPostOwner">
-          <LocalizedTextField v-model="postName" label-key="title" />
-          <LocalizedTextField v-model="postUrl" label-key="url" />
-          <MarkdownEditor
-            :key="`post-edit:${postView.post.id}`"
-            v-model="postBody"
-            :label="t('body', { defaultValue: 'Body' })"
-            :context-key="`post:${postView.post.id}:edit`"
-            emoji-enabled
-            uploads-enabled
-            :upload-disabled="
-              discussion?.site?.site_view?.local_site?.image_upload_disabled ??
-              false
-            "
-          />
-          <LocalizedTextField v-model="postAltText" label-key="alt_text" />
-          <LocalizedTextField
-            v-model="postThumbnail"
-            label-key="custom_thumbnail_url"
-          />
-          <LocalizedSelect
-            v-if="siteLanguages.length"
-            :label="t('language', { defaultValue: 'Language' })"
-            :model-value="postLanguageId"
-            :options="siteLanguages"
-            @update:model-value="selectPostLanguage"
-          />
-          <label class="field"
-            >{{
-              t("scheduled_publish_time", {
-                defaultValue: "Schedule publication",
-              })
-            }}<var-input
-              v-model="postScheduledAt"
-              placeholder="YYYY-MM-DDTHH:mm"
-          /></label>
-        </template>
-        <label class="field">
-          <var-checkbox v-model="postNsfw" />
-          {{ t("nsfw", { defaultValue: "Content warning" }) }}
-        </label>
-        <LocalizedSelect
-          v-if="availablePostTags.length"
-          :label="t('tags', { defaultValue: 'Tags' })"
-          :model-value="postTags"
-          :options="availablePostTags"
-          multiple
-          @update:model-value="selectPostTags"
-        />
-        <var-button native-type="submit" type="primary" :disabled="busy">{{
-          t("save")
-        }}</var-button>
-      </form>
-      <form
-        v-if="reportTarget === 'post'"
-        class="editor"
-        @submit.prevent="reportPost"
-      >
-        <label
-          >{{ t("reason", { defaultValue: "Reason" })
-          }}<var-input v-model="reportReason" textarea
-        /></label>
-        <var-button native-type="submit" type="primary" :disabled="busy">{{
-          t("submit")
-        }}</var-button>
-      </form>
-    </SpacedVarCard>
-
-    <SpacedVarCard
-      v-for="crossPost in discussion?.post.cross_posts ?? []"
-      :key="crossPost.post.id"
-      class="cross-post"
-    >
-      <template #title>{{
-        t("cross_post", { defaultValue: "Also posted to" })
-      }}</template>
-      <RouterLink :to="`/post/${crossPost.post.id}`">{{
-        crossPost.post.name
-      }}</RouterLink>
-      <span>
-        ·
-        <RouterLink :to="objectPath('community', crossPost.community)">{{
-          crossPost.community.title
-        }}</RouterLink></span
-      >
-    </SpacedVarCard>
-
-    <section class="comment-section" aria-labelledby="comments-title">
-      <header class="comment-heading">
-        <h2 id="comments-title">{{ t("comments") }} ({{ comments.length }})</h2>
-        <LocalizedSelect
-          :label="t('view', { defaultValue: 'View' })"
-          :model-value="commentView"
-          :options="commentViews"
-          @update:model-value="setCommentView"
-        />
-        <LocalizedSelect
-          :label="t('sort')"
-          :model-value="value('sort', 'old')"
-          :options="sortOptions"
-          @update:model-value="setSort"
-        />
-      </header>
-      <var-button
-        v-if="myUser"
-        type="primary"
-        :disabled="postUnavailable"
-        @click="
-          commentOpen = true;
-          commentMinimized = false;
-        "
-        >{{ t("add_comment") }}</var-button
-      >
-      <div
-        v-if="myUser"
-        v-show="commentOpen"
-        class="comment-dock"
-        :class="{ minimized: commentMinimized }"
-      >
-        <header class="comment-dock-header">
-          <strong>{{ t("add_comment") }}</strong>
+    <SocialLayout width="discussion">
+      <div class="discussion-main page-stack">
+        <header class="post-heading">
           <div>
-            <var-button
-              text
-              size="small"
-              :aria-label="
-                commentMinimized
-                  ? t('expand')
-                  : t('minimize', { defaultValue: 'Minimize' })
-              "
-              @click="commentMinimized = !commentMinimized"
-              ><var-icon
-                :name="commentMinimized ? 'chevron-up' : 'minus'" /></var-button
-            ><var-button
-              text
-              size="small"
-              :aria-label="t('close')"
-              :disabled="busy"
-              @click="commentOpen = false"
-              ><var-icon name="window-close"
-            /></var-button>
+            <p class="eyebrow">
+              <RouterLink :to="objectPath('community', postView.community)">{{
+                postView.community.title
+              }}</RouterLink>
+            </p>
+            <h1 id="page-title" tabindex="-1" class="type-display">
+              {{ postView.post.name }}
+            </h1>
+            <p class="byline">
+              <RouterLink
+                class="creator-avatar-link"
+                :to="objectPath('person', postView.creator)"
+                :aria-label="personIdentity(postView.creator)"
+              >
+                <UserAvatar
+                  :src="postView.creator.avatar ?? undefined"
+                  :text="postView.creator.name.slice(0, 1)"
+                  size="normal"
+                />
+              </RouterLink>
+              <RouterLink :to="objectPath('person', postView.creator)">{{
+                personIdentity(postView.creator)
+              }}</RouterLink>
+              <span v-if="effectiveUserPreferences.show_scores">
+                · {{ postView.post.score }}
+                {{ t("points", { defaultValue: "points" }) }}
+              </span>
+              <VoteCounts
+                :upvotes="postView.post.upvotes"
+                :downvotes="postView.post.downvotes"
+                :show-upvotes="
+                  effectiveUserPreferences.show_upvotes &&
+                  voteEnabled(postView.community, myUser, 'post', true)
+                "
+                :show-downvotes="
+                  shouldShowDownvotes(postView.creator.id) &&
+                  voteEnabled(postView.community, myUser, 'post', false)
+                "
+              />
+              ·
+              {{ postView.post.comments }} {{ t("comments") }} ·
+              <time :datetime="postView.post.published_at">{{
+                formatDateTime(postView.post.published_at)
+              }}</time>
+            </p>
           </div>
         </header>
-        <form
-          v-show="!commentMinimized"
-          class="editor reply-editor"
-          @submit.prevent="createComment()"
-        >
-          <MarkdownEditor
-            v-model="newComment"
-            :label="t('add_comment', { defaultValue: 'Add a comment' })"
-            :context-key="`comment:${postView.post.id}:new`"
-            emoji-enabled
-            uploads-enabled
-            :upload-disabled="
-              discussion?.site?.site_view?.local_site?.image_upload_disabled ??
-              false
-            "
-          />
-          <LocalizedSelect
-            v-if="commentLanguages.length"
-            :label="t('language', { defaultValue: 'Language' })"
-            :model-value="newCommentLanguage"
-            :options="commentLanguages"
-            @update:model-value="selectNewCommentLanguage"
-          />
+
+        <SpacedVarCard class="post-body">
+          <var-menu
+            v-if="myUser"
+            trigger="click"
+            placement="bottom-end"
+            :offset-y="6"
+            class="post-utilities"
+          >
+            <var-button native-type="button" text size="small">{{
+              t("more", { defaultValue: "More" })
+            }}</var-button>
+            <template #menu>
+              <div class="utility-menu">
+                <NotificationSettings
+                  kind="post"
+                  :id="postView.post.id"
+                  :initial-mode="postView.post_actions?.notifications"
+                />
+                <VoteDetails kind="post" :id="postView.post.id" />
+              </div>
+            </template>
+          </var-menu>
           <var-button
-            native-type="submit"
-            type="primary"
-            :disabled="busy || !newComment.trim() || postUnavailable"
-            >{{ t("reply") }}</var-button
+            v-if="
+              (postView.post.nsfw || postView.community.nsfw) &&
+              !effectiveUserPreferences.show_nsfw &&
+              !showSensitive
+            "
+            type="default"
+            @click="showSensitive = true"
+            >{{
+              t("show_nsfw", { defaultValue: "Show content with warnings" })
+            }}</var-button
           >
-        </form>
-      </div>
-      <SpacedVarCard v-if="!myUser"
-        ><RouterLink to="/login">{{
-          t("login_to_comment", {
-            defaultValue: "Log in to join the discussion",
-          })
-        }}</RouterLink></SpacedVarCard
-      >
-      <CursorPagination
-        :previous="discussion?.comments.prev_page"
-        :next="discussion?.comments.next_page"
-        @change="updateCursor"
-      >
-        <SpacedVarCard
-          v-for="item in visibleComments"
-          :id="`comment-${item.comment.id}`"
-          :key="item.comment.id"
-          class="comment-card"
-          :class="{ focused: item.comment.id === focusCommentId }"
-          :style="{
-            '--depth':
-              commentView === 'tree'
-                ? Math.min(depth(item.comment.path), 7)
-                : 0,
-          }"
-        >
-          <header class="comment-meta">
-            <RouterLink
-              class="creator-avatar-link"
-              :to="objectPath('person', item.creator)"
-              :aria-label="personIdentity(item.creator)"
-            >
-              <UserAvatar
-                :src="item.creator.avatar ?? undefined"
-                :text="item.creator.name.slice(0, 1)"
-                size="small"
-              />
-            </RouterLink>
-            <RouterLink :to="objectPath('person', item.creator)">{{
-              personIdentity(item.creator)
-            }}</RouterLink>
-            <span v-if="effectiveUserPreferences.show_scores">
-              · {{ item.comment.score }}
-              {{ t("points", { defaultValue: "points" }) }}
-            </span>
-            <VoteCounts
-              :upvotes="item.comment.upvotes"
-              :downvotes="item.comment.downvotes"
-              :show-upvotes="
-                effectiveUserPreferences.show_upvotes &&
-                voteEnabled(item.community, myUser, 'comment', true)
-              "
-              :show-downvotes="
-                shouldShowDownvotes(item.creator.id) &&
-                voteEnabled(item.community, myUser, 'comment', false)
-              "
+          <div v-else>
+            <p v-if="postView.post.url">
+              <a
+                :href="postView.post.url"
+                :target="
+                  effectiveUserPreferences.open_links_in_new_tab
+                    ? '_blank'
+                    : '_self'
+                "
+                rel="noopener noreferrer nofollow"
+                >{{ postView.post.url }}</a
+              >
+            </p>
+            <MarkdownContent
+              v-if="postView.post.body"
+              class="markdown"
+              :source="postView.post.body"
+              :sensitive="postView.post.nsfw || postView.community.nsfw"
             />
-            <span v-if="item.comment.distinguished" class="badge">{{
-              t("moderator", { defaultValue: "Moderator" })
-            }}</span>
-            <time :datetime="item.comment.published_at">{{
-              formatDateTime(item.comment.published_at)
-            }}</time>
-            <var-button
-              v-if="hasReplies(item)"
-              type="default"
-              text
-              size="small"
-              :aria-expanded="!collapsedComments.has(item.comment.id)"
-              @click="toggleComment(item.comment.id)"
-              >{{
-                collapsedComments.has(item.comment.id)
-                  ? t("expand", { defaultValue: "Expand replies" })
-                  : t("collapse", { defaultValue: "Collapse replies" })
-              }}</var-button
-            >
-            <var-button
-              v-if="hasMoreReplies(item)"
-              type="default"
-              text
-              size="small"
-              :disabled="loadingReplies.has(item.comment.id)"
-              @click="loadReplies(item)"
-              >{{
-                loadingReplies.has(item.comment.id)
-                  ? t("loading")
-                  : t("load_replies", { defaultValue: "Load replies" })
-              }}</var-button
-            >
-            <RouterLink
-              class="comment-permalink"
-              :to="`/post/${item.comment.post_id}/${item.comment.id}`"
-              >{{ t("permalink", { defaultValue: "Permalink" }) }}</RouterLink
-            >
-          </header>
-          <div
-            v-if="item.comment.deleted || item.comment.removed"
-            class="removed-comment"
-          >
-            {{
-              item.comment.deleted
-                ? t("deleted", { defaultValue: "Comment deleted" })
-                : t("removed", {
-                    defaultValue: "Comment removed by a moderator",
-                  })
-            }}
-          </div>
-          <div
-            v-else-if="isBotCommentCollapsed(item)"
-            class="bot-comment-notice"
-          >
-            <var-button
-              type="default"
-              text
-              @click="revealBotComment(item.comment.id)"
-            >
-              {{ t("show_bot_comment", { defaultValue: "Show bot comment" }) }}
-            </var-button>
-          </div>
-          <MarkdownContent
-            v-else-if="!item.comment.deleted && !item.comment.removed"
-            :id="`comment-replies-${item.comment.id}`"
-            class="markdown comment-content"
-            :source="item.comment.content"
-          />
-          <div class="actions comment-actions" v-if="myUser">
-            <VoteDetails kind="comment" :id="item.comment.id" />
-            <var-button
-              v-if="voteEnabled(item.community, myUser, 'comment', true)"
-              type="default"
-              :disabled="voteDisabled(item)"
-              :aria-pressed="
-                Boolean(
-                  item.comment_actions?.voted_at &&
-                  item.comment_actions.vote_is_upvote === true,
-                )
+            <video
+              v-if="
+                videoSource &&
+                effectiveUserPreferences.show_media &&
+                !adultConsentRequired
               "
-              @click="voteComment(item, true)"
-              >{{ t("upvote", { defaultValue: "Upvote" }) }}</var-button
+              controls
+              :aria-label="postView.post.alt_text || postView.post.name"
+              @loadstart="restoreMediaPreferences"
+              @play="restoreMediaPreferences"
+              @volumechange="saveMediaPreferences"
             >
-            <var-button
-              v-if="voteEnabled(item.community, myUser, 'comment', false)"
-              type="default"
-              :disabled="voteDisabled(item)"
-              :aria-pressed="
-                Boolean(
-                  item.comment_actions?.voted_at &&
-                  item.comment_actions.vote_is_upvote === false,
-                )
+              <source :src="videoSource" />
+            </video>
+            <audio
+              v-else-if="
+                audioSource &&
+                effectiveUserPreferences.show_media &&
+                !adultConsentRequired
               "
-              @click="voteComment(item, false)"
-              >{{ t("downvote", { defaultValue: "Downvote" }) }}</var-button
+              controls
+              :aria-label="postView.post.alt_text || postView.post.name"
+              @loadstart="restoreMediaPreferences"
+              @play="restoreMediaPreferences"
+              @volumechange="saveMediaPreferences"
             >
-            <var-button
-              type="default"
-              :disabled="busy"
-              @click="saveComment(item)"
-              >{{
-                item.comment_actions?.saved_at
+              <source :src="audioSource" />
+            </audio>
+            <iframe
+              v-else-if="
+                iframeSource &&
+                effectiveUserPreferences.show_media &&
+                !adultConsentRequired
+              "
+              :src="iframeSource"
+              :title="t('video_embed', { defaultValue: 'Embedded video' })"
+              sandbox="allow-same-origin allow-scripts"
+              allowfullscreen
+              referrerpolicy="strict-origin-when-cross-origin"
+            />
+            <VarletImage
+              v-if="
+                postView.post.thumbnail_url &&
+                effectiveUserPreferences.show_media
+              "
+              class="post-image"
+              :src="postView.post.thumbnail_url"
+              :preview-src="postView.post.url"
+              :alt="postView.post.alt_text || postView.post.name"
+              :sensitive="postView.post.nsfw || postView.community.nsfw"
+            />
+          </div>
+          <div class="actions">
+            <template v-if="myUser">
+              <var-button
+                type="default"
+                :disabled="busy"
+                @click="
+                  openPostComposer(router, { crossPostId: postView.post.id })
+                "
+              >
+                {{ t("cross_post", { defaultValue: "Cross-post" }) }}
+              </var-button>
+              <var-button
+                v-if="voteEnabled(postView.community, myUser, 'post', true)"
+                type="default"
+                :disabled="voteDisabled(postView)"
+                :aria-pressed="
+                  Boolean(
+                    postView.post_actions?.voted_at &&
+                    postView.post_actions.vote_is_upvote === true,
+                  )
+                "
+                @click="votePost(true)"
+                >{{ t("upvote", { defaultValue: "Upvote" }) }}</var-button
+              >
+              <var-button
+                v-if="voteEnabled(postView.community, myUser, 'post', false)"
+                type="default"
+                :disabled="voteDisabled(postView)"
+                :aria-pressed="
+                  Boolean(
+                    postView.post_actions?.voted_at &&
+                    postView.post_actions.vote_is_upvote === false,
+                  )
+                "
+                @click="votePost(false)"
+                >{{ t("downvote", { defaultValue: "Downvote" }) }}</var-button
+              >
+              <var-button type="default" :disabled="busy" @click="savePost">{{
+                postView.post_actions?.saved_at
                   ? t("unsave", { defaultValue: "Unsave" })
                   : t("save", { defaultValue: "Save" })
-              }}</var-button
-            >
-            <var-button
-              type="default"
-              :disabled="!canReplyTo(item)"
-              @click="
-                replyTo =
-                  replyTo === item.comment.id ? undefined : item.comment.id
-              "
-              >{{ t("reply") }}</var-button
-            >
-            <var-button
-              v-if="item.creator.id === myUser.local_user_view.person.id"
-              type="default"
-              @click="startEditComment(item)"
-              >{{ t("edit") }}</var-button
-            >
-            <var-button
-              v-if="item.creator.id === myUser.local_user_view.person.id"
-              type="danger"
-              :disabled="busy"
-              @click="deleteComment(item)"
-              >{{ t("delete") }}</var-button
-            >
-            <var-button
-              type="default"
-              @click="
-                reportTarget =
-                  reportTarget === `comment-${item.comment.id}`
-                    ? ''
-                    : `comment-${item.comment.id}`
-              "
-              >{{ t("report") }}</var-button
-            >
+              }}</var-button>
+              <var-button
+                type="default"
+                :disabled="busy"
+                @click="
+                  postView.post_actions?.hidden_at
+                    ? hidePost(false)
+                    : hidePost(true)
+                "
+                >{{
+                  postView.post_actions?.hidden_at
+                    ? t("unhide", { defaultValue: "Unhide" })
+                    : t("hide", { defaultValue: "Hide" })
+                }}</var-button
+              >
+              <var-button
+                v-if="isPostOwner || postView.can_mod"
+                type="default"
+                @click="editingPost = !editingPost"
+                >{{
+                  t(isPostOwner ? "edit" : "edit_as_mod", {
+                    defaultValue: "Edit",
+                  })
+                }}</var-button
+              >
+              <var-button
+                v-if="isPostOwner"
+                type="danger"
+                :disabled="busy"
+                @click="deletePost"
+                >{{ t("delete") }}</var-button
+              >
+              <var-button
+                type="default"
+                @click="reportTarget = reportTarget ? '' : 'post'"
+                >{{ t("report") }}</var-button
+              >
+            </template>
+            <RouterLink v-else to="/login">{{
+              t("login", { defaultValue: "Log in" })
+            }}</RouterLink>
           </div>
           <var-menu
-            v-if="item.can_mod"
-            class="comment-moderation-menu"
+            v-if="postView.can_mod"
+            class="post-moderation-menu"
             trigger="click"
             placement="bottom-start"
             :offset-y="6"
@@ -730,8 +256,7 @@
             }}</var-button>
             <template #menu>
               <section
-                class="moderation-actions comment-moderation"
-                :data-comment-id="item.comment.id"
+                class="moderation-actions post-moderation"
                 :aria-label="t('moderation', { defaultValue: 'Moderation' })"
               >
                 <label class="field"
@@ -741,52 +266,63 @@
                 <var-button
                   type="default"
                   :disabled="busy"
-                  @click="moderateComment(item, 'lock')"
+                  @click="moderatePost('lock')"
                   >{{
-                    item.comment.locked
+                    postView.post.locked
                       ? t("unlock", { defaultValue: "Unlock" })
                       : t("lock", { defaultValue: "Lock" })
                   }}
-                  {{ t("comment") }}</var-button
+                  {{ t("post") }}</var-button
                 >
                 <var-button
                   type="default"
                   :disabled="busy"
-                  @click="moderateComment(item, 'remove')"
+                  @click="moderatePost('remove')"
                   >{{
-                    item.comment.removed
+                    postView.post.removed
                       ? t("restore", { defaultValue: "Restore" })
                       : t("remove")
                   }}
-                  {{ t("comment") }}</var-button
+                  {{ t("post") }}</var-button
                 >
                 <var-button
                   type="default"
                   :disabled="busy"
-                  @click="moderateComment(item, 'distinguish')"
+                  @click="moderatePost('feature-community')"
                   >{{
-                    item.comment.distinguished
-                      ? t("undistinguish", {
-                          defaultValue: "Remove moderator mark",
-                        })
-                      : t("distinguish", { defaultValue: "Distinguish" })
-                  }}</var-button
+                    postView.post.featured_community
+                      ? t("unfeature", { defaultValue: "Unpin" })
+                      : t("feature", { defaultValue: "Pin" })
+                  }}
+                  {{ t("community") }}</var-button
+                >
+                <var-button
+                  v-if="myUser?.local_user_view.local_user?.admin"
+                  type="default"
+                  :disabled="busy"
+                  @click="moderatePost('feature-local')"
+                  >{{
+                    postView.post.featured_local
+                      ? t("unfeature", { defaultValue: "Unpin" })
+                      : t("feature", { defaultValue: "Pin" })
+                  }}
+                  {{ t("site", { defaultValue: "site" }) }}</var-button
                 >
                 <var-button
                   type="default"
                   :disabled="busy || !moderationReason.trim()"
-                  @click="warnCommentCreator(item)"
+                  @click="warnPostCreator"
                   >{{
                     t("warn_user", { defaultValue: "Warn author" })
                   }}</var-button
                 >
                 <var-button
-                  v-if="!item.creator_is_moderator"
+                  v-if="!postView.creator_is_moderator"
                   type="default"
                   :disabled="busy"
-                  @click="banCommentCreator(item)"
+                  @click="banPostCreator"
                   >{{
-                    item.creator_banned_from_community
+                    postView.creator_banned_from_community
                       ? t("unban_from_community", {
                           defaultValue: "Unban from community",
                         })
@@ -799,23 +335,26 @@
                   v-if="myUser?.local_user_view.local_user?.admin"
                   type="danger"
                   :disabled="busy || !moderationReason.trim()"
-                  @click="purgeComment(item)"
+                  @click="purgePost"
                   >{{
-                    t("purge_comment", { defaultValue: "Purge comment" })
+                    t("purge_post", { defaultValue: "Purge post" })
                   }}</var-button
                 >
                 <var-button
                   v-if="
                     myUser?.local_user_view.local_user?.admin &&
-                    !item.creator_is_admin
+                    !postView.creator_is_admin
                   "
                   type="default"
                   :disabled="busy"
                   @click="
-                    banPersonFromSite(item.creator.id, item.creator_banned)
+                    banPersonFromSite(
+                      postView.creator.id,
+                      postView.creator_banned,
+                    )
                   "
                   >{{
-                    item.creator_banned
+                    postView.creator_banned
                       ? t("unban_from_site", {
                           defaultValue: "Unban from site",
                         })
@@ -825,97 +364,68 @@
               </section>
             </template>
           </var-menu>
-          <Teleport to="body">
-            <div
-              v-if="replyTo === item.comment.id"
-              class="comment-dock"
-              :class="{ minimized: replyMinimized }"
-            >
-              <header class="comment-dock-header">
-                <strong
-                  >{{ t("reply") }} · {{ personIdentity(item.creator) }}</strong
-                >
-                <div>
-                  <var-button
-                    text
-                    size="small"
-                    :aria-label="
-                      replyMinimized
-                        ? t('expand')
-                        : t('minimize', { defaultValue: 'Minimize' })
-                    "
-                    @click="replyMinimized = !replyMinimized"
-                    ><var-icon
-                      :name="
-                        replyMinimized ? 'chevron-up' : 'minus'
-                      " /></var-button
-                  ><var-button
-                    text
-                    size="small"
-                    :aria-label="t('close')"
-                    :disabled="busy"
-                    @click="replyTo = undefined"
-                    ><var-icon name="window-close"
-                  /></var-button>
-                </div>
-              </header>
-              <form
-                v-show="!replyMinimized"
-                class="editor"
-                @submit.prevent="createComment(item.comment.id)"
-              >
-                <MarkdownEditor
-                  v-model="replyText"
-                  :label="t('reply')"
-                  :context-key="`comment:${postView.post.id}:reply:${item.comment.id}`"
-                  emoji-enabled
-                  uploads-enabled
-                  :upload-disabled="
-                    discussion?.site?.site_view?.local_site
-                      ?.image_upload_disabled ?? false
-                  "
-                />
-                <var-button
-                  native-type="submit"
-                  type="primary"
-                  :disabled="busy || !replyText.trim() || !canReplyTo(item)"
-                  >{{ t("submit") }}</var-button
-                >
-              </form>
-            </div>
-          </Teleport>
           <form
-            v-if="editingComment === item.comment.id"
+            v-if="editingPost"
             class="editor"
-            @submit.prevent="saveCommentEdit(item)"
+            @submit.prevent="savePostEdit"
           >
-            <MarkdownEditor
-              :key="`comment-edit:${item.comment.id}`"
-              v-model="editedComment"
-              :label="t('edit_comment', { defaultValue: 'Edit comment' })"
-              :context-key="`comment:${item.comment.id}:edit`"
-              emoji-enabled
-              uploads-enabled
-              :upload-disabled="
-                discussion?.site?.site_view?.local_site
-                  ?.image_upload_disabled ?? false
-              "
-            />
+            <template v-if="isPostOwner">
+              <LocalizedTextField v-model="postName" label-key="title" />
+              <LocalizedTextField v-model="postUrl" label-key="url" />
+              <MarkdownEditor
+                :key="`post-edit:${postView.post.id}`"
+                v-model="postBody"
+                :label="t('body', { defaultValue: 'Body' })"
+                :context-key="`post:${postView.post.id}:edit`"
+                emoji-enabled
+                uploads-enabled
+                :upload-disabled="
+                  discussion?.site?.site_view?.local_site
+                    ?.image_upload_disabled ?? false
+                "
+              />
+              <LocalizedTextField v-model="postAltText" label-key="alt_text" />
+              <LocalizedTextField
+                v-model="postThumbnail"
+                label-key="custom_thumbnail_url"
+              />
+              <LocalizedSelect
+                v-if="siteLanguages.length"
+                :label="t('language', { defaultValue: 'Language' })"
+                :model-value="postLanguageId"
+                :options="siteLanguages"
+                @update:model-value="selectPostLanguage"
+              />
+              <label class="field"
+                >{{
+                  t("scheduled_publish_time", {
+                    defaultValue: "Schedule publication",
+                  })
+                }}<var-input
+                  v-model="postScheduledAt"
+                  placeholder="YYYY-MM-DDTHH:mm"
+              /></label>
+            </template>
+            <label class="field">
+              <var-checkbox v-model="postNsfw" />
+              {{ t("nsfw", { defaultValue: "Content warning" }) }}
+            </label>
             <LocalizedSelect
-              v-if="commentLanguages.length"
-              :label="t('language', { defaultValue: 'Language' })"
-              :model-value="editedCommentLanguage"
-              :options="commentLanguages"
-              @update:model-value="selectEditedCommentLanguage"
+              v-if="availablePostTags.length"
+              :label="t('tags', { defaultValue: 'Tags' })"
+              :model-value="postTags"
+              :options="availablePostTags"
+              multiple
+              @update:model-value="selectPostTags"
             />
             <var-button native-type="submit" type="primary" :disabled="busy">{{
               t("save")
             }}</var-button>
           </form>
           <form
-            v-if="reportTarget === `comment-${item.comment.id}`"
+            v-if="reportTarget === 'post'"
             class="editor"
-            @submit.prevent="reportComment(item)"
+            @submit.prevent="reportPost"
           >
             <label
               >{{ t("reason", { defaultValue: "Reason" })
@@ -926,14 +436,574 @@
             }}</var-button>
           </form>
         </SpacedVarCard>
-        <SpacedVarCard v-if="!comments.length"
-          ><p>
-            {{ t("no_comments", { defaultValue: "No comments yet." }) }}
-          </p></SpacedVarCard
+
+        <SpacedVarCard
+          v-for="crossPost in discussion?.post.cross_posts ?? []"
+          :key="crossPost.post.id"
+          class="cross-post"
         >
-      </CursorPagination>
-    </section>
-    <p v-if="error" role="alert" class="error-banner">{{ error }}</p>
+          <template #title>{{
+            t("cross_post", { defaultValue: "Also posted to" })
+          }}</template>
+          <RouterLink :to="`/post/${crossPost.post.id}`">{{
+            crossPost.post.name
+          }}</RouterLink>
+          <span>
+            ·
+            <RouterLink :to="objectPath('community', crossPost.community)">{{
+              crossPost.community.title
+            }}</RouterLink></span
+          >
+        </SpacedVarCard>
+
+        <section class="comment-section" aria-labelledby="comments-title">
+          <header class="comment-heading">
+            <h2 id="comments-title">
+              {{ t("comments") }} ({{ comments.length }})
+            </h2>
+            <LocalizedSelect
+              :label="t('view', { defaultValue: 'View' })"
+              :model-value="commentView"
+              :options="commentViews"
+              @update:model-value="setCommentView"
+            />
+            <LocalizedSelect
+              :label="t('sort')"
+              :model-value="value('sort', 'old')"
+              :options="sortOptions"
+              @update:model-value="setSort"
+            />
+          </header>
+          <var-button
+            v-if="myUser"
+            type="primary"
+            :disabled="postUnavailable"
+            @click="
+              commentOpen = true;
+              commentMinimized = false;
+            "
+            >{{ t("add_comment") }}</var-button
+          >
+          <div
+            v-if="myUser"
+            v-show="commentOpen"
+            class="comment-dock"
+            :class="{ minimized: commentMinimized }"
+          >
+            <header class="comment-dock-header">
+              <strong>{{ t("add_comment") }}</strong>
+              <div>
+                <var-button
+                  text
+                  size="small"
+                  :aria-label="
+                    commentMinimized
+                      ? t('expand')
+                      : t('minimize', { defaultValue: 'Minimize' })
+                  "
+                  @click="commentMinimized = !commentMinimized"
+                  ><var-icon
+                    :name="
+                      commentMinimized ? 'chevron-up' : 'minus'
+                    " /></var-button
+                ><var-button
+                  text
+                  size="small"
+                  :aria-label="t('close')"
+                  :disabled="busy"
+                  @click="commentOpen = false"
+                  ><var-icon name="window-close"
+                /></var-button>
+              </div>
+            </header>
+            <form
+              v-show="!commentMinimized"
+              class="editor reply-editor"
+              @submit.prevent="createComment()"
+            >
+              <MarkdownEditor
+                v-model="newComment"
+                :label="t('add_comment', { defaultValue: 'Add a comment' })"
+                :context-key="`comment:${postView.post.id}:new`"
+                emoji-enabled
+                uploads-enabled
+                :upload-disabled="
+                  discussion?.site?.site_view?.local_site
+                    ?.image_upload_disabled ?? false
+                "
+              />
+              <LocalizedSelect
+                v-if="commentLanguages.length"
+                :label="t('language', { defaultValue: 'Language' })"
+                :model-value="newCommentLanguage"
+                :options="commentLanguages"
+                @update:model-value="selectNewCommentLanguage"
+              />
+              <var-button
+                native-type="submit"
+                type="primary"
+                :disabled="busy || !newComment.trim() || postUnavailable"
+                >{{ t("reply") }}</var-button
+              >
+            </form>
+          </div>
+          <SpacedVarCard v-if="!myUser"
+            ><RouterLink to="/login">{{
+              t("login_to_comment", {
+                defaultValue: "Log in to join the discussion",
+              })
+            }}</RouterLink></SpacedVarCard
+          >
+          <CursorPagination
+            :previous="discussion?.comments.prev_page"
+            :next="discussion?.comments.next_page"
+            @change="updateCursor"
+          >
+            <article
+              v-for="item in visibleComments"
+              :id="`comment-${item.comment.id}`"
+              :key="item.comment.id"
+              class="comment-row"
+              :class="{ focused: item.comment.id === focusCommentId }"
+              :style="{
+                '--depth':
+                  commentView === 'tree'
+                    ? Math.min(depth(item.comment.path), 3)
+                    : 0,
+              }"
+            >
+              <header class="comment-meta">
+                <RouterLink
+                  class="creator-avatar-link"
+                  :to="objectPath('person', item.creator)"
+                  :aria-label="personIdentity(item.creator)"
+                >
+                  <UserAvatar
+                    :src="item.creator.avatar ?? undefined"
+                    :text="item.creator.name.slice(0, 1)"
+                    size="small"
+                  />
+                </RouterLink>
+                <RouterLink :to="objectPath('person', item.creator)">{{
+                  personIdentity(item.creator)
+                }}</RouterLink>
+                <span v-if="effectiveUserPreferences.show_scores">
+                  · {{ item.comment.score }}
+                  {{ t("points", { defaultValue: "points" }) }}
+                </span>
+                <VoteCounts
+                  :upvotes="item.comment.upvotes"
+                  :downvotes="item.comment.downvotes"
+                  :show-upvotes="
+                    effectiveUserPreferences.show_upvotes &&
+                    voteEnabled(item.community, myUser, 'comment', true)
+                  "
+                  :show-downvotes="
+                    shouldShowDownvotes(item.creator.id) &&
+                    voteEnabled(item.community, myUser, 'comment', false)
+                  "
+                />
+                <span v-if="item.comment.distinguished" class="badge">{{
+                  t("moderator", { defaultValue: "Moderator" })
+                }}</span>
+                <time :datetime="item.comment.published_at">{{
+                  formatDateTime(item.comment.published_at)
+                }}</time>
+                <var-button
+                  v-if="hasReplies(item)"
+                  type="default"
+                  text
+                  size="small"
+                  :aria-expanded="!collapsedComments.has(item.comment.id)"
+                  @click="toggleComment(item.comment.id)"
+                  >{{
+                    collapsedComments.has(item.comment.id)
+                      ? t("expand", { defaultValue: "Expand replies" })
+                      : t("collapse", { defaultValue: "Collapse replies" })
+                  }}</var-button
+                >
+                <var-button
+                  v-if="hasMoreReplies(item)"
+                  type="default"
+                  text
+                  size="small"
+                  :disabled="loadingReplies.has(item.comment.id)"
+                  @click="loadReplies(item)"
+                  >{{
+                    loadingReplies.has(item.comment.id)
+                      ? t("loading")
+                      : t("load_replies", { defaultValue: "Load replies" })
+                  }}</var-button
+                >
+                <RouterLink
+                  class="comment-permalink"
+                  :to="`/post/${item.comment.post_id}/${item.comment.id}`"
+                  >{{
+                    t("permalink", { defaultValue: "Permalink" })
+                  }}</RouterLink
+                >
+              </header>
+              <div
+                v-if="item.comment.deleted || item.comment.removed"
+                class="removed-comment"
+              >
+                {{
+                  item.comment.deleted
+                    ? t("deleted", { defaultValue: "Comment deleted" })
+                    : t("removed", {
+                        defaultValue: "Comment removed by a moderator",
+                      })
+                }}
+              </div>
+              <div
+                v-else-if="isBotCommentCollapsed(item)"
+                class="bot-comment-notice"
+              >
+                <var-button
+                  type="default"
+                  text
+                  @click="revealBotComment(item.comment.id)"
+                >
+                  {{
+                    t("show_bot_comment", { defaultValue: "Show bot comment" })
+                  }}
+                </var-button>
+              </div>
+              <MarkdownContent
+                v-else-if="!item.comment.deleted && !item.comment.removed"
+                :id="`comment-replies-${item.comment.id}`"
+                class="markdown comment-content"
+                :source="item.comment.content"
+              />
+              <div class="actions comment-actions" v-if="myUser">
+                <VoteDetails kind="comment" :id="item.comment.id" />
+                <var-button
+                  v-if="voteEnabled(item.community, myUser, 'comment', true)"
+                  type="default"
+                  :disabled="voteDisabled(item)"
+                  :aria-pressed="
+                    Boolean(
+                      item.comment_actions?.voted_at &&
+                      item.comment_actions.vote_is_upvote === true,
+                    )
+                  "
+                  @click="voteComment(item, true)"
+                  >{{ t("upvote", { defaultValue: "Upvote" }) }}</var-button
+                >
+                <var-button
+                  v-if="voteEnabled(item.community, myUser, 'comment', false)"
+                  type="default"
+                  :disabled="voteDisabled(item)"
+                  :aria-pressed="
+                    Boolean(
+                      item.comment_actions?.voted_at &&
+                      item.comment_actions.vote_is_upvote === false,
+                    )
+                  "
+                  @click="voteComment(item, false)"
+                  >{{ t("downvote", { defaultValue: "Downvote" }) }}</var-button
+                >
+                <var-button
+                  type="default"
+                  :disabled="busy"
+                  @click="saveComment(item)"
+                  >{{
+                    item.comment_actions?.saved_at
+                      ? t("unsave", { defaultValue: "Unsave" })
+                      : t("save", { defaultValue: "Save" })
+                  }}</var-button
+                >
+                <var-button
+                  type="default"
+                  :disabled="!canReplyTo(item)"
+                  @click="
+                    replyTo =
+                      replyTo === item.comment.id ? undefined : item.comment.id
+                  "
+                  >{{ t("reply") }}</var-button
+                >
+                <var-button
+                  v-if="item.creator.id === myUser.local_user_view.person.id"
+                  type="default"
+                  @click="startEditComment(item)"
+                  >{{ t("edit") }}</var-button
+                >
+                <var-button
+                  v-if="item.creator.id === myUser.local_user_view.person.id"
+                  type="danger"
+                  :disabled="busy"
+                  @click="deleteComment(item)"
+                  >{{ t("delete") }}</var-button
+                >
+                <var-button
+                  type="default"
+                  @click="
+                    reportTarget =
+                      reportTarget === `comment-${item.comment.id}`
+                        ? ''
+                        : `comment-${item.comment.id}`
+                  "
+                  >{{ t("report") }}</var-button
+                >
+              </div>
+              <var-menu
+                v-if="item.can_mod"
+                class="comment-moderation-menu"
+                trigger="click"
+                placement="bottom-start"
+                :offset-y="6"
+              >
+                <var-button native-type="button" text size="small">{{
+                  t("moderation", { defaultValue: "Moderation" })
+                }}</var-button>
+                <template #menu>
+                  <section
+                    class="moderation-actions comment-moderation"
+                    :data-comment-id="item.comment.id"
+                    :aria-label="
+                      t('moderation', { defaultValue: 'Moderation' })
+                    "
+                  >
+                    <label class="field"
+                      >{{ t("reason", { defaultValue: "Reason" })
+                      }}<var-input v-model="moderationReason"
+                    /></label>
+                    <var-button
+                      type="default"
+                      :disabled="busy"
+                      @click="moderateComment(item, 'lock')"
+                      >{{
+                        item.comment.locked
+                          ? t("unlock", { defaultValue: "Unlock" })
+                          : t("lock", { defaultValue: "Lock" })
+                      }}
+                      {{ t("comment") }}</var-button
+                    >
+                    <var-button
+                      type="default"
+                      :disabled="busy"
+                      @click="moderateComment(item, 'remove')"
+                      >{{
+                        item.comment.removed
+                          ? t("restore", { defaultValue: "Restore" })
+                          : t("remove")
+                      }}
+                      {{ t("comment") }}</var-button
+                    >
+                    <var-button
+                      type="default"
+                      :disabled="busy"
+                      @click="moderateComment(item, 'distinguish')"
+                      >{{
+                        item.comment.distinguished
+                          ? t("undistinguish", {
+                              defaultValue: "Remove moderator mark",
+                            })
+                          : t("distinguish", { defaultValue: "Distinguish" })
+                      }}</var-button
+                    >
+                    <var-button
+                      type="default"
+                      :disabled="busy || !moderationReason.trim()"
+                      @click="warnCommentCreator(item)"
+                      >{{
+                        t("warn_user", { defaultValue: "Warn author" })
+                      }}</var-button
+                    >
+                    <var-button
+                      v-if="!item.creator_is_moderator"
+                      type="default"
+                      :disabled="busy"
+                      @click="banCommentCreator(item)"
+                      >{{
+                        item.creator_banned_from_community
+                          ? t("unban_from_community", {
+                              defaultValue: "Unban from community",
+                            })
+                          : t("ban_from_community", {
+                              defaultValue: "Ban from community",
+                            })
+                      }}</var-button
+                    >
+                    <var-button
+                      v-if="myUser?.local_user_view.local_user?.admin"
+                      type="danger"
+                      :disabled="busy || !moderationReason.trim()"
+                      @click="purgeComment(item)"
+                      >{{
+                        t("purge_comment", { defaultValue: "Purge comment" })
+                      }}</var-button
+                    >
+                    <var-button
+                      v-if="
+                        myUser?.local_user_view.local_user?.admin &&
+                        !item.creator_is_admin
+                      "
+                      type="default"
+                      :disabled="busy"
+                      @click="
+                        banPersonFromSite(item.creator.id, item.creator_banned)
+                      "
+                      >{{
+                        item.creator_banned
+                          ? t("unban_from_site", {
+                              defaultValue: "Unban from site",
+                            })
+                          : t("ban_from_site", {
+                              defaultValue: "Ban from site",
+                            })
+                      }}</var-button
+                    >
+                  </section>
+                </template>
+              </var-menu>
+              <Teleport to="body">
+                <div
+                  v-if="replyTo === item.comment.id"
+                  class="comment-dock"
+                  :class="{ minimized: replyMinimized }"
+                >
+                  <header class="comment-dock-header">
+                    <strong
+                      >{{ t("reply") }} ·
+                      {{ personIdentity(item.creator) }}</strong
+                    >
+                    <div>
+                      <var-button
+                        text
+                        size="small"
+                        :aria-label="
+                          replyMinimized
+                            ? t('expand')
+                            : t('minimize', { defaultValue: 'Minimize' })
+                        "
+                        @click="replyMinimized = !replyMinimized"
+                        ><var-icon
+                          :name="
+                            replyMinimized ? 'chevron-up' : 'minus'
+                          " /></var-button
+                      ><var-button
+                        text
+                        size="small"
+                        :aria-label="t('close')"
+                        :disabled="busy"
+                        @click="replyTo = undefined"
+                        ><var-icon name="window-close"
+                      /></var-button>
+                    </div>
+                  </header>
+                  <form
+                    v-show="!replyMinimized"
+                    class="editor"
+                    @submit.prevent="createComment(item.comment.id)"
+                  >
+                    <MarkdownEditor
+                      v-model="replyText"
+                      :label="t('reply')"
+                      :context-key="`comment:${postView.post.id}:reply:${item.comment.id}`"
+                      emoji-enabled
+                      uploads-enabled
+                      :upload-disabled="
+                        discussion?.site?.site_view?.local_site
+                          ?.image_upload_disabled ?? false
+                      "
+                    />
+                    <var-button
+                      native-type="submit"
+                      type="primary"
+                      :disabled="busy || !replyText.trim() || !canReplyTo(item)"
+                      >{{ t("submit") }}</var-button
+                    >
+                  </form>
+                </div>
+              </Teleport>
+              <form
+                v-if="editingComment === item.comment.id"
+                class="editor"
+                @submit.prevent="saveCommentEdit(item)"
+              >
+                <MarkdownEditor
+                  :key="`comment-edit:${item.comment.id}`"
+                  v-model="editedComment"
+                  :label="t('edit_comment', { defaultValue: 'Edit comment' })"
+                  :context-key="`comment:${item.comment.id}:edit`"
+                  emoji-enabled
+                  uploads-enabled
+                  :upload-disabled="
+                    discussion?.site?.site_view?.local_site
+                      ?.image_upload_disabled ?? false
+                  "
+                />
+                <LocalizedSelect
+                  v-if="commentLanguages.length"
+                  :label="t('language', { defaultValue: 'Language' })"
+                  :model-value="editedCommentLanguage"
+                  :options="commentLanguages"
+                  @update:model-value="selectEditedCommentLanguage"
+                />
+                <var-button
+                  native-type="submit"
+                  type="primary"
+                  :disabled="busy"
+                  >{{ t("save") }}</var-button
+                >
+              </form>
+              <form
+                v-if="reportTarget === `comment-${item.comment.id}`"
+                class="editor"
+                @submit.prevent="reportComment(item)"
+              >
+                <label
+                  >{{ t("reason", { defaultValue: "Reason" })
+                  }}<var-input v-model="reportReason" textarea
+                /></label>
+                <var-button
+                  native-type="submit"
+                  type="primary"
+                  :disabled="busy"
+                  >{{ t("submit") }}</var-button
+                >
+              </form>
+            </article>
+            <SpacedVarCard v-if="!comments.length"
+              ><p>
+                {{ t("no_comments", { defaultValue: "No comments yet." }) }}
+              </p></SpacedVarCard
+            >
+          </CursorPagination>
+        </section>
+        <p v-if="error" role="alert" class="error-banner">{{ error }}</p>
+      </div>
+      <template #rail>
+        <ContextRail :label="t('about', { defaultValue: 'About' })">
+          <SpacedVarCard v-if="postView">
+            <template #title>
+              <RouterLink :to="objectPath('community', postView.community)">{{
+                postView.community.title
+              }}</RouterLink>
+            </template>
+            <p v-if="postView.community.summary">
+              {{ postView.community.summary }}
+            </p>
+            <p class="rail-meta">
+              {{ postView.community.subscribers }}
+              {{ t("subscribers", { defaultValue: "subscribers" }) }}
+            </p>
+            <p class="rail-meta">
+              {{ postView.community.posts }} {{ t("posts") }}
+            </p>
+          </SpacedVarCard>
+          <SpacedVarCard v-if="postView">
+            <template #title>{{
+              t("author", { defaultValue: "Author" })
+            }}</template>
+            <RouterLink :to="objectPath('person', postView.creator)">{{
+              personIdentity(postView.creator)
+            }}</RouterLink>
+          </SpacedVarCard>
+        </ContextRail>
+      </template>
+    </SocialLayout>
   </section>
   <SpacedVarCard v-else
     ><h1>
@@ -958,6 +1028,8 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
+import ContextRail from "../components/layout/ContextRail.vue";
+import SocialLayout from "../components/layout/SocialLayout.vue";
 import MarkdownEditor from "../components/MarkdownEditor.vue";
 import NotificationSettings from "../components/NotificationSettings.vue";
 import VoteDetails from "../components/VoteDetails.vue";
@@ -1773,7 +1845,7 @@ async function reload() {
 <style scoped>
 .comment-dock {
   position: fixed;
-  z-index: 20;
+  z-index: var(--z-reply-dock, 60);
   bottom: 0;
   right: 2rem;
   width: min(58rem, calc(100vw - 4rem));
@@ -1782,7 +1854,7 @@ async function reload() {
   flex-direction: column;
   background: var(--surface-card);
   border: 1px solid var(--color-outline-variant, #ddd);
-  border-radius: 0.9rem 0.9rem 0 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   box-shadow: 0 -8px 32px #0003;
 }
 .comment-dock.minimized {
@@ -1813,8 +1885,10 @@ async function reload() {
   }
 }
 
-.discussion {
-  display: grid;
+.discussion-page {
+  width: 100%;
+}
+.discussion-main {
   gap: var(--space-4);
 }
 .post-heading {
@@ -1934,23 +2008,24 @@ async function reload() {
 .comment-heading h2 {
   margin: 0;
 }
-.comment-card {
-  margin-inline-start: min(calc(var(--depth) * 1rem), 7rem);
+.comment-row {
+  margin-inline-start: min(calc(var(--depth) * 1rem), 3rem);
   border-inline-start: 2px solid var(--color-outline-variant);
-  --card-padding: var(--space-4);
-  --card-border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  --card-content-padding: 0;
-  --card-content-margin: 0;
+  padding: var(--space-3) 0 var(--space-3) var(--space-3);
 }
-.comment-card :deep(.var-card__content) {
+.comment-row:hover {
+  background: var(--surface-hover);
+}
+.comment-row :deep(.var-card__content) {
   line-height: 1.6;
 }
 .comment-actions {
   margin-top: 0.5rem;
   gap: 0.25rem;
 }
-.comment-card.focused {
+.comment-row.focused {
   outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 .comment-meta {
   display: flex;
@@ -1968,8 +2043,12 @@ async function reload() {
   color: var(--color-danger);
 }
 @media (max-width: 40rem) {
-  .comment-card {
+  .comment-row {
     margin-inline-start: min(calc(var(--depth) * 0.35rem), 2rem);
   }
+}
+.rail-meta {
+  margin: var(--space-2) 0 0;
+  color: var(--text-secondary);
 }
 </style>
