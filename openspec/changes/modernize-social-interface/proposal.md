@@ -9,9 +9,10 @@ The Vue client now has a consistent MD2 token layer, but the application shell s
 - Replace the full-width application frame with a desktop three-column shell: persistent navigation, a bounded feed column, and a contextual rail.
 - Use a 224px navigation column at 80rem and wider. Collapse navigation to a 72px icon rail at 48rem and wider but below 80rem. Hide the contextual rail below 75rem.
 - Keep the 640px feed column as the default reading width. Use 672px for post discussions. Use a 288px contextual rail.
-- Use a top app bar and a modal drawer on mobile, with no persistent bottom navigation. Move contextual rail content below the page header as collapsible sections.
+- Use a top app bar and a modal drawer on mobile, with no persistent bottom navigation. The drawer opens with a top-left toggle button and a user information card at the top. Move contextual rail content below the page header as collapsible sections.
 - Keep the MD2 visual system: 4px content-card radius, MD2 elevation 1 for cards, 4px button radius, 8px dialog radius, pill-shaped chips and avatars, device default font stack, and the existing light and dark palettes.
-- Rebuild the top bar around the site brand, search, notifications, and the current account. Move language, theme, and logout controls into the drawer or account menu.
+- Rebuild the top bar around the site brand, search, notifications, and the current account. Attach the full account menu to the top-right avatar, including profile, notifications, invitations, settings, theme, language, and logout.
+- Keep the left navigation, icon rail, and drawer focused on destinations. The drawer user card shows identity and quick links without duplicating the full account menu.
 - Reduce each feed page header to a compact title block. Keep one create-post action in the top app bar and add no inline compose prompt.
 - Replace the four-column feed filter panel with a sticky feed toolbar. The toolbar provides listing scope, post or comment type, sort, view mode, time range, and advanced visibility toggles. It keeps the existing query parameters and URL behavior.
 - Restructure feed posts around an author row, title, summary, media, compact action row, and overflow menu. All existing actions remain reachable.

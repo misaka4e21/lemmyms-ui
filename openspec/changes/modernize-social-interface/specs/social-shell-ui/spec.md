@@ -26,7 +26,7 @@ At viewports 80rem and wider the application SHALL show three persistent regions
 - **THEN** the contextual rail is absent and the feed keeps a bounded content column
 
 ### Requirement: Navigation collapses to an icon rail
-At 48rem and wider but below 80rem the primary navigation SHALL appear as a 72px icon rail. Each destination SHALL keep its accessible name, active state, permission gating, and keyboard order. The drawer SHALL replace the icon rail below 48rem.
+At 48rem and wider but below 80rem the primary navigation SHALL appear as a 72px icon rail. Each destination SHALL keep its accessible name, active state, permission gating, and keyboard order. The drawer SHALL replace the icon rail below 48rem. Account controls SHALL remain on the top app bar avatar and SHALL NOT be rendered inside the icon rail.
 
 #### Scenario: Use the icon rail at tablet width
 - **WHEN** a signed-in user opens the application at 1024px
@@ -40,12 +40,28 @@ At 48rem and wider but below 80rem the primary navigation SHALL appear as a 72px
 - **WHEN** a keyboard user tabs through the icon rail and activates a destination
 - **THEN** focus stays visible and the matching route opens
 
+#### Scenario: Account controls stay in the top bar
+- **WHEN** a user opens the icon rail
+- **THEN** the rail shows destinations only and the account menu remains on the top-bar avatar
+
 ### Requirement: Mobile navigation uses a modal drawer
-Below 48rem the application SHALL expose navigation through a modal drawer opened from the top app bar. The drawer SHALL trap focus, close on Escape or scrim activation, and return focus to the menu button. The shell SHALL NOT render a persistent bottom navigation bar.
+Below 48rem the application SHALL expose navigation through a modal drawer opened from the top app bar. The drawer SHALL show a header with a top-left toggle button and a user information card. The toggle button SHALL close the drawer and return focus to the top app bar menu button. The drawer SHALL trap focus, close on Escape, scrim activation, or the header toggle, and SHALL NOT render the full account menu. The shell SHALL NOT render a persistent bottom navigation bar.
 
 #### Scenario: Open the mobile drawer
 - **WHEN** a mobile user activates the menu button
-- **THEN** a modal drawer shows every available navigation destination and moves focus into the drawer
+- **THEN** a modal drawer shows the top-left toggle, the user information card, and every available navigation destination, and moves focus to the toggle
+
+#### Scenario: Drawer header shows identity
+- **WHEN** a signed-in user opens the mobile drawer
+- **THEN** the user card shows the avatar, display name, handle, and quick links to profile, notifications, and invitations
+
+#### Scenario: Drawer header shows the signed-out state
+- **WHEN** a signed-out visitor opens the mobile drawer
+- **THEN** the user card shows the sign-in action instead of account identity
+
+#### Scenario: Close from the drawer header
+- **WHEN** the drawer is open and the user activates the top-left toggle
+- **THEN** the drawer closes and focus returns to the top app bar menu button
 
 #### Scenario: Close the mobile drawer
 - **WHEN** the drawer is open and the user presses Escape or activates the scrim
@@ -58,6 +74,25 @@ Below 48rem the application SHALL expose navigation through a modal drawer opene
 #### Scenario: Context moves inline on mobile
 - **WHEN** a mobile user opens a feed, community, or profile page with contextual information
 - **THEN** the contextual information appears below the page header in collapsible sections
+
+### Requirement: Account menu attaches to the top-bar avatar
+The top app bar SHALL expose the full account menu from the current account avatar. The menu SHALL contain profile, notifications, invitations, settings, theme, language, and logout. The full navigation, icon rail, and drawer SHALL NOT render a duplicate full account menu.
+
+#### Scenario: Signed-in user opens the account menu
+- **WHEN** a signed-in user activates the top-right avatar
+- **THEN** the account menu opens with profile, notifications, invitations, settings, theme, language, and logout
+
+#### Scenario: Signed-out visitor sees the sign-in action
+- **WHEN** a signed-out visitor opens the top app bar
+- **THEN** the login action is available and no account menu is shown
+
+#### Scenario: Keyboard access to the account menu
+- **WHEN** a keyboard user focuses the avatar and activates it
+- **THEN** the menu opens and its items are reachable with a visible focus indicator
+
+#### Scenario: Drawer user card stays informational
+- **WHEN** the drawer shows a signed-in user card
+- **THEN** the card shows identity and quick links without repeating the theme, language, settings, or logout menu
 
 ### Requirement: Feed pages expose one create-post action
 Feed pages SHALL show a compact title block. The shell SHALL expose exactly one create-post action in the top app bar. The action SHALL open the existing composer for the page context, including the selected community where one applies. Feed pages SHALL NOT render an inline compose prompt or a second create-post entry.

@@ -103,7 +103,7 @@ The search field uses var-input with a search prefix and an accessible label. Su
 
 The action track contains the single global create-post button, the existing notification menu, and the account avatar. The button uses primary text on desktop and an icon with an accessible label on compact widths. When the current route data includes a community, the button passes that community to openPostComposer. Other routes open the generic composer. Signed-out visitors see the existing login button.
 
-Move language selection, theme selection, invitations, and logout into the account menu in the navigation footer. The mobile drawer repeats the same account controls. This keeps the top bar stable at 320px.
+The account avatar is the full account menu trigger. The menu contains profile, notifications, invitations, settings, theme, language, and logout. This keeps the top bar stable at 320px and gives the avatar a consistent meaning on desktop, tablet, and mobile. The drawer does not repeat the full account menu.
 
 Alternative: keep the language select and theme toggle in the top bar. Rejected because the search field and create action already consume the available width on mobile.
 
@@ -113,7 +113,9 @@ Replace var-tree-menu with a flat RouterLink list. Build a computed navigation m
 
 The full navigation uses group overlines, 44px rows, a 4px active background, and a primary-colored icon and label. The icon rail centers the icons, keeps group dividers, and exposes each label through var-tooltip and aria-label. Active state uses aria-current="page".
 
-The drawer uses the same list with visible labels, the account card, language select, theme toggle, and logout. The desktop navigation footer opens the same account controls. The existing focus trap, Escape handler, scrim close, and focus return behavior stay in place.
+The full navigation and icon rail render destinations only. The drawer uses the same list with visible labels and adds a drawer header above it. The header has a top-left toggle button and a user information card. The card shows the avatar, display name, handle, and quick links to profile, notifications, and invitations. Signed-out visitors see a sign-in action in the card. The top app bar avatar owns the full account menu, so the drawer card does not repeat theme, language, settings, or logout.
+
+The existing focus trap, Escape handler, scrim close, and focus return behavior stay in place. Opening the drawer moves focus to the header toggle. The toggle, Escape key, and scrim all close the drawer and return focus to the top app bar menu button.
 
 Choose icon names from the installed Varlet icon set and verify each one renders in the supported browsers. The existing shell already uses menu, bell-outline, email-outline, power, translate, and warning.
 
@@ -194,20 +196,21 @@ Notifications use var-list and var-cell rows with an avatar, title, context, tim
 
 ### Accessibility and responsive rules
 
-The drawer retains its focus trap, aria-modal, Escape handling, scrim close, and focus return. Icon-only navigation and action buttons use localized aria-label values plus tooltips. Active destinations use aria-current="page". Touch targets stay at least 44px. Focus rings keep the existing 3px primary outline. Layout properties use logical values such as padding-inline and inset-inline-start. Reduced-motion behavior stays global.
+The drawer retains its focus trap, aria-modal, Escape handling, scrim close, and focus return. Opening the drawer moves focus to the header toggle. The header toggle, Escape key, and scrim all close the drawer and return focus to the top app bar menu button. The top-bar avatar menu is keyboard reachable and closes on Escape or outside activation. Icon-only navigation and action buttons use localized aria-label values plus tooltips. Active destinations use aria-current="page". Touch targets stay at least 44px. Focus rings keep the existing 3px primary outline. Layout properties use logical values such as padding-inline and inset-inline-start. Reduced-motion behavior stays global.
 
 At 320px the brand wordmark hides and the top bar keeps the menu, search, create, notifications, and avatar controls. The feed header, toolbar, post card, and discussion must not create horizontal overflow with a long locale such as German or Finnish.
 
 ### Testing
 
-Update shell.test.ts for the 47.999rem drawer breakpoint, the absence of a bottom navigation bar, the icon-rail labels, and the top-bar create action. Update layout.test.ts for SocialLayout and FeedToolbar. Update feed and discussion tests for the compact action row and overflow menu. Keep the existing media, vote, read-state, comment focus, and reply coverage.
+Update shell.test.ts for the 47.999rem drawer breakpoint, the absence of a bottom navigation bar, the drawer header toggle, the drawer user card, the icon-rail labels, and the top-bar create action. Extend the top-bar test for the account menu attached to the avatar. Verify the navigation no longer renders a footer account menu. Update layout.test.ts for SocialLayout and FeedToolbar. Update feed and discussion tests for the compact action row and overflow menu. Keep the existing media, vote, read-state, comment focus, and reply coverage.
 
 Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue. Review Home, Community, PostDiscussion, Profile, Search, Notifications, and a settings page at 320, 375, 768, 1024, 1200, 1280, and 1440px in light and dark themes.
 
 ## Risks / Trade-offs
 
 - A 224px navigation plus 640px feed plus 288px rail is 1248px with gaps and padding, so it starts at 80rem. Mitigation: use the 72px icon rail from 75rem to 80rem.
-- The top bar can become crowded at 320px. Mitigation: hide the wordmark below 30rem, use icon-only search and create actions, and move language, theme, invitations, and logout into the drawer.
+- The top bar can become crowded at 320px. Mitigation: hide the wordmark below 30rem, use icon-only search and create actions, and keep the full account menu behind the avatar.
+- The drawer user card and top-bar account menu can duplicate identity and controls. Mitigation: keep the drawer card informational, with quick links only, and keep theme, language, settings, and logout in the top-bar menu.
 - The single global create action loses community context unless the shell reads route data. Mitigation: read the loaded community from the current route state and fall back to the generic composer.
 - The icon rail depends on icon names that may not exist in the installed set. Mitigation: verify each icon during implementation and keep the label in aria-label and title when a tooltip is unavailable.
 - The contextual rail can duplicate content that already appears in the page. Mitigation: render it once and use grid areas to move it below the main column on mobile.
@@ -226,6 +229,7 @@ Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue. Review Home, Communit
 7. Migrate Community, MultiCommunity, and Profile headers, tabs, and rail content.
 8. Migrate Notifications, Search, Communities, MultiCommunities, and Instances to the compact toolbar and list or grid treatments.
 9. Run the test, type-check, and build commands. Review the representative pages at the target widths and themes.
+10. Revise the shell so the full account menu lives on the top-bar avatar, add the drawer header toggle and user information card, and remove the navigation footer account controls.
 
 Rollback is a source revert. This change adds no database state, no route, and no persisted preference.
 
