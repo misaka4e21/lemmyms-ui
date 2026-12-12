@@ -18,7 +18,7 @@
 <script setup lang="ts">
 import { computed, useSlots } from "vue";
 
-withDefaults(defineProps<{ width?: "feed" | "discussion" }>(), {
+withDefaults(defineProps<{ width?: "feed" | "discussion" | "directory" }>(), {
   width: "feed",
 });
 
@@ -40,6 +40,10 @@ const hasRail = computed(() => Boolean(slots.rail));
   grid-template-columns: minmax(0, var(--layout-discussion));
 }
 
+.social-layout--directory {
+  grid-template-columns: minmax(0, var(--layout-directory));
+}
+
 .social-layout--with-rail {
   grid-template-areas: "main rail";
   grid-template-columns:
@@ -51,6 +55,12 @@ const hasRail = computed(() => Boolean(slots.rail));
 .social-layout--discussion.social-layout--with-rail {
   grid-template-columns:
     minmax(0, var(--layout-discussion))
+    var(--shell-rail-width);
+}
+
+.social-layout--directory.social-layout--with-rail {
+  grid-template-columns:
+    minmax(0, var(--layout-directory))
     var(--shell-rail-width);
 }
 
@@ -74,6 +84,10 @@ const hasRail = computed(() => Boolean(slots.rail));
 
   .social-layout--discussion.social-layout--with-rail {
     grid-template-columns: minmax(0, var(--layout-discussion));
+  }
+
+  .social-layout--directory.social-layout--with-rail {
+    grid-template-columns: minmax(0, var(--layout-directory));
   }
 }
 </style>

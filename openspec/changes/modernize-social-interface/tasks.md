@@ -64,11 +64,11 @@
 
 ## 9. Directory, profile, and inbox layouts
 
-- [ ] 9.1 Add --layout-directory at 45rem to vue-app/src/styles/tokens.css and extend SocialLayout with a directory width. Verify vue-app/src/components/layout/layout.test.ts covers the directory class and rail slot.
-- [ ] 9.2 Add the shared directory page frame: compact header, var-paper toolbar, two-column entity grid or single-column status list, and an optional ContextRail. Verify the shared layout test and a 1280px/1024px review.
-- [ ] 9.3 Redesign vue-app/src/views/Search.vue with a prominent search surface, type tabs, filter popover, grouped result sections, entity grid, and search-tips rail. Verify vue-app/src/views/Search.test.ts covers tabs, filter state, and URL updates.
-- [ ] 9.4 Redesign vue-app/src/views/Communities.vue and vue-app/src/views/MultiCommunities.vue with the directory toolbar, two-column entity cards, summary clamp, and create/personal-collection rail cards. Verify both view tests pass.
-- [ ] 9.5 Redesign vue-app/src/views/Instances.vue with status tabs, domain search, single-column instance rows, status chips, and a federation rail. Verify the instances test covers status and domain filters.
-- [ ] 9.6 Redesign vue-app/src/views/Profile.vue with the banner and identity header, inline counts, content tabs, more menu, collapsible management section, and about/moderates/subscriptions rail. Verify vue-app/src/views/Profile.test.ts passes.
-- [ ] 9.7 Redesign vue-app/src/views/Notifications.vue with type tabs, unread-only control, date-grouped rows, row actions, and a settings/unread-summary rail. Verify vue-app/src/views/Notifications.test.ts passes.
-- [ ] 9.8 Update docs/vue3-application.md and docs-varlet-audit.md for the directory, profile, and inbox layouts. Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue, verify no new discovery request is issued, and run openspec validate modernize-social-interface --strict.
+- [x] 9.1 Add --layout-directory at 45rem to vue-app/src/styles/tokens.css and extend SocialLayout with a directory width. Verify vue-app/src/components/layout/layout.test.ts covers the directory class and rail slot.
+- [x] 9.2 Add the shared directory page frame: compact header, var-paper toolbar, two-column entity grid or single-column status list, and an optional ContextRail. Verify the shared layout test and a 1280px/1024px review.
+- [x] 9.3 Redesign vue-app/src/views/Search.vue with a prominent search surface, type tabs, filter popover, grouped result sections, entity grid, and search-tips rail. Verify vue-app/src/views/Search.test.ts covers tabs, filter state, and URL updates.
+- [x] 9.4 Redesign vue-app/src/views/Communities.vue and vue-app/src/views/MultiCommunities.vue with the directory toolbar, two-column entity cards, summary clamp, and create/personal-collection rail cards. Verify both view tests pass.
+- [x] 9.5 Redesign vue-app/src/views/Instances.vue with status tabs, domain search, single-column instance rows, status chips, and a federation rail. Verify the instances test covers status and domain filters.
+- [x] 9.6 Redesign vue-app/src/views/Profile.vue with the banner and identity header, inline counts, content tabs, more menu, collapsible management section, and about/moderates/subscriptions rail. Verify vue-app/src/views/Profile.test.ts passes.
+- [x] 9.7 Redesign vue-app/src/views/Notifications.vue with type tabs, unread-only control, date-grouped rows, row actions, and a settings/unread-summary rail. Verify vue-app/src/views/Notifications.test.ts passes.
+- [x] 9.8 Update docs/vue3-application.md and docs-varlet-audit.md for the directory, profile, and inbox layouts. Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue, verify no new discovery request is issued, and run openspec validate modernize-social-interface --strict.

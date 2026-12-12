@@ -7,6 +7,7 @@
       <div class="search-row">
         <var-input
           v-model="personTerm"
+          :hint="false"
           :placeholder="t('search_users', { defaultValue: 'Search users' })"
         />
         <var-button
@@ -52,6 +53,7 @@
       <div class="search-row">
         <var-input
           v-model="communityTerm"
+          :hint="false"
           :placeholder="
             t('search_communities', { defaultValue: 'Search communities' })
           "
@@ -103,6 +105,7 @@
       <div class="search-row">
         <var-input
           v-model="instanceTerm"
+          :hint="false"
           :placeholder="
             t('instance_domain', { defaultValue: 'Instance domain' })
           "
@@ -156,6 +159,7 @@
       <div class="search-row">
         <var-input
           v-model="instanceTerm"
+          :hint="false"
           :placeholder="
             t('instance_domain', { defaultValue: 'Instance domain' })
           "

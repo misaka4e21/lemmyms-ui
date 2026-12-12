@@ -6,7 +6,10 @@
     <form class="emoji-form" @submit.prevent="saveEmoji">
       <label
         >{{ t("shortcode", { defaultValue: "Shortcode" })
-        }}<var-input v-model="emojiForm.shortcode" placeholder="wave"
+        }}<var-input
+          v-model="emojiForm.shortcode"
+          :hint="false"
+          placeholder="wave"
       /></label>
       <label
         >{{ t("category", { defaultValue: "Category" })

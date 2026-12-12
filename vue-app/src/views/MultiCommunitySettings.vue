@@ -67,6 +67,7 @@
         >
           <var-input
             v-model="communityTerm"
+            :hint="false"
             :aria-label="
               t('search_communities', { defaultValue: 'Search communities' })
             "

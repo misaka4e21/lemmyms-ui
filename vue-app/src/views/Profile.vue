@@ -45,65 +45,110 @@
             </template>
             <template #actions>
               <div class="profile-actions">
-                <var-link
-                  v-if="myUser?.local_user_view.local_user.admin && !isMe"
-                  :to="{
-                    path: '/modlog',
-                    query: { userId: profile.person_view.person.id },
-                  }"
-                  >{{
-                    t("user_moderation_history", {
-                      user: profile.person_view.person.name,
-                    })
-                  }}</var-link
-                >
-                <var-link
-                  v-if="myUser && !isMe && matrixLink"
-                  :href="matrixLink"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >{{ t("send_secure_message") }}</var-link
-                >
                 <var-button
                   v-if="myUser && !isMe"
-                  type="default"
+                  type="primary"
                   @click="sendMessage"
                   >{{
                     t("send_message", { defaultValue: "Send message" })
                   }}</var-button
                 >
-                <var-button
-                  v-if="myUser && !isMe"
-                  type="default"
-                  :disabled="busy"
-                  @click="toggleBlock"
-                  >{{
-                    blocked
-                      ? t("unblock", { defaultValue: "Unblock" })
-                      : t("block", { defaultValue: "Block" })
-                  }}</var-button
-                >
                 <RouterLink v-if="isMe" to="/settings"
-                  ><var-button>{{ t("settings") }}</var-button></RouterLink
+                  ><var-button type="primary">{{
+                    t("settings")
+                  }}</var-button></RouterLink
                 >
-                <var-button
-                  v-if="
-                    myUser?.local_user_view.local_user.admin &&
-                    profile.person_view.person.local
-                  "
-                  type="default"
-                  @click="viewRegistration"
-                  >{{ t("view_registration") }}</var-button
+                <var-menu
+                  v-if="hasProfileMenu"
+                  trigger="click"
+                  placement="bottom-end"
+                  :offset-y="6"
                 >
-                <var-button
-                  v-if="value('viewType', 'all') === 'all'"
-                  type="default"
-                  @click="openRssFeed"
-                  >RSS</var-button
-                >
+                  <var-button class="profile-more-button" type="default">{{
+                    t("more", { defaultValue: "More" })
+                  }}</var-button>
+                  <template #menu>
+                    <div class="profile-more-menu">
+                      <RouterLink
+                        v-if="myUser?.local_user_view.local_user.admin && !isMe"
+                        :to="{
+                          path: '/modlog',
+                          query: { userId: profile.person_view.person.id },
+                        }"
+                        >{{
+                          t("user_moderation_history", {
+                            user: profile.person_view.person.name,
+                          })
+                        }}</RouterLink
+                      >
+                      <a
+                        v-if="myUser && !isMe && matrixLink"
+                        :href="matrixLink"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        >{{ t("send_secure_message") }}</a
+                      >
+                      <var-button
+                        v-if="myUser && !isMe"
+                        type="default"
+                        text
+                        :disabled="busy"
+                        @click="toggleBlock"
+                        >{{
+                          blocked
+                            ? t("unblock", { defaultValue: "Unblock" })
+                            : t("block", { defaultValue: "Block" })
+                        }}</var-button
+                      >
+                      <var-button
+                        v-if="
+                          myUser?.local_user_view.local_user.admin &&
+                          profile.person_view.person.local
+                        "
+                        type="default"
+                        text
+                        @click="viewRegistration"
+                        >{{ t("view_registration") }}</var-button
+                      >
+                      <var-button
+                        v-if="value('viewType', 'all') === 'all'"
+                        type="default"
+                        text
+                        @click="openRssFeed"
+                        >RSS</var-button
+                      >
+                    </div>
+                  </template>
+                </var-menu>
               </div>
             </template>
           </PageHeader>
+          <div
+            v-if="profile.person_view.person.bio"
+            class="profile-bio-summary"
+          >
+            <MarkdownContent :source="profile.person_view.person.bio" />
+          </div>
+          <dl class="profile-stats">
+            <div>
+              <dt>{{ t("posts") }}</dt>
+              <dd>{{ profile.person_view.person.post_count }}</dd>
+            </div>
+            <div>
+              <dt>{{ t("comments") }}</dt>
+              <dd>{{ profile.person_view.person.comment_count }}</dd>
+            </div>
+            <div>
+              <dt>{{ t("joined", { defaultValue: "Joined" }) }}</dt>
+              <dd>
+                {{
+                  formatDateTime(profile.person_view.person.published_at, {
+                    dateStyle: "medium",
+                  })
+                }}
+              </dd>
+            </div>
+          </dl>
         </var-paper>
         <var-popup v-model:show="registrationOpen">
           <SpacedVarCard
@@ -139,121 +184,138 @@
             }}</var-button>
           </SpacedVarCard>
         </var-popup>
-        <SpacedVarCard v-if="myUser && !isMe" class="profile-admin-actions">
-          <form class="action-form" @submit.prevent="savePersonNote">
-            <label
-              >{{
-                t("create_user_note", { defaultValue: "Note about this user" })
-              }}
-              <var-input
-                v-model="personNote"
-                :aria-label="
-                  t('create_user_note', {
-                    defaultValue: 'Note about this user',
-                  })
-                "
-              />
-            </label>
-            <var-button type="primary" native-type="submit" :disabled="busy">{{
-              t("save", { defaultValue: "Save note" })
-            }}</var-button>
-          </form>
-          <div
-            v-if="myUser.local_user_view.local_user.admin"
-            class="action-form"
-          >
-            <div class="profile-actions">
-              <var-button
-                type="primary"
-                :disabled="busy"
-                @click="toggleAdministrator"
-              >
-                {{
-                  t(
-                    profile.person_view.is_admin
-                      ? "remove_as_admin"
-                      : "appoint_as_admin",
-                    {
-                      defaultValue: profile.person_view.is_admin
-                        ? "Remove administrator"
-                        : "Make administrator",
-                    },
-                  )
-                }}
-              </var-button>
-            </div>
-            <form
-              v-if="!profile.person_view.is_admin"
-              class="action-form"
-              @submit.prevent="updateBan"
-            >
-              <template v-if="!profile.person_view.banned">
-                <var-input
-                  v-model="banReason"
-                  :label="t('reason')"
-                  :aria-label="t('reason')"
-                />
-                <var-input
-                  v-model="banDays"
-                  type="number"
-                  :label="t('number_of_days')"
-                  :aria-label="t('number_of_days')"
-                />
-                <var-checkbox v-model="removeBanContent">{{
-                  t("remove_content")
-                }}</var-checkbox>
-              </template>
-              <var-button
-                type="danger"
-                native-type="submit"
-                :disabled="
-                  busy || (!profile.person_view.banned && !banReason.trim())
-                "
-              >
-                {{ profile.person_view.banned ? t("unban") : t("ban") }}
-              </var-button>
-            </form>
-            <form
-              v-if="!profile.person_view.is_admin"
-              class="action-form"
-              @submit.prevent="purgePerson"
-            >
+        <details v-if="myUser && !isMe" class="profile-management">
+          <summary>
+            {{ t("management", { defaultValue: "Management" }) }}
+          </summary>
+          <SpacedVarCard class="profile-admin-actions">
+            <form class="action-form" @submit.prevent="savePersonNote">
               <label
-                >{{ t("reason", { defaultValue: "Reason" }) }}
+                >{{
+                  t("create_user_note", {
+                    defaultValue: "Note about this user",
+                  })
+                }}
                 <var-input
-                  v-model="purgeReason"
+                  v-model="personNote"
                   :aria-label="
-                    t('purge_user_reason', { defaultValue: 'Purge reason' })
+                    t('create_user_note', {
+                      defaultValue: 'Note about this user',
+                    })
                   "
                 />
               </label>
               <var-button
-                type="danger"
+                type="primary"
                 native-type="submit"
-                :disabled="busy || !purgeReason.trim()"
+                :disabled="busy"
+                >{{ t("save", { defaultValue: "Save note" }) }}</var-button
               >
-                {{ t("purge_user", { defaultValue: "Purge user" }) }}
-              </var-button>
             </form>
-          </div>
-          <p v-if="error" class="error" role="alert">{{ error }}</p>
-          <p v-if="adminNotice" role="status">{{ adminNotice }}</p>
-        </SpacedVarCard>
-        <FilterPanel>
-          <LocalizedSelect
-            :label="t('type', { defaultValue: 'Content' })"
+            <div
+              v-if="myUser.local_user_view.local_user.admin"
+              class="action-form"
+            >
+              <div class="profile-actions">
+                <var-button
+                  type="primary"
+                  :disabled="busy"
+                  @click="toggleAdministrator"
+                >
+                  {{
+                    t(
+                      profile.person_view.is_admin
+                        ? "remove_as_admin"
+                        : "appoint_as_admin",
+                      {
+                        defaultValue: profile.person_view.is_admin
+                          ? "Remove administrator"
+                          : "Make administrator",
+                      },
+                    )
+                  }}
+                </var-button>
+              </div>
+              <form
+                v-if="!profile.person_view.is_admin"
+                class="action-form"
+                @submit.prevent="updateBan"
+              >
+                <template v-if="!profile.person_view.banned">
+                  <var-input
+                    v-model="banReason"
+                    :label="t('reason')"
+                    :aria-label="t('reason')"
+                  />
+                  <var-input
+                    v-model="banDays"
+                    type="number"
+                    :label="t('number_of_days')"
+                    :aria-label="t('number_of_days')"
+                  />
+                  <var-checkbox v-model="removeBanContent">{{
+                    t("remove_content")
+                  }}</var-checkbox>
+                </template>
+                <var-button
+                  type="danger"
+                  native-type="submit"
+                  :disabled="
+                    busy || (!profile.person_view.banned && !banReason.trim())
+                  "
+                >
+                  {{ profile.person_view.banned ? t("unban") : t("ban") }}
+                </var-button>
+              </form>
+              <form
+                v-if="!profile.person_view.is_admin"
+                class="action-form"
+                @submit.prevent="purgePerson"
+              >
+                <label
+                  >{{ t("reason", { defaultValue: "Reason" }) }}
+                  <var-input
+                    v-model="purgeReason"
+                    :aria-label="
+                      t('purge_user_reason', { defaultValue: 'Purge reason' })
+                    "
+                  />
+                </label>
+                <var-button
+                  type="danger"
+                  native-type="submit"
+                  :disabled="busy || !purgeReason.trim()"
+                >
+                  {{ t("purge_user", { defaultValue: "Purge user" }) }}
+                </var-button>
+              </form>
+            </div>
+            <p v-if="error" class="error" role="alert">{{ error }}</p>
+            <p v-if="adminNotice" role="status">{{ adminNotice }}</p>
+          </SpacedVarCard>
+        </details>
+        <var-paper
+          class="profile-toolbar"
+          variant="standard"
+          :elevation="1"
+          :radius="4"
+        >
+          <var-segmented-buttons
             :model-value="value('contentType', 'all')"
             :options="contentTypes"
+            :checkmark="false"
+            size="small"
             @update:model-value="setQuery('contentType', $event)"
           />
           <LocalizedSelect
             v-if="isMe"
+            hide-label
             :label="t('view', { defaultValue: 'Collection' })"
             :model-value="value('viewType', 'all')"
             :options="viewTypes"
             @update:model-value="setQuery('viewType', $event)"
           />
-        </FilterPanel>
+        </var-paper>
         <CursorPagination
           :previous="page?.prev_page"
           :next="page?.next_page"
@@ -296,33 +358,27 @@
       </div>
       <template #rail>
         <ContextRail :label="t('about', { defaultValue: 'About' })">
-          <SpacedVarCard v-if="profile.person_view.person.bio" class="bio">
+          <SpacedVarCard class="profile-about">
+            <template #title>{{
+              t("about", { defaultValue: "About" })
+            }}</template>
             <MarkdownContent
+              v-if="profile.person_view.person.bio"
               class="markdown"
               :source="profile.person_view.person.bio"
             />
+            <p class="profile-about__meta">
+              {{ profile.person_view.person.ap_id }}
+            </p>
+            <p class="profile-about__joined">
+              {{ t("joined", { defaultValue: "Joined" }) }}:
+              {{
+                formatDateTime(profile.person_view.person.published_at, {
+                  dateStyle: "medium",
+                })
+              }}
+            </p>
           </SpacedVarCard>
-          <div class="stats">
-            <SpacedVarCard
-              ><strong>{{ profile.person_view.person.post_count }}</strong
-              ><span>{{ t("posts") }}</span></SpacedVarCard
-            >
-            <SpacedVarCard
-              ><strong>{{ profile.person_view.person.comment_count }}</strong
-              ><span>{{ t("comments") }}</span></SpacedVarCard
-            >
-            <SpacedVarCard
-              ><strong
-                ><time :datetime="profile.person_view.person.published_at">{{
-                  formatDateTime(profile.person_view.person.published_at, {
-                    dateStyle: "medium",
-                  })
-                }}</time></strong
-              ><span>{{
-                t("joined", { defaultValue: "Joined" })
-              }}</span></SpacedVarCard
-            >
-          </div>
 
           <section v-if="moderates.length" class="profile-section">
             <h2>{{ t("moderates", { defaultValue: "Moderates" }) }}</h2>
@@ -392,7 +448,6 @@ import { RouterLink, useRouter } from "vue-router";
 import CommentFeed from "../components/CommentFeed.vue";
 import CursorPagination from "../components/CursorPagination.vue";
 import ContextRail from "../components/layout/ContextRail.vue";
-import FilterPanel from "../components/layout/FilterPanel.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
 import SocialLayout from "../components/layout/SocialLayout.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
@@ -432,6 +487,16 @@ const uploads = computed(() => data.value?.uploads?.items ?? []);
 const moderates = computed(() => profile.value?.moderates ?? []);
 const multiCommunities = computed(
   () => profile.value?.multi_communities_created ?? [],
+);
+const hasProfileMenu = computed(() =>
+  Boolean(
+    (myUser.value?.local_user_view.local_user.admin && !isMe.value) ||
+    (myUser.value && !isMe.value && matrixLink.value) ||
+    (myUser.value && !isMe.value) ||
+    (myUser.value?.local_user_view.local_user.admin &&
+      profile.value?.person_view.person.local) ||
+    value("viewType", "all") === "all",
+  ),
 );
 const allItems = computed(() => data.value?.items?.items ?? []);
 const posts = computed<PostView[]>(() =>
@@ -711,6 +776,98 @@ async function purgePerson() {
 .profile-identity {
   flex: 1;
   min-width: 12rem;
+}
+.profile-bio-summary {
+  flex-basis: 100%;
+  max-height: 4.5em;
+  overflow: hidden;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.profile-bio-summary :deep(p) {
+  margin: 0;
+}
+.profile-stats {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--divider);
+}
+.profile-stats div {
+  display: grid;
+  gap: 0.1rem;
+}
+.profile-stats dt {
+  color: var(--text-secondary);
+  font-size: var(--font-size-overline);
+  line-height: var(--line-height-overline);
+  text-transform: uppercase;
+}
+.profile-stats dd {
+  margin: 0;
+  font-weight: var(--weight-emphasis);
+}
+.profile-toolbar {
+  position: sticky;
+  top: var(--shell-topbar-height);
+  z-index: var(--z-feed-toolbar, 20);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-panel);
+}
+.profile-toolbar :deep(.localized-select) {
+  min-width: 0;
+}
+.profile-management {
+  padding: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+}
+.profile-management summary {
+  cursor: pointer;
+  font-weight: var(--weight-medium);
+}
+.profile-management[open] summary {
+  margin-bottom: var(--space-3);
+}
+.profile-management :deep(.profile-admin-actions) {
+  --card-padding: var(--space-3);
+}
+.profile-more-menu {
+  display: grid;
+  gap: var(--space-1);
+  width: min(18rem, calc(100vw - 2rem));
+  padding: var(--space-2);
+}
+.profile-more-menu a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.profile-more-menu a:hover {
+  background: var(--surface-hover);
+}
+.profile-more-menu :deep(.var-button) {
+  justify-content: flex-start;
+  min-height: 40px;
+}
+.profile-about__meta,
+.profile-about__joined {
+  margin: var(--space-2) 0 0;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
 }
 .avatar {
   width: 5rem;

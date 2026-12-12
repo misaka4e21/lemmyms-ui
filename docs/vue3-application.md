@@ -20,9 +20,11 @@ The router keeps Lemmy's current path shapes. Protected routes verify the backen
 
 ## Shell layout
 
-The desktop shell has three columns. At 80rem and wider the navigation column is 224px, the feed column is 640px, the discussion column is 672px, and the contextual rail is 288px. From 48rem to 80rem navigation collapses to a 72px icon rail. The rail stays visible from 75rem up to 80rem and is hidden below 75rem. Below 48rem the shell switches to the top app bar and a modal drawer. The shell uses the shared breakpoints at 30, 40, 48, 64, 75, and 80rem.
+The desktop shell has three columns. At 80rem and wider the navigation column is 224px, the feed column is 640px, the discussion column is 672px, the directory column is 720px, and the contextual rail is 288px. From 48rem to 80rem navigation collapses to a 72px icon rail. The rail stays visible from 75rem up to 80rem and is hidden below 75rem. Below 48rem the shell switches to the top app bar and a modal drawer. The shell uses the shared breakpoints at 30, 40, 48, 64, 75, and 80rem.
 
 Feed and discussion pages use the feed and discussion width roles. The contextual rail reads only data already returned by the route loader. It adds no recommendation, trending-community, or discovery request. The top app bar exposes one create-post action and the full account menu from the top-right avatar. The navigation toggle is visible at every width. At 80rem and wider it collapses the left navigation to the 72px icon rail. Between 48rem and 80rem it hides the icon rail. The mobile drawer opens with a top-left toggle and a user information card, then shows the destination list. Feed pages keep a compact title block and do not render an inline compose prompt.
+
+Search, Communities, Multi-communities, Instances, and Notifications use the directory layout. Search places a search surface, type tabs, and a filter popover above grouped results. Communities and Multi-communities use two-column entity grids and contextual rails. Instances use status tabs and single-column rows. Notifications use type tabs, date grouping, and a settings and unread-summary rail. Profile uses a banner and identity header, inline counts, content tabs, a more menu, a collapsible management section, and an about/moderates/subscriptions rail. The new rails use the same loaded route data and add no discovery request.
 
 ## Account route coverage
 

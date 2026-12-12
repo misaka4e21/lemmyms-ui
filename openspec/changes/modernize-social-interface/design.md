@@ -206,7 +206,7 @@ Directory pages share three regions:
 
 The results grid uses two columns at 64rem and wider and one column below. Entity cards use the MD2 small radius and elevation 1, keep a 160px to 220px visual rhythm, clamp summaries to three lines, and place one primary action in the card footer. The instance list uses single-column rows instead of cards.
 
-The rail uses ContextRail with existing route data. Search, communities, and multi-communities show site information and create or personal collection cards. Instances show federation and site information. Notifications show settings and unread summaries. No directory page adds a discovery request.
+The rail uses ContextRail with existing route data. Search shows search tips and directory shortcuts. Communities and multi-communities show site information and create or personal collection cards. Instances show federation guidance and site or explore links. Notifications show settings and unread summaries. No directory page adds a discovery request.
 
 ### Search page
 
@@ -214,7 +214,7 @@ Search becomes a search-first page. The header stays compact with the Discover e
 
 Result types become tabs: All, Posts, Comments, Communities, Users, and Multi-communities. The tabs update the existing type query parameter. A filter button opens a var-popup with scope, community, creator, title-only, and URL-only controls. The popover keeps every existing query parameter and restores current values.
 
-Results render in this order: resolved object card, group headings with counts, then the group content. Community, user, and multi-community groups use the two-column entity grid. Posts and comments use PostFeed and CommentFeed in the directory column. The rail shows search tips and site information.
+Results render in this order: resolved object card, group headings with counts, then the group content. Community, user, and multi-community groups use the two-column entity grid. Posts and comments use PostFeed and CommentFeed in the directory column. The rail shows search tips and directory shortcuts.
 
 At 320px the search input and submit button stay in one column, the type tabs scroll horizontally, and the filter popover uses the bottom position.
 
@@ -240,7 +240,7 @@ The profile header keeps the banner and avatar but reorganizes identity and acti
 
 The primary actions are Message and, for the signed-in user, Settings. Block, registration, RSS, and administrative links move into a More menu. The profile header does not carry the full bio when the bio is long. The About rail carries the full bio and joined date.
 
-Content tabs sit below the header: All, Posts, Comments, Uploads, and, for the signed-in user, the saved, liked, read, and hidden collections. The selected tab updates the existing contentType and viewType query parameters. The content column keeps PostFeed, CommentFeed, and the upload grid.
+Content tabs sit below the header: All, Posts, Comments, and Uploads. For the signed-in user, a collection selector chooses the saved, liked, read, or hidden collection. The selected tab or collection updates the existing contentType and viewType query parameters. The content column keeps PostFeed, CommentFeed, and the upload grid.
 
 Administrator notes, bans, purge, and moderator controls move into a collapsible Management section below the content tabs. The section is collapsed by default and keeps every permitted action reachable. The ContextRail holds About, Moderated communities, Subscribed communities, and Multi-communities.
 
@@ -250,7 +250,7 @@ At 48rem and below the header stacks, the tabs scroll horizontally, and the rail
 
 Notifications become a grouped inbox. The header keeps Mark all as read. Notification types become tabs: All, Mentions, Replies, Subscribed, Private messages, and Moderation. The unread-only control becomes a switch or chip in the toolbar.
 
-The rows group under Today, Yesterday, and Earlier. Each row shows a type icon or avatar, title, context, excerpt, time, unread dot, and a mark-read action. Private message rows keep edit, delete, and report actions.
+The rows group under Today, Yesterday, and Earlier. Each row shows a type label, title, context, excerpt, time, unread dot, and a mark-read action. Private message rows keep edit, delete, and report actions.
 
 The rail shows a notification settings link, unread counts by type computed from the loaded items, and a private messages link. Counts use only the current page data and do not issue an extra request.
 

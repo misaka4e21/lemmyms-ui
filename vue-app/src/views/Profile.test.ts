@@ -45,6 +45,15 @@ const routeData = {
 };
 const success = <T>(data: T) => ({ state: "success", data }) as never;
 
+async function openProfileMore(host: HTMLElement) {
+  const more = host.querySelector<HTMLButtonElement>(".profile-more-button");
+  expect(more).not.toBeNull();
+  more?.click();
+  await vi.waitFor(() =>
+    expect(document.body.querySelector(".profile-more-menu")).not.toBeNull(),
+  );
+}
+
 describe("profile administration actions", () => {
   afterEach(() => {
     document.body.innerHTML = "";
@@ -151,14 +160,17 @@ describe("profile administration actions", () => {
     const host = document.createElement("div");
     document.body.append(host);
     app.mount(host);
-    expect(host.querySelector('a[href="/modlog?userId=5"]')).not.toBeNull();
+    await openProfileMore(host);
     expect(
-      host.querySelector(
+      document.body.querySelector('a[href="/modlog?userId=5"]'),
+    ).not.toBeNull();
+    expect(
+      document.body.querySelector(
         'a[href="https://matrix.to/#/%40alice%3Aexample.test"]',
       ),
     ).not.toBeNull();
-    const button = Array.from(host.querySelectorAll("button")).find(item =>
-      item.textContent?.includes("View registration"),
+    const button = Array.from(document.body.querySelectorAll("button")).find(
+      item => item.textContent?.includes("View registration"),
     );
     expect(button).toBeDefined();
     button?.click();
@@ -202,8 +214,9 @@ describe("profile administration actions", () => {
     const host = document.createElement("div");
     document.body.append(host);
     app.mount(host);
-    const button = Array.from(host.querySelectorAll("button")).find(item =>
-      item.textContent?.includes("View registration"),
+    await openProfileMore(host);
+    const button = Array.from(document.body.querySelectorAll("button")).find(
+      item => item.textContent?.includes("View registration"),
     );
     expect(button).toBeDefined();
     button?.click();
@@ -245,8 +258,19 @@ describe("profile administration actions", () => {
       const host = document.createElement("div");
       document.body.append(host);
       app.mount(host);
-      const button = Array.from(host.querySelectorAll("button")).find(item =>
-        item.textContent?.includes("View registration"),
+      const more = host.querySelector<HTMLButtonElement>(
+        ".profile-more-button",
+      );
+      if (more) {
+        more.click();
+        await vi.waitFor(() =>
+          expect(
+            document.body.querySelector(".profile-more-menu"),
+          ).not.toBeNull(),
+        );
+      }
+      const button = Array.from(document.body.querySelectorAll("button")).find(
+        item => item.textContent?.includes("View registration"),
       );
       return { app, router, button };
     }

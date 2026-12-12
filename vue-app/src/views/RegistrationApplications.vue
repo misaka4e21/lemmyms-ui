@@ -71,6 +71,7 @@
           >
             <var-input
               v-model="denyReasons[application.registration_application.id]"
+              :hint="false"
               :placeholder="
                 t('deny_reason', { defaultValue: 'Reason for denial' })
               "

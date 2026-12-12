@@ -31,6 +31,7 @@
         >
           <var-input
             v-model="search"
+            :hint="false"
             :placeholder="t('search')"
             :aria-label="t('search')"
             clearable

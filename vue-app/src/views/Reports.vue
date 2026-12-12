@@ -70,6 +70,7 @@
           <div v-if="canModerate(item)" class="moderation-actions">
             <var-input
               v-model="reasons[reportKey(item)]"
+              :hint="false"
               :placeholder="t('reason', { defaultValue: 'Moderation reason' })"
               :disabled="busy.has(reportKey(item))"
             />
@@ -77,6 +78,7 @@
               v-model="banDays[reportKey(item)]"
               type="number"
               min="0"
+              :hint="false"
               :placeholder="
                 t('duration_days', {
                   defaultValue: 'Ban duration in days (optional)',

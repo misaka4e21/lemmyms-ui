@@ -403,6 +403,7 @@
                   })
                 }}<var-input
                   v-model="postScheduledAt"
+                  :hint="false"
                   placeholder="YYYY-MM-DDTHH:mm"
               /></label>
             </template>

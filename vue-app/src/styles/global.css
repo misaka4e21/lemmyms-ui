@@ -195,6 +195,57 @@ main {
   grid-template-columns: repeat(4, minmax(9rem, 1fr));
 }
 
+/* Keep single-line, non-floating fields aligned with adjacent controls. */
+:where(
+    .directory-toolbar__content,
+    .feed-toolbar__row,
+    .profile-toolbar,
+    .topbar-search,
+    .filter-panel__content,
+    .entity-filter,
+    .search-row,
+    .search-form,
+    .search,
+    .invite-form,
+    .invite-link,
+    .tag-form,
+    .tag-row,
+    .policy-form,
+    .emoji-form,
+    .moderation-actions
+  )
+  .var-field-decorator--standard:has(.var-field-decorator--middle-non-hint):not(
+    :has(textarea)
+  )
+  .var-field-decorator__controller {
+  min-height: var(--button-normal-height, 36px);
+}
+
+:where(
+    .directory-toolbar__content,
+    .feed-toolbar__row,
+    .profile-toolbar,
+    .topbar-search,
+    .filter-panel__content,
+    .entity-filter,
+    .search-row,
+    .search-form,
+    .search,
+    .invite-form,
+    .invite-link,
+    .tag-form,
+    .tag-row,
+    .policy-form,
+    .emoji-form,
+    .moderation-actions
+  )
+  .var-field-decorator--standard:has(.var-field-decorator--middle-non-hint):not(
+    :has(textarea)
+  )
+  :is(.var-field-decorator__middle, .var-field-decorator__icon) {
+  margin-block: 0;
+}
+
 .app-shell :focus-visible {
   outline: 3px solid var(--color-primary, #a04042);
   outline-offset: 3px;

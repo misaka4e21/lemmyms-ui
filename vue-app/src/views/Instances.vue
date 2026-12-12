@@ -1,82 +1,76 @@
 <template>
-  <section
-    class="page-stack page-shell page-shell--wide"
-    aria-labelledby="page-title"
-  >
-    <PageHeader eyebrow="Lemmy" :title="t('instances')" />
-    <form @submit.prevent="updateQuery({ domain_filter: domain || undefined })">
-      <FilterPanel>
-        <label
-          >{{ t("instance_filter", { defaultValue: "Instance status" })
-          }}<var-select
-            :model-value="value('kind', 'all')"
-            @update:model-value="updateQuery({ kind: $event })"
-          >
-            <template #selected>{{ t(value("kind", "all")) }}</template>
-            <var-option value="all" :label="t('all')">{{
-              t("all")
-            }}</var-option>
-            <var-option
-              value="linked"
-              :label="t('linked', { defaultValue: 'Linked' })"
-            >
-              {{ t("linked", { defaultValue: "Linked" }) }}
-            </var-option>
-            <var-option
-              value="allowed"
-              :label="t('allowed', { defaultValue: 'Allowed' })"
-            >
-              {{ t("allowed", { defaultValue: "Allowed" }) }}
-            </var-option>
-            <var-option
-              value="blocked"
-              :label="t('blocked', { defaultValue: 'Blocked' })"
-            >
-              {{ t("blocked", { defaultValue: "Blocked" }) }}
-            </var-option>
-          </var-select></label
-        >
-        <label
-          >{{ t("search")
-          }}<var-input
-            v-model="domain"
-            inputmode="search"
-            :placeholder="
-              t('instance_domain', { defaultValue: 'Filter by domain' })
-            "
-        /></label>
+  <DirectoryPage rail-label="Instance directory">
+    <template #header>
+      <PageHeader eyebrow="Lemmy" :title="t('instances')" />
+    </template>
+
+    <template #toolbar>
+      <var-segmented-buttons
+        :model-value="value('kind', 'all')"
+        :options="statusOptions"
+        :checkmark="false"
+        size="small"
+        @update:model-value="updateQuery({ kind: $event })"
+      />
+      <form
+        class="directory-search"
+        @submit.prevent="updateQuery({ domain_filter: domain || undefined })"
+      >
+        <var-input
+          v-model="domain"
+          inputmode="search"
+          :hint="false"
+          :aria-label="
+            t('instance_domain', { defaultValue: 'Filter by domain' })
+          "
+          :placeholder="
+            t('instance_domain', { defaultValue: 'Filter by domain' })
+          "
+        />
         <var-button native-type="submit" type="primary">{{
           t("search")
         }}</var-button>
-      </FilterPanel>
-    </form>
+      </form>
+    </template>
+
     <CursorPagination
       :previous="data?.prev_page"
       :next="data?.next_page"
       @change="updateCursor"
     >
-      <div v-if="items.length" class="instance-grid">
-        <SpacedVarCard v-for="item in items" :key="item.instance.id">
-          <template #title>{{ item.instance.domain }}</template>
-          <template #subtitle>{{
-            formatDateTime(item.instance.updated_at)
-          }}</template>
-          <p>
-            {{
-              item.site?.name ||
-              t("site_name_unavailable", {
-                defaultValue: "Site name unavailable",
-              })
-            }}
-          </p>
-          <template #extra
-            ><span v-if="item.blocked">{{ t("blocked") }}</span
-            ><span v-else-if="item.allowed">{{ t("allowed") }}</span
-            ><span v-else>{{
-              t("linked", { defaultValue: "Linked" })
-            }}</span></template
+      <div v-if="items.length" class="instance-list">
+        <article
+          v-for="item in items"
+          :key="item.instance.id"
+          class="instance-row"
+        >
+          <div class="instance-row__main">
+            <div class="instance-row__identity">
+              <strong>{{ item.instance.domain }}</strong>
+              <span>{{
+                item.site?.name ||
+                t("site_name_unavailable", {
+                  defaultValue: "Site name unavailable",
+                })
+              }}</span>
+            </div>
+            <div class="instance-row__meta">
+              <time :datetime="item.instance.updated_at">{{
+                formatDateTime(item.instance.updated_at)
+              }}</time>
+              <var-chip :type="statusType(item)" size="small">{{
+                statusLabel(item)
+              }}</var-chip>
+            </div>
+          </div>
+          <a
+            class="instance-link"
+            :href="'https://' + item.instance.domain"
+            target="_blank"
+            rel="noopener noreferrer"
+            >{{ t("visit", { defaultValue: "Visit" }) }}</a
           >
-        </SpacedVarCard>
+        </article>
       </div>
       <SpacedVarCard v-else
         ><p>
@@ -86,15 +80,49 @@
         </p></SpacedVarCard
       >
     </CursorPagination>
-  </section>
+
+    <template #rail>
+      <SpacedVarCard>
+        <template #title>{{
+          t("federation", { defaultValue: "Federation" })
+        }}</template>
+        <p>
+          {{
+            t("instances_blurb", {
+              defaultValue:
+                "Instances are independent Lemmy servers connected through federation.",
+            })
+          }}
+        </p>
+        <RouterLink to="/site">{{
+          t("site_information", { defaultValue: "Site information" })
+        }}</RouterLink>
+      </SpacedVarCard>
+      <SpacedVarCard>
+        <template #title>{{
+          t("feeds", { defaultValue: "Explore" })
+        }}</template>
+        <ul class="rail-link-list">
+          <li>
+            <RouterLink to="/communities">{{ t("communities") }}</RouterLink>
+          </li>
+          <li>
+            <RouterLink to="/search">{{ t("search") }}</RouterLink>
+          </li>
+        </ul>
+      </SpacedVarCard>
+    </template>
+  </DirectoryPage>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { FederatedInstanceView, PagedResponse } from "lemmy-js-client";
+import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
-import FilterPanel from "../components/layout/FilterPanel.vue";
+import DirectoryPage from "../components/layout/DirectoryPage.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
+import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 
@@ -103,6 +131,12 @@ const { route, data, updateQuery, updateCursor } =
 const { t, formatDateTime } = useLocalization();
 const items = computed(() => data.value?.items ?? []);
 const domain = ref(value("domain_filter", ""));
+const statusOptions = computed(() =>
+  ["all", "linked", "allowed", "blocked"].map(value => ({
+    label: t(value, { defaultValue: value }),
+    value,
+  })),
+);
 watch(
   () => route.query.domain_filter,
   next => {
@@ -113,26 +147,89 @@ function value(key: string, fallback: string) {
   const current = route.query[key];
   return typeof current === "string" ? current : fallback;
 }
+function statusLabel(item: FederatedInstanceView) {
+  if (item.blocked) return t("blocked", { defaultValue: "Blocked" });
+  if (item.allowed) return t("allowed", { defaultValue: "Allowed" });
+  return t("linked", { defaultValue: "Linked" });
+}
+function statusType(
+  item: FederatedInstanceView,
+): "danger" | "success" | "primary" {
+  if (item.blocked) return "danger";
+  if (item.allowed) return "success";
+  return "primary";
+}
 </script>
 
 <style scoped>
-.filter-panel__content label {
+.directory-search {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.directory-search :deep(.var-input) {
+  flex: 1;
+  min-width: 0;
+}
+.instance-list {
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+}
+.instance-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--divider);
+}
+.instance-row:last-child {
+  border-bottom: 0;
+}
+.instance-row__main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.instance-row__identity {
   display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+}
+.instance-row__identity strong {
+  overflow-wrap: anywhere;
+}
+.instance-row__identity span,
+.instance-row__meta time {
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+}
+.instance-row__meta {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
   gap: var(--space-2);
 }
-.instance-grid {
+.instance-link {
+  font-size: var(--font-size-body-2);
+}
+.rail-link-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--space-4);
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.25rem;
 }
-@media (min-width: 64rem) {
-  .instance-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 63.999rem) {
-  .instance-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 47.999rem) {
+  .instance-row__main {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-2);
   }
 }
 </style>

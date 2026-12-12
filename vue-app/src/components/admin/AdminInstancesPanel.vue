@@ -6,7 +6,10 @@
     <form class="policy-form" @submit.prevent="saveInstancePolicy">
       <label
         >{{ t("domain", { defaultValue: "Domain" })
-        }}<var-input v-model="instanceDomain" placeholder="instance.example"
+        }}<var-input
+          v-model="instanceDomain"
+          :hint="false"
+          placeholder="instance.example"
       /></label>
       <label
         >{{ t("reason", { defaultValue: "Reason" })

@@ -1,152 +1,148 @@
 <template>
-  <section
-    class="page-stack page-shell page-shell--wide"
-    aria-labelledby="page-title"
-  >
-    <PageHeader :eyebrow="siteName" :title="t('communities')">
-      <template #actions>
-        <div class="header-actions">
-          <RouterLink v-if="canCreateCommunity" to="/create_community">
-            <var-button :disabled="randomBusy">{{
-              t("create_community")
-            }}</var-button>
-          </RouterLink>
-          <var-button
-            :aria-label="
-              t('visit_random_community', {
-                defaultValue: 'Visit a random community',
-              })
-            "
-            :disabled="randomBusy"
-            @click="visitRandom"
-            >{{
-              t("visit_random_community", { defaultValue: "Random" })
-            }}</var-button
-          >
-        </div>
-      </template>
-    </PageHeader>
-    <form @submit.prevent="submitSearch">
-      <FilterPanel>
-        <label
-          >{{ t("listing_type", { defaultValue: "List" }) }}
-          <var-select
-            :model-value="value('listingType', 'local')"
-            @update:model-value="
-              updateQuery({
-                listingType: $event,
-              })
-            "
-          >
-            <template #selected>{{
-              t(value("listingType", "local"))
-            }}</template>
-            <var-option
-              value="local"
-              :disabled="!data?.site.site_view.local_site.federation_enabled"
-              :label="t('local')"
-            >
-              {{ t("local") }}
-            </var-option>
-            <var-option value="all" :label="t('all')">{{
-              t("all")
-            }}</var-option>
-            <var-option value="subscribed" :label="t('subscribed')">{{
-              t("subscribed")
-            }}</var-option>
-            <var-option
-              v-if="
-                data?.site.site_view.local_site.suggested_multi_community_id
+  <DirectoryPage rail-label="Community directory">
+    <template #header>
+      <PageHeader :eyebrow="siteName" :title="t('communities')">
+        <template #actions>
+          <div class="header-actions">
+            <RouterLink v-if="canCreateCommunity" to="/create_community">
+              <var-button :disabled="randomBusy">{{
+                t("create_community")
+              }}</var-button>
+            </RouterLink>
+            <var-button
+              :aria-label="
+                t('visit_random_community', {
+                  defaultValue: 'Visit a random community',
+                })
               "
-              value="suggested"
-              :label="t('suggested')"
+              :disabled="randomBusy"
+              @click="visitRandom"
+              >{{
+                t("visit_random_community", { defaultValue: "Random" })
+              }}</var-button
             >
-              {{ t("suggested") }}
-            </var-option>
-            <var-option
-              v-if="data?.myUser?.moderates.length"
-              value="moderator_view"
-              :label="t('moderator_view')"
-            >
-              {{ t("moderator_view") }}
-            </var-option>
-          </var-select>
-        </label>
-        <label
-          >{{ t("sort")
-          }}<var-select
-            :model-value="value('sort', 'active_monthly')"
-            @update:model-value="updateQuery({ sort: $event })"
-          >
-            <template #selected>{{
-              t(value("sort", "active_monthly"))
-            }}</template>
-            <var-option
-              v-for="sort in sorts"
-              :key="sort"
-              :value="sort"
-              :label="t(sort, { defaultValue: sort })"
-            >
-              {{ t(sort, { defaultValue: sort }) }}
-            </var-option>
-          </var-select></label
-        >
-        <label class="search-field"
-          >{{ t("search")
-          }}<var-input v-model="searchText" :placeholder="t('search')"
-        /></label>
+          </div>
+        </template>
+      </PageHeader>
+    </template>
+
+    <template #toolbar>
+      <var-segmented-buttons
+        :model-value="value('listingType', 'local')"
+        :options="listingOptions"
+        :checkmark="false"
+        size="small"
+        @update:model-value="updateQuery({ listingType: String($event) })"
+      />
+      <LocalizedSelect
+        hide-label
+        :label="t('sort')"
+        :model-value="value('sort', 'active_monthly')"
+        :options="sortOptions"
+        @update:model-value="updateQuery({ sort: String($event) })"
+      />
+      <form class="directory-search" @submit.prevent="submitSearch">
+        <var-input
+          v-model="searchText"
+          :hint="false"
+          :aria-label="t('search')"
+          :placeholder="t('search')"
+        />
         <var-button native-type="submit" type="primary">{{
           t("search")
         }}</var-button>
-      </FilterPanel>
-    </form>
+      </form>
+    </template>
+
     <CursorPagination
       :previous="page?.prev_page"
       :next="page?.next_page"
       @change="updateCursor"
     >
-      <div v-if="communities.length" class="community-grid">
-        <SpacedVarCard
+      <DirectoryGrid v-if="communities.length">
+        <DirectoryEntityCard
           v-for="item in communities"
           :key="item.community.id"
-          class="community-card"
         >
-          <template #title
-            ><RouterLink :to="objectPath('community', item.community)">{{
-              item.community.title
-            }}</RouterLink></template
-          >
-          <template #subtitle
-            >{{ item.community.name }} · {{ item.community.subscribers }}
-            {{ t("subscribers", { defaultValue: "subscribers" }) }}</template
-          >
+          <template #title>
+            <span class="entity-title">
+              <img
+                v-if="item.community.icon"
+                class="entity-icon"
+                :src="item.community.icon"
+                alt=""
+              />
+              <RouterLink :to="objectPath('community', item.community)">{{
+                item.community.title
+              }}</RouterLink>
+            </span>
+          </template>
+          <template #subtitle>
+            {{ item.community.name }} · {{ item.community.subscribers }}
+            {{ t("subscribers", { defaultValue: "subscribers" }) }}
+          </template>
           <MarkdownContent
-            class="markdown community-description"
+            class="markdown entity-summary"
             :source="item.community.summary || item.community.sidebar || ''"
           />
-          <template #extra>
+          <template #actions>
             <div class="card-actions">
               <RouterLink :to="objectPath('community', item.community)">
-                <var-button>
-                  {{ t("view", { defaultValue: "View" }) }}
-                </var-button>
+                <var-button type="default" text>{{
+                  t("view", { defaultValue: "View" })
+                }}</var-button>
               </RouterLink>
               <CommunityFollowButton :community="item" />
             </div>
           </template>
-        </SpacedVarCard>
-      </div>
+        </DirectoryEntityCard>
+      </DirectoryGrid>
       <SpacedVarCard v-else
         ><p>
           {{ t("no_communities", { defaultValue: "No communities found." }) }}
         </p></SpacedVarCard
       >
     </CursorPagination>
-  </section>
+
+    <template #rail>
+      <SpacedVarCard v-if="canCreateCommunity">
+        <template #title>{{ t("create_community") }}</template>
+        <p>
+          {{
+            t("create_community_prompt", {
+              defaultValue: "Start a new community for a topic you care about.",
+            })
+          }}
+        </p>
+        <RouterLink to="/create_community">
+          <var-button type="primary">{{ t("create_community") }}</var-button>
+        </RouterLink>
+      </SpacedVarCard>
+      <SpacedVarCard v-if="myUser?.follows?.length">
+        <template #title>{{ t("subscribed") }}</template>
+        <ul class="rail-link-list">
+          <li
+            v-for="item in myUser.follows.slice(0, 6)"
+            :key="item.community.id"
+          >
+            <RouterLink :to="objectPath('community', item.community)">{{
+              item.community.title || item.community.name
+            }}</RouterLink>
+          </li>
+        </ul>
+      </SpacedVarCard>
+      <SpacedVarCard v-if="site">
+        <template #title>{{ site.name }}</template>
+        <p v-if="site.summary">{{ site.summary }}</p>
+        <RouterLink to="/site">{{
+          t("site_information", { defaultValue: "Site information" })
+        }}</RouterLink>
+      </SpacedVarCard>
+    </template>
+  </DirectoryPage>
 </template>
 
 <script setup lang="ts">
-import { objectPath } from "../services/objectPath";
 import { computed, ref } from "vue";
 import type {
   CommunityView,
@@ -157,12 +153,17 @@ import type {
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
 import CommunityFollowButton from "../components/CommunityFollowButton.vue";
-import FilterPanel from "../components/layout/FilterPanel.vue";
+import DirectoryEntityCard from "../components/layout/DirectoryEntityCard.vue";
+import DirectoryGrid from "../components/layout/DirectoryGrid.vue";
+import DirectoryPage from "../components/layout/DirectoryPage.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
+import LocalizedSelect from "../components/LocalizedSelect.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
+import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi } from "../services/api";
+import { objectPath } from "../services/objectPath";
 
 type CommunitiesData = {
   communities: PagedResponse<CommunityView>;
@@ -174,15 +175,16 @@ const { route, router, data, updateQuery, updateCursor } =
 const { t } = useLocalization();
 const communities = computed(() => data.value?.communities.items ?? []);
 const page = computed(() => data.value?.communities);
-const siteName = computed(
-  () => data.value?.site.site_view.site.name ?? "Lemmy",
-);
+const myUser = computed(() => data.value?.myUser);
+const site = computed(() => data.value?.site.site_view.site);
+const localSite = computed(() => data.value?.site.site_view.local_site);
+const siteName = computed(() => site.value?.name ?? "Lemmy");
 const canCreateCommunity = computed(() =>
   Boolean(
-    data.value?.myUser &&
-    !data.value.myUser.local_user_view.banned &&
-    (!data.value.site.site_view.local_site.community_creation_admin_only ||
-      data.value.myUser.local_user_view.local_user.admin),
+    myUser.value &&
+    !myUser.value.local_user_view.banned &&
+    (!localSite.value?.community_creation_admin_only ||
+      myUser.value.local_user_view.local_user.admin),
   ),
 );
 const searchText = ref("");
@@ -201,6 +203,21 @@ const sorts = [
   "subscribers",
   "subscribers_local",
 ];
+const sortOptions = computed(() =>
+  sorts.map(value => ({
+    label: t(value, { defaultValue: value }),
+    value,
+  })),
+);
+const listingOptions = computed(() => {
+  const values = ["local", "all", "subscribed"];
+  if (localSite.value?.suggested_multi_community_id) values.push("suggested");
+  if (myUser.value?.moderates.length) values.push("moderator_view");
+  return values.map(value => ({
+    label: t(value, { defaultValue: value }),
+    value,
+  }));
+});
 
 function value(key: string, fallback: string) {
   const current = route.query[key];
@@ -239,55 +256,45 @@ async function visitRandom() {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
-.filter-panel__content label {
-  display: grid;
+.directory-search {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
-.filter-panel__content .search-field {
+.directory-search :deep(.var-input) {
   flex: 1;
-  min-width: min(100%, 15rem);
+  min-width: 0;
 }
-.community-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  align-items: stretch;
-  gap: 1rem;
+.entity-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
-.community-grid :deep(.community-card) {
-  height: 100%;
-  box-sizing: border-box;
+.entity-icon {
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
 }
-@media (min-width: 64rem) {
-  .community-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 63.999rem) {
-  .community-grid {
-    grid-template-columns: 1fr;
-  }
-}
-.community-description {
-  display: -webkit-box;
-  height: 4.5em;
-  overflow: hidden;
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-.community-description :deep(p:first-child) {
-  margin-top: 0;
-}
-.community-description :deep(p:last-child) {
-  margin-bottom: 0;
+.entity-summary {
+  overflow-wrap: anywhere;
 }
 .card-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-2);
+}
+.rail-link-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.25rem;
 }
 </style>

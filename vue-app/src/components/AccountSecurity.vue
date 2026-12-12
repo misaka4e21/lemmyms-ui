@@ -47,6 +47,7 @@
         <code v-if="totpUrl" class="secret">{{ totpUrl }}</code>
         <var-input
           v-model="totpCode"
+          :hint="false"
           :placeholder="
             t('totp_2fa_token', { defaultValue: 'Authenticator code' })
           "
@@ -110,6 +111,7 @@
         <var-input
           v-model="deletePassword"
           type="password"
+          :hint="false"
           :placeholder="t('password')"
           autocomplete="current-password"
         />

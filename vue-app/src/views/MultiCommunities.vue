@@ -1,112 +1,84 @@
 <template>
-  <section
-    class="page-stack page-shell page-shell--wide"
-    aria-labelledby="page-title"
-  >
-    <PageHeader :eyebrow="siteName" :title="t('multi_communities')">
-      <template #actions>
-        <RouterLink v-if="canCreateMultiCommunity" to="/create_multi_community">
-          <var-button>
-            {{
-              t("create_multi_community", {
-                defaultValue: "Create multi-community",
-              })
-            }}
-          </var-button>
-        </RouterLink>
-      </template>
-    </PageHeader>
-    <form @submit.prevent="submitSearch">
-      <FilterPanel>
-        <label
-          >{{ t("listing_type", { defaultValue: "List" })
-          }}<var-select
-            :model-value="value('listingType', 'local')"
-            @update:model-value="
-              updateQuery({
-                listingType: $event,
-              })
-            "
+  <DirectoryPage rail-label="Multi-community directory">
+    <template #header>
+      <PageHeader :eyebrow="siteName" :title="t('multi_communities')">
+        <template #actions>
+          <RouterLink
+            v-if="canCreateMultiCommunity"
+            to="/create_multi_community"
           >
-            <template #selected>{{
-              t(value("listingType", "local"))
-            }}</template>
-            <var-option
-              value="local"
-              :disabled="!data?.site.site_view.local_site.federation_enabled"
-              :label="t('local')"
-            >
-              {{ t("local") }}
-            </var-option>
-            <var-option value="all" :label="t('all')">{{
-              t("all")
-            }}</var-option>
-            <var-option value="subscribed" :label="t('subscribed')">{{
-              t("subscribed")
-            }}</var-option>
-          </var-select></label
-        >
-        <label
-          >{{ t("sort")
-          }}<var-select
-            :model-value="value('sort', 'subscribers')"
-            @update:model-value="updateQuery({ sort: $event })"
-          >
-            <template #selected>{{ t(value("sort", "subscribers")) }}</template>
-            <var-option
-              v-for="sort in sorts"
-              :key="sort"
-              :value="sort"
-              :label="t(sort, { defaultValue: sort })"
-            >
-              {{ t(sort, { defaultValue: sort }) }}
-            </var-option>
-          </var-select></label
-        >
-        <label class="search-field"
-          >{{ t("search")
-          }}<var-input v-model="searchText" :placeholder="t('search')" /></label
-        ><var-button native-type="submit" type="primary">{{
+            <var-button>
+              {{
+                t("create_multi_community", {
+                  defaultValue: "Create multi-community",
+                })
+              }}
+            </var-button>
+          </RouterLink>
+        </template>
+      </PageHeader>
+    </template>
+
+    <template #toolbar>
+      <var-segmented-buttons
+        :model-value="value('listingType', 'local')"
+        :options="listingOptions"
+        :checkmark="false"
+        size="small"
+        @update:model-value="updateQuery({ listingType: String($event) })"
+      />
+      <LocalizedSelect
+        hide-label
+        :label="t('sort')"
+        :model-value="value('sort', 'subscribers')"
+        :options="sortOptions"
+        @update:model-value="updateQuery({ sort: String($event) })"
+      />
+      <form class="directory-search" @submit.prevent="submitSearch">
+        <var-input
+          v-model="searchText"
+          :hint="false"
+          :aria-label="t('search')"
+          :placeholder="t('search')"
+        />
+        <var-button native-type="submit" type="primary">{{
           t("search")
         }}</var-button>
-      </FilterPanel>
-    </form>
+      </form>
+    </template>
+
     <CursorPagination
       :previous="page?.prev_page"
       :next="page?.next_page"
       @change="updateCursor"
     >
-      <div v-if="items.length" class="community-grid">
-        <SpacedVarCard
-          v-for="item in items"
-          :key="item.multi.id"
-          class="community-card"
-        >
+      <DirectoryGrid v-if="items.length">
+        <DirectoryEntityCard v-for="item in items" :key="item.multi.id">
           <template #title>
             <RouterLink :to="objectPath('multi', item.multi)">{{
               item.multi.title || item.multi.name
             }}</RouterLink>
           </template>
-          <template #subtitle
-            >{{ item.multi.communities }} {{ t("communities") }} ·
+          <template #subtitle>
+            {{ item.multi.communities }} {{ t("communities") }} ·
             {{ item.multi.subscribers }}
-            {{ t("subscribers", { defaultValue: "subscribers" }) }}</template
-          >
+            {{ t("subscribers", { defaultValue: "subscribers" }) }}
+          </template>
           <MarkdownContent
-            class="markdown community-description"
+            class="markdown entity-summary"
             :source="item.multi.summary || ''"
           />
-          <template #extra>
+          <template #actions>
             <div class="card-actions">
-              <span
-                >{{ t("created_by", { defaultValue: "Created by" }) }}
-                {{ item.owner.display_name || item.owner.name }}</span
-              >
+              <span class="entity-owner">
+                {{ t("created_by", { defaultValue: "Created by" }) }}
+                {{ item.owner.display_name || item.owner.name }}
+              </span>
               <MultiCommunityFollowButton :multi-community="item" />
             </div>
           </template>
-        </SpacedVarCard>
-      </div>
+        </DirectoryEntityCard>
+      </DirectoryGrid>
       <SpacedVarCard v-else>
         <p>
           {{
@@ -117,11 +89,54 @@
         </p>
       </SpacedVarCard>
     </CursorPagination>
-  </section>
+
+    <template #rail>
+      <SpacedVarCard v-if="canCreateMultiCommunity">
+        <template #title>{{
+          t("create_multi_community", {
+            defaultValue: "Create multi-community",
+          })
+        }}</template>
+        <p>
+          {{
+            t("create_multi_community_prompt", {
+              defaultValue: "Collect communities into a single feed.",
+            })
+          }}
+        </p>
+        <RouterLink to="/create_multi_community">
+          <var-button type="primary">{{
+            t("create_multi_community", {
+              defaultValue: "Create multi-community",
+            })
+          }}</var-button>
+        </RouterLink>
+      </SpacedVarCard>
+      <SpacedVarCard v-if="myUser?.multi_community_follows?.length">
+        <template #title>{{ t("multi_communities") }}</template>
+        <ul class="rail-link-list">
+          <li
+            v-for="item in myUser.multi_community_follows.slice(0, 6)"
+            :key="item.multi.id"
+          >
+            <RouterLink :to="objectPath('multi', item.multi)">{{
+              item.multi.title || item.multi.name
+            }}</RouterLink>
+          </li>
+        </ul>
+      </SpacedVarCard>
+      <SpacedVarCard v-if="site">
+        <template #title>{{ site.name }}</template>
+        <p v-if="site.summary">{{ site.summary }}</p>
+        <RouterLink to="/site">{{
+          t("site_information", { defaultValue: "Site information" })
+        }}</RouterLink>
+      </SpacedVarCard>
+    </template>
+  </DirectoryPage>
 </template>
 
 <script setup lang="ts">
-import { objectPath } from "../services/objectPath";
 import { computed, ref } from "vue";
 import type {
   GetSiteResponse,
@@ -132,12 +147,17 @@ import type {
 } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
-import FilterPanel from "../components/layout/FilterPanel.vue";
+import DirectoryEntityCard from "../components/layout/DirectoryEntityCard.vue";
+import DirectoryGrid from "../components/layout/DirectoryGrid.vue";
+import DirectoryPage from "../components/layout/DirectoryPage.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
+import LocalizedSelect from "../components/LocalizedSelect.vue";
 import MultiCommunityFollowButton from "../components/MultiCommunityFollowButton.vue";
 import MarkdownContent from "../components/MarkdownContent.vue";
+import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { objectPath } from "../services/objectPath";
 
 type PageData = {
   multiCommunities: PagedResponse<MultiCommunityView>;
@@ -150,12 +170,11 @@ const { t } = useLocalization();
 const page = computed(() => data.value?.multiCommunities);
 const items = computed(() => page.value?.items ?? []);
 const myUser = computed(() => data.value?.myUser);
+const site = computed(() => data.value?.site.site_view.site);
 const canCreateMultiCommunity = computed(() =>
   Boolean(myUser.value && !myUser.value.local_user_view.banned),
 );
-const siteName = computed(
-  () => data.value?.site.site_view.site.name ?? "Lemmy",
-);
+const siteName = computed(() => site.value?.name ?? "Lemmy");
 const searchText = ref("");
 const sorts: MultiCommunitySortType[] = [
   "subscribers",
@@ -166,6 +185,18 @@ const sorts: MultiCommunitySortType[] = [
   "name_asc",
   "name_desc",
 ];
+const sortOptions = computed(() =>
+  sorts.map(value => ({
+    label: t(value, { defaultValue: value }),
+    value,
+  })),
+);
+const listingOptions = computed(() =>
+  ["local", "all", "subscribed"].map(value => ({
+    label: t(value, { defaultValue: value }),
+    value,
+  })),
+);
 function value(key: string, fallback: string) {
   const current = route.query[key];
   return typeof current === "string" ? current : fallback;
@@ -185,60 +216,34 @@ function submitSearch() {
 </script>
 
 <style scoped>
-.filter-panel__content label {
-  display: grid;
+.directory-search {
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
   gap: var(--space-2);
+  min-width: 0;
 }
-
-.filter-panel__content .search-field {
+.directory-search :deep(.var-input) {
   flex: 1;
-  min-width: min(100%, 15rem);
+  min-width: 0;
 }
-
-.community-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  align-items: stretch;
-  gap: 1rem;
+.entity-summary {
+  overflow-wrap: anywhere;
 }
-
-.community-grid :deep(.community-card) {
-  height: 100%;
-  box-sizing: border-box;
+.entity-owner {
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
 }
-@media (min-width: 64rem) {
-  .community-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 63.999rem) {
-  .community-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.community-description {
-  display: -webkit-box;
-  height: 4.5em;
-  overflow: hidden;
-  line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.community-description :deep(p:first-child) {
-  margin-top: 0;
-}
-
-.community-description :deep(p:last-child) {
-  margin-bottom: 0;
-}
-
 .card-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-2);
+}
+.rail-link-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.25rem;
 }
 </style>

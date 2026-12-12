@@ -49,6 +49,7 @@
   --layout-auth: 36rem;
   --layout-feed: 40rem;
   --layout-discussion: 42rem;
+  --layout-directory: 45rem;
   --measure: 43rem;
 
   /* Shell breakpoints: 30rem, 40rem, 48rem, 64rem, 75rem, 80rem. */

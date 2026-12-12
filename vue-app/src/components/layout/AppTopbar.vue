@@ -38,6 +38,12 @@
           prepend-icon="magnify"
           clearable
         />
+        <var-button
+          class="topbar-search-button"
+          native-type="submit"
+          type="primary"
+          >{{ t("search", { defaultValue: "Search" }) }}</var-button
+        >
       </form>
       <TopbarIconButton
         class="mobile-search-button"
@@ -288,11 +294,25 @@ defineExpose({
 }
 
 .topbar-search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   width: min(100%, 36rem);
 }
 
 .topbar-search__input {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar-search__input :deep(.var-field-decorator) {
+  --field-decorator-standard-normal-non-hint-margin-top: 0px;
+  --field-decorator-standard-normal-non-hint-margin-bottom: 0px;
+}
+
+.topbar-search-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .topbar-search__input :deep(.var-input__decorator) {

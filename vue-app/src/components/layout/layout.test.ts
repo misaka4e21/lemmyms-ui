@@ -10,6 +10,7 @@ import FilterPanel from "./FilterPanel.vue";
 import PageHeader from "./PageHeader.vue";
 import SocialLayout from "./SocialLayout.vue";
 import ContextRail from "./ContextRail.vue";
+import DirectoryPage from "./DirectoryPage.vue";
 import TopbarIconButton from "./TopbarIconButton.vue";
 
 describe("shared layout components", () => {
@@ -126,6 +127,36 @@ describe("shared layout components", () => {
     );
     expect(host.querySelector(".context-rail__summary")?.textContent).toContain(
       "About",
+    );
+    app.unmount();
+  });
+
+  it("renders the directory layout with a toolbar and rail", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp({
+      render: () =>
+        h(
+          DirectoryPage,
+          { railLabel: "Directory" },
+          {
+            header: () => h("h1", { id: "page-title" }, "Directory"),
+            toolbar: () => h("span", "Toolbar"),
+            default: () => h("p", "Results"),
+            rail: () => h("p", "Rail"),
+          },
+        ),
+    });
+    app.component("var-paper", Paper);
+    app.mount(host);
+
+    expect(host.querySelector(".social-layout--directory")).not.toBeNull();
+    expect(host.querySelector(".directory-toolbar")).not.toBeNull();
+    expect(host.querySelector(".context-rail__summary")?.textContent).toContain(
+      "Directory",
+    );
+    expect(host.querySelector(".social-layout__main")?.textContent).toContain(
+      "Results",
     );
     app.unmount();
   });
