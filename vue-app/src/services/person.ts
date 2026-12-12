@@ -6,7 +6,7 @@ export function personIdentity(person: Person): string {
     ? `@${person.name}`
     : `@${person.name}@${actorDomain(person.ap_id)}`;
 
-  return nickname ? `${nickname} (${handle})` : handle;
+  return nickname ? `${handle} (${nickname})` : handle;
 }
 
 function actorDomain(actorId: string): string {

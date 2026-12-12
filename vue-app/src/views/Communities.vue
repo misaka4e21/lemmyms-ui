@@ -5,22 +5,8 @@
         <template #actions>
           <div class="header-actions">
             <RouterLink v-if="canCreateCommunity" to="/create_community">
-              <var-button :disabled="randomBusy">{{
-                t("create_community")
-              }}</var-button>
+              <var-button>{{ t("create_community") }}</var-button>
             </RouterLink>
-            <var-button
-              :aria-label="
-                t('visit_random_community', {
-                  defaultValue: 'Visit a random community',
-                })
-              "
-              :disabled="randomBusy"
-              @click="visitRandom"
-              >{{
-                t("visit_random_community", { defaultValue: "Random" })
-              }}</var-button
-            >
           </div>
         </template>
       </PageHeader>
@@ -162,7 +148,6 @@ import MarkdownContent from "../components/MarkdownContent.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
-import { lemmyApi } from "../services/api";
 import { objectPath } from "../services/objectPath";
 
 type CommunitiesData = {
@@ -188,7 +173,6 @@ const canCreateCommunity = computed(() =>
   ),
 );
 const searchText = ref("");
-const randomBusy = ref(false);
 const sorts = [
   "active_monthly",
   "active_weekly",
@@ -234,20 +218,6 @@ function submitSearch() {
         listingType: value("listingType", "local"),
       },
     });
-}
-async function visitRandom() {
-  randomBusy.value = true;
-  try {
-    const result = await lemmyApi.getRandomCommunity({
-      type_: value("listingType", "local") as never,
-    });
-    if (result.state === "success")
-      await router.push(
-        objectPath("community", result.data.community_view.community),
-      );
-  } finally {
-    randomBusy.value = false;
-  }
 }
 </script>
 
