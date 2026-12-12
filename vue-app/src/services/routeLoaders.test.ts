@@ -795,6 +795,54 @@ describe("route data loaders", () => {
     expect(result.contentType).toBe("comments");
   });
 
+  it("loads the current user's uploads without sending an unsupported content type", async () => {
+    vi.spyOn(lemmyApi, "getPersonDetails").mockResolvedValue(
+      success({ person_view: { person: { id: 28 } } }),
+    );
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue(
+      success({ local_user_view: { person: { id: 28 } } }),
+    );
+    const listMedia = vi
+      .spyOn(lemmyApi, "listMedia")
+      .mockResolvedValue(success({ items: [] }));
+    const listContent = vi.spyOn(lemmyApi, "listPersonContent");
+
+    const result = await loadProfile(
+      route("/u/alice?contentType=uploads&viewType=saved&cursor=media-page-2"),
+    );
+
+    expect(listMedia).toHaveBeenCalledWith({
+      page_cursor: "media-page-2",
+      limit: 20,
+    });
+    expect(listContent).not.toHaveBeenCalled();
+    expect(result.contentType).toBe("uploads");
+  });
+
+  it("falls back to all content when another profile requests uploads", async () => {
+    vi.spyOn(lemmyApi, "getPersonDetails").mockResolvedValue(
+      success({ person_view: { person: { id: 28 } } }),
+    );
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+    } as never);
+    const listContent = vi
+      .spyOn(lemmyApi, "listPersonContent")
+      .mockResolvedValue(success({ items: [] }));
+
+    const result = await loadProfile(
+      route("/u/fediverse_user?contentType=uploads"),
+    );
+
+    expect(listContent).toHaveBeenCalledWith({
+      username: "fediverse_user",
+      type_: "all",
+      page_cursor: undefined,
+      limit: 20,
+    });
+    expect(result.contentType).toBe("all");
+  });
+
   it("loads saved, liked, read, and hidden personal collections from their URL filters", async () => {
     vi.spyOn(lemmyApi, "getPersonDetails").mockResolvedValue(
       success({ person_view: { person: { id: 28 } } }),

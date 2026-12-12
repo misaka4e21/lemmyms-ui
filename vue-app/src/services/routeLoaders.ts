@@ -611,7 +611,17 @@ export async function loadProfile(route: RouteLocationNormalized) {
   const isMe =
     myUser?.local_user_view.person.id === person.person_view.person.id;
   const viewType = queryString(route, "viewType", "all");
-  const contentType = queryString(route, "contentType", "all");
+  const requestedContentType = queryString(route, "contentType", "all");
+  const contentType =
+    requestedContentType === "uploads"
+      ? isMe
+        ? "uploads"
+        : "all"
+      : requestedContentType === "posts" || requestedContentType === "comments"
+        ? requestedContentType
+        : "all";
+  const contentFilter: "all" | "posts" | "comments" | undefined =
+    contentType === "uploads" ? undefined : contentType;
   const pageCursor = cursor(route);
   if (isMe && contentType === "uploads") {
     const uploads = await dataOf(
@@ -622,7 +632,7 @@ export async function loadProfile(route: RouteLocationNormalized) {
   if (isMe && viewType === "saved") {
     const items = await dataOf(
       lemmyApi.listPersonSaved({
-        type_: contentType as "all" | "posts" | "comments",
+        type_: contentFilter,
         page_cursor: pageCursor,
         limit: 20,
       }),
@@ -632,7 +642,7 @@ export async function loadProfile(route: RouteLocationNormalized) {
   if (isMe && viewType === "liked") {
     const items = await dataOf(
       lemmyApi.listPersonLiked({
-        type_: contentType as "all" | "posts" | "comments",
+        type_: contentFilter,
         page_cursor: pageCursor,
         limit: 20,
       }),
@@ -654,7 +664,7 @@ export async function loadProfile(route: RouteLocationNormalized) {
   const items = await dataOf(
     lemmyApi.listPersonContent({
       username,
-      type_: contentType as "all" | "posts" | "comments",
+      type_: contentFilter,
       page_cursor: pageCursor,
       limit: 20,
     }),

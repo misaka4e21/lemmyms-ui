@@ -305,10 +305,10 @@
             :options="contentTypes"
             :checkmark="false"
             size="small"
-            @update:model-value="setQuery('contentType', $event)"
+            @update:model-value="setContentType"
           />
           <LocalizedSelect
-            v-if="isMe"
+            v-if="isMe && value('contentType', 'all') !== 'uploads'"
             hide-label
             :label="t('view', { defaultValue: 'Collection' })"
             :model-value="value('viewType', 'all')"
@@ -540,10 +540,15 @@ watch(
   },
   { immediate: true },
 );
-const contentTypes = ["all", "posts", "comments", "uploads"].map(value => ({
-  label: t(value, { defaultValue: value }),
-  value,
-}));
+const contentTypes = computed(() =>
+  (isMe.value
+    ? ["all", "posts", "comments", "uploads"]
+    : ["all", "posts", "comments"]
+  ).map(value => ({
+    label: t(value, { defaultValue: value }),
+    value,
+  })),
+);
 const viewTypes = ["all", "saved", "liked", "read", "hidden"].map(value => ({
   label: t(value, { defaultValue: value }),
   value,
@@ -599,6 +604,11 @@ async function viewRegistration() {
 function setQuery(key: string, next: string | number | Array<string | number>) {
   if (typeof next === "string" || typeof next === "number")
     void updateQuery({ [key]: String(next) });
+}
+function setContentType(next: string) {
+  const query: Record<string, string | undefined> = { contentType: next };
+  if (next === "uploads") query.viewType = undefined;
+  void updateQuery(query);
 }
 async function toggleBlock() {
   const person = profile.value?.person_view.person;

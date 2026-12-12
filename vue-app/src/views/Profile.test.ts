@@ -5,6 +5,8 @@ import {
   _CardComponent as Card,
   _InputComponent as Input,
   _OptionComponent as Option,
+  _SegmentedButtonComponent as SegmentedButton,
+  _SegmentedButtonsComponent as SegmentedButtons,
   _SelectComponent as Select,
 } from "@varlet/ui";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -395,6 +397,57 @@ describe("profile administration actions", () => {
     ).toContain("News");
     app.unmount();
     router.options.history.destroy();
+  });
+
+  it("offers uploads only on the current user's profile and clears the collection filter", async () => {
+    const otherRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: "/u/:name", component: Profile, meta: { routeData } }],
+    });
+    await otherRouter.push("/u/alice");
+    await otherRouter.isReady();
+    const otherApp = createApp(Profile);
+    otherApp.component("var-segmented-buttons", SegmentedButtons);
+    otherApp.component("var-segmented-button", SegmentedButton);
+    otherApp.provide("i18n", await createLocalization("en"));
+    otherApp.use(otherRouter);
+    const otherHost = document.createElement("div");
+    document.body.append(otherHost);
+    otherApp.mount(otherHost);
+    expect(otherHost.textContent).toContain("Comments");
+    expect(otherHost.textContent).not.toContain("Uploads");
+    otherApp.unmount();
+    otherRouter.options.history.destroy();
+
+    const ownData = structuredClone(routeData);
+    ownData.data.isMe = true;
+    const ownRouter = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: "/u/:name", component: Profile, meta: { routeData: ownData } },
+      ],
+    });
+    await ownRouter.push("/u/alice?viewType=saved&contentType=posts");
+    await ownRouter.isReady();
+    const ownApp = createApp(Profile);
+    ownApp.component("var-segmented-buttons", SegmentedButtons);
+    ownApp.component("var-segmented-button", SegmentedButton);
+    ownApp.provide("i18n", await createLocalization("en"));
+    ownApp.use(ownRouter);
+    const ownHost = document.createElement("div");
+    document.body.append(ownHost);
+    ownApp.mount(ownHost);
+    const uploadsButton = Array.from(ownHost.querySelectorAll("button")).find(
+      button => button.textContent?.trim() === "Uploads",
+    );
+    expect(uploadsButton).toBeDefined();
+    uploadsButton?.click();
+    await vi.waitFor(() =>
+      expect(ownRouter.currentRoute.value.query.contentType).toBe("uploads"),
+    );
+    expect(ownRouter.currentRoute.value.query.viewType).toBeUndefined();
+    ownApp.unmount();
+    ownRouter.options.history.destroy();
   });
 
   it("loads an existing personal note into the editor", async () => {
