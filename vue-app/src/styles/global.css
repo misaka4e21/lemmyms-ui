@@ -253,6 +253,26 @@ main {
   }
 }
 
+.workspace.workspace--nav-collapsed {
+  grid-template-columns: var(--shell-nav-collapsed) minmax(0, 1fr);
+}
+
+.navigation-panel.navigation-panel-collapsed {
+  width: var(--shell-nav-collapsed);
+}
+
+@media (min-width: 48rem) and (max-width: 79.999rem) {
+  .workspace.workspace--nav-collapsed {
+    grid-template-columns: 0 minmax(0, 1fr);
+  }
+
+  .navigation-panel.navigation-panel-collapsed {
+    width: 0;
+    overflow: hidden;
+    border-inline-end: 0;
+  }
+}
+
 @media (max-width: 47.999rem) {
   :root {
     --shell-topbar-height: 56px;

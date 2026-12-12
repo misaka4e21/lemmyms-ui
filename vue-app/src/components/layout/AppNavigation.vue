@@ -1,8 +1,80 @@
 <template>
   <nav
     class="app-navigation"
+    :class="{ 'app-navigation--collapsed': collapsed }"
     :aria-label="t('navigation', { defaultValue: 'Navigation' })"
   >
+    <header v-if="drawer" class="drawer-header">
+      <TopbarIconButton
+        class="drawer-toggle"
+        :label="t('close_navigation', { defaultValue: 'Close navigation' })"
+        @click="$emit('toggle')"
+      >
+        <var-icon name="window-close" aria-hidden="true" />
+      </TopbarIconButton>
+      <span class="drawer-title">{{
+        t("navigation", { defaultValue: "Navigation" })
+      }}</span>
+    </header>
+
+    <section
+      v-if="drawer"
+      class="drawer-account"
+      :aria-label="t('account', { defaultValue: 'Account' })"
+    >
+      <template v-if="account">
+        <RouterLink
+          class="drawer-user"
+          :to="profilePath"
+          @click="$emit('navigate')"
+        >
+          <UserAvatar
+            :src="account.avatar ?? undefined"
+            :text="account.name.slice(0, 1)"
+            size="normal"
+          />
+          <span class="drawer-user__identity">
+            <strong>{{ account.displayName || account.name }}</strong>
+            <span class="drawer-user__handle">@{{ account.name }}</span>
+          </span>
+        </RouterLink>
+        <div class="drawer-quick-links">
+          <RouterLink
+            class="drawer-quick-link"
+            to="/notifications"
+            @click="$emit('navigate')"
+          >
+            <var-icon name="bell-outline" aria-hidden="true" />
+            <span>{{ t("notifications") }}</span>
+            <var-badge
+              v-if="unreadCount > 0"
+              :value="unreadCount"
+              max-value="99"
+            />
+          </RouterLink>
+          <RouterLink
+            class="drawer-quick-link"
+            to="/community_invitations"
+            @click="$emit('navigate')"
+          >
+            <var-icon name="email-outline" aria-hidden="true" />
+            <span>{{ t("community_invitations") }}</span>
+            <var-badge
+              v-if="invitationCount > 0"
+              :value="invitationCount"
+              max-value="99"
+            />
+          </RouterLink>
+        </div>
+      </template>
+      <div v-else class="drawer-user drawer-user--guest">
+        <span>{{ t("not_signed_in", { defaultValue: "Not signed in" }) }}</span>
+        <var-button type="primary" text @click="$emit('login')">{{
+          t("login", { defaultValue: "Log in" })
+        }}</var-button>
+      </div>
+    </section>
+
     <div class="app-navigation__groups">
       <section v-for="group in groups" :key="group.label" class="nav-group">
         <p class="nav-group__label type-overline">{{ group.label }}</p>
@@ -30,136 +102,34 @@
         </RouterLink>
       </section>
     </div>
-
-    <div class="app-navigation__footer">
-      <var-menu
-        v-if="account"
-        ref="accountMenu"
-        trigger="click"
-        placement="top-start"
-        :offset-y="8"
-      >
-        <var-button class="nav-user" text>
-          <UserAvatar
-            :src="account.avatar ?? undefined"
-            :text="account.name.slice(0, 1)"
-            size="mini"
-          />
-          <span class="nav-user__name">{{ account.name }}</span>
-        </var-button>
-        <template #menu>
-          <section class="account-menu">
-            <RouterLink
-              class="account-menu__profile"
-              :to="profilePath"
-              @click="closeAccountMenu"
-            >
-              <UserAvatar
-                :src="account.avatar ?? undefined"
-                :text="account.name.slice(0, 1)"
-                size="small"
-              />
-              <span>{{ account.name }}</span>
-            </RouterLink>
-            <RouterLink
-              class="account-menu__item"
-              to="/notifications"
-              @click="closeAccountMenu"
-            >
-              <var-icon name="bell-outline" aria-hidden="true" />
-              <span>{{ t("notifications") }}</span>
-              <var-badge
-                v-if="unreadCount > 0"
-                :value="unreadCount"
-                max-value="99"
-              />
-            </RouterLink>
-            <RouterLink
-              class="account-menu__item"
-              to="/community_invitations"
-              @click="closeAccountMenu"
-            >
-              <var-icon name="email-outline" aria-hidden="true" />
-              <span>{{ t("community_invitations") }}</span>
-              <var-badge
-                v-if="invitationCount > 0"
-                :value="invitationCount"
-                max-value="99"
-              />
-            </RouterLink>
-            <RouterLink
-              class="account-menu__item"
-              to="/settings"
-              @click="closeAccountMenu"
-            >
-              <var-icon name="cog-outline" aria-hidden="true" />
-              <span>{{ t("settings") }}</span>
-            </RouterLink>
-            <div class="account-menu__preference">
-              <span>{{ t("theme", { defaultValue: "Theme" }) }}</span>
-              <ThemeToggle />
-            </div>
-            <LocalizedSelect
-              class="account-menu__language"
-              :label="t('language', { defaultValue: 'Language' })"
-              :model-value="language"
-              :options="languageOptions"
-              @update:model-value="$emit('change-language', $event)"
-            />
-            <var-button class="account-menu__item" text @click="logout">
-              <var-icon name="power" aria-hidden="true" />
-              <span>{{ t("logout") }}</span>
-            </var-button>
-          </section>
-        </template>
-      </var-menu>
-      <var-button v-else class="nav-login" text @click="$emit('login')">{{
-        t("login", { defaultValue: "Log in" })
-      }}</var-button>
-
-      <div v-if="!account" class="nav-preferences">
-        <ThemeToggle />
-        <LocalizedSelect
-          class="nav-language"
-          :label="t('language', { defaultValue: 'Language' })"
-          hide-label
-          :model-value="language"
-          :options="languageOptions"
-          @update:model-value="$emit('change-language', $event)"
-        />
-      </div>
-    </div>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { RouterLink } from "vue-router";
 import { useLocalization } from "../../composables/useLocalization";
-import ThemeToggle from "../ThemeToggle.vue";
 import UserAvatar from "../UserAvatar.vue";
-import LocalizedSelect from "../LocalizedSelect.vue";
+import TopbarIconButton from "./TopbarIconButton.vue";
 import type { NavigationGroup, NavigationItem } from "./navigation";
 
 const props = defineProps<{
   groups: NavigationGroup[];
   currentPath: string;
-  account?: { name: string; avatar?: string | null };
-  language: string;
-  languageOptions: Array<{ label: string; value: string }>;
+  account?: { name: string; displayName?: string; avatar?: string | null };
   unreadCount: number;
   invitationCount: number;
+  drawer?: boolean;
+  collapsed?: boolean;
 }>();
 
 const emit = defineEmits<{
   navigate: [];
   login: [];
-  logout: [];
-  "change-language": [value: string | number | Array<string | number>];
+  toggle: [];
 }>();
 
 const { t } = useLocalization();
-const accountMenu = ref<{ close: () => void }>();
 const profilePath = computed(() =>
   props.account ? "/u/" + props.account.name : "/",
 );
@@ -171,16 +141,6 @@ function isActive(item: NavigationItem) {
     item.prefixes?.some(prefix => props.currentPath.startsWith(prefix)),
   );
 }
-
-function closeAccountMenu() {
-  accountMenu.value?.close();
-  emit("navigate");
-}
-
-function logout() {
-  accountMenu.value?.close();
-  emit("logout");
-}
 </script>
 
 <style scoped>
@@ -190,6 +150,90 @@ function logout() {
   min-height: 100%;
   padding: var(--space-3);
   gap: var(--space-3);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--divider);
+}
+
+.drawer-title {
+  color: var(--text-primary);
+  font-size: var(--font-size-title);
+  font-weight: var(--weight-emphasis);
+}
+
+.drawer-account {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+}
+
+.drawer-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.drawer-user__identity {
+  display: grid;
+  min-width: 0;
+  gap: 0.1rem;
+}
+
+.drawer-user__identity strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-size-subtitle);
+  line-height: var(--line-height-subtitle);
+}
+
+.drawer-user__handle {
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawer-user--guest {
+  justify-content: space-between;
+  color: var(--text-secondary);
+}
+
+.drawer-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--divider);
+}
+
+.drawer-quick-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 36px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--font-size-body-2);
+  text-decoration: none;
+}
+
+.drawer-quick-link:hover {
+  background: var(--surface-hover);
 }
 
 .app-navigation__groups {
@@ -256,87 +300,18 @@ function logout() {
   white-space: nowrap;
 }
 
-.app-navigation__footer {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--divider);
-}
-
-.nav-user {
-  justify-content: flex-start;
-  width: 100%;
-  min-height: 44px;
-  gap: var(--space-2);
-}
-
-.nav-user__name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.nav-preferences {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-inline: var(--space-1);
-}
-
-.nav-language {
-  flex: 1;
-  min-width: 0;
-}
-
-.nav-language :deep(.var-select) {
-  min-width: 0;
-}
-
-.nav-login {
-  justify-content: flex-start;
-  width: 100%;
-}
-
-.account-menu {
-  display: grid;
-  gap: var(--space-1);
-  width: min(16rem, calc(100vw - 2rem));
-  padding: var(--space-2);
-}
-
-.account-menu__profile,
-.account-menu__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 40px;
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  color: var(--text-primary);
-  text-decoration: none;
-}
-
-.account-menu__profile:hover,
-.account-menu__item:hover {
-  background: var(--surface-hover);
-}
-
-.account-menu__profile {
-  padding-block: var(--space-2);
-  border-bottom: 1px solid var(--divider);
-  font-weight: var(--weight-emphasis);
-}
-.account-menu__preference {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 40px;
+.app-navigation--collapsed {
   padding-inline: var(--space-2);
 }
-.account-menu__language {
-  padding-inline: var(--space-2);
+
+.app-navigation--collapsed .nav-group__label,
+.app-navigation--collapsed .nav-item__label {
+  display: none;
+}
+
+.app-navigation--collapsed .nav-item {
+  justify-content: center;
+  padding-inline: 0;
 }
 
 @media (min-width: 48rem) and (max-width: 79.999rem) {
@@ -345,18 +320,11 @@ function logout() {
   }
 
   .nav-group__label,
-  .nav-item__label,
-  .nav-user__name,
-  .nav-preferences {
+  .nav-item__label {
     display: none;
   }
 
   .nav-item {
-    justify-content: center;
-    padding-inline: 0;
-  }
-
-  .nav-user {
     justify-content: center;
     padding-inline: 0;
   }

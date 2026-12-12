@@ -56,8 +56,8 @@
 
 ## 8. Drawer header and top-bar account menu
 
-- [ ] 8.1 Restore a top-left toggle button in the mobile drawer header. The button closes the drawer and returns focus to the top app bar menu button. Extend vue-app/src/shell.test.ts to cover opening, focus placement, toggle close, and focus return.
-- [ ] 8.2 Add the drawer user information card above the navigation list. Show avatar, display name, handle, and quick links to profile, notifications, and invitations. Show a sign-in action when signed out. Verify vue-app/src/shell.test.ts and a 375px layout check.
-- [ ] 8.3 Move the full account menu from the navigation footer to the top-right avatar in vue-app/src/components/layout/AppTopbar.vue. Include profile, notifications, invitations, settings, theme, language, and logout. Extend AppTopbar and shell tests for the avatar trigger and menu contents.
-- [ ] 8.4 Remove the account card and preference controls from the navigation footer in vue-app/src/components/layout/AppNavigation.vue. Keep the icon rail and full navigation focused on destinations. Verify no duplicate account menu appears at 1024px and 1440px.
-- [ ] 8.5 Update docs/vue3-application.md and docs-varlet-audit.md for the drawer header and top-bar account menu. Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue, then run openspec validate modernize-social-interface --strict.
+- [x] 8.1 Restore a top-left toggle button in the mobile drawer header. The button closes the drawer and returns focus to the top app bar menu button. Extend vue-app/src/shell.test.ts to cover opening, focus placement, toggle close, and focus return.
+- [x] 8.2 Add the drawer user information card above the navigation list. Show avatar, display name, handle, and quick links to profile, notifications, and invitations. Show a sign-in action when signed out. Verify vue-app/src/shell.test.ts and a 375px layout check.
+- [x] 8.3 Move the full account menu from the navigation footer to the top-right avatar in vue-app/src/components/layout/AppTopbar.vue. Include profile, notifications, invitations, settings, theme, language, and logout. Extend AppTopbar and shell tests for the avatar trigger and menu contents.
+- [x] 8.4 Remove the account card and preference controls from the navigation footer in vue-app/src/components/layout/AppNavigation.vue. Keep the icon rail and full navigation focused on destinations. Verify no duplicate account menu appears at 1024px and 1440px.
+- [x] 8.5 Update docs/vue3-application.md and docs-varlet-audit.md for the drawer header and top-bar account menu. Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue, then run openspec validate modernize-social-interface --strict.

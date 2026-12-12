@@ -11,6 +11,8 @@ import {
   _ListComponent as List,
   _CellComponent as Cell,
   _AvatarComponent as Avatar,
+  _SelectComponent as Select,
+  _OptionComponent as Option,
 } from "@varlet/ui";
 
 import AppTopbar from "./AppTopbar.vue";
@@ -33,6 +35,9 @@ async function mountTopbar(overrides: Record<string, unknown> = {}) {
     unreadCount: 0,
     status: "authenticated",
     account: { name: "alice" },
+    invitationCount: 0,
+    language: "en-US",
+    languageOptions: [{ label: "English", value: "en-US" }],
     onCreate,
     onSearch,
     onLogin,
@@ -47,6 +52,8 @@ async function mountTopbar(overrides: Record<string, unknown> = {}) {
   app.component("var-list", List);
   app.component("var-cell", Cell);
   app.component("var-avatar", Avatar);
+  app.component("var-select", Select);
+  app.component("var-option", Option);
   app.provide("i18n", await createLocalization("en"));
   app.use(router);
   app.mount(host);
@@ -80,6 +87,14 @@ describe("application top bar", () => {
       ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await nextTick();
     expect(onSearch).toHaveBeenCalledWith("lemmy");
+
+    host.querySelector<HTMLButtonElement>(".account-button")?.click();
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain("Notifications"),
+    );
+    expect(document.body.textContent).toContain("Community invitations");
+    expect(document.body.textContent).toContain("Settings");
+    expect(document.body.textContent).toContain("Logout");
 
     app.unmount();
     router.options.history.destroy();

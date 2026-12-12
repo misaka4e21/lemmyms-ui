@@ -2,12 +2,11 @@
   <header class="app-topbar" role="banner">
     <div class="app-topbar__brand">
       <TopbarIconButton
-        v-if="showMenu"
         ref="menuButton"
         class="menu-button"
         :label="t('navigation', { defaultValue: 'Navigation' })"
         :aria-expanded="menuExpanded"
-        aria-controls="primary-navigation-dialog"
+        :aria-controls="menuControls"
         @click="$emit('menu')"
       >
         <var-icon aria-hidden="true" name="menu" />
@@ -61,17 +60,88 @@
           <span class="create-post-label">{{ t("create_post") }}</span>
         </var-button>
         <NotificationMenu :unread-count="unreadCount" />
-        <TopbarIconButton
-          class="account-button"
-          :label="account.name"
-          @click="$emit('profile')"
+        <var-menu
+          ref="accountMenu"
+          trigger="click"
+          placement="bottom-end"
+          :offset-y="8"
         >
-          <UserAvatar
-            :src="account.avatar ?? undefined"
-            :text="account.name.slice(0, 1)"
-            size="mini"
-          />
-        </TopbarIconButton>
+          <TopbarIconButton class="account-button" :label="account.name">
+            <UserAvatar
+              :src="account.avatar ?? undefined"
+              :text="account.name.slice(0, 1)"
+              size="mini"
+            />
+          </TopbarIconButton>
+          <template #menu>
+            <section
+              class="account-menu"
+              :aria-label="t('account', { defaultValue: 'Account' })"
+            >
+              <RouterLink
+                class="account-menu__profile"
+                :to="profilePath"
+                @click="closeAccountMenu"
+              >
+                <UserAvatar
+                  :src="account.avatar ?? undefined"
+                  :text="account.name.slice(0, 1)"
+                  size="small"
+                />
+                <span>{{ account.displayName || account.name }}</span>
+              </RouterLink>
+              <RouterLink
+                class="account-menu__item"
+                to="/notifications"
+                @click="closeAccountMenu"
+              >
+                <var-icon name="bell-outline" aria-hidden="true" />
+                <span>{{ t("notifications") }}</span>
+                <var-badge
+                  v-if="unreadCount > 0"
+                  :value="unreadCount"
+                  max-value="99"
+                />
+              </RouterLink>
+              <RouterLink
+                class="account-menu__item"
+                to="/community_invitations"
+                @click="closeAccountMenu"
+              >
+                <var-icon name="email-outline" aria-hidden="true" />
+                <span>{{ t("community_invitations") }}</span>
+                <var-badge
+                  v-if="invitationCount > 0"
+                  :value="invitationCount"
+                  max-value="99"
+                />
+              </RouterLink>
+              <RouterLink
+                class="account-menu__item"
+                to="/settings"
+                @click="closeAccountMenu"
+              >
+                <var-icon name="cog-outline" aria-hidden="true" />
+                <span>{{ t("settings") }}</span>
+              </RouterLink>
+              <div class="account-menu__preference">
+                <span>{{ t("theme", { defaultValue: "Theme" }) }}</span>
+                <ThemeToggle />
+              </div>
+              <LocalizedSelect
+                class="account-menu__language"
+                :label="t('language', { defaultValue: 'Language' })"
+                :model-value="language"
+                :options="languageOptions"
+                @update:model-value="$emit('change-language', $event)"
+              />
+              <var-button class="account-menu__item" text @click="logout">
+                <var-icon name="power" aria-hidden="true" />
+                <span>{{ t("logout") }}</span>
+              </var-button>
+            </section>
+          </template>
+        </var-menu>
       </template>
       <var-loading
         v-else-if="status === 'unknown' || status === 'loading'"
@@ -103,28 +173,37 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 import type { CurrentUserStatus } from "../../services/session";
 import { useLocalization } from "../../composables/useLocalization";
 import NotificationMenu from "../NotificationMenu.vue";
 import UserAvatar from "../UserAvatar.vue";
+import ThemeToggle from "../ThemeToggle.vue";
+import LocalizedSelect from "../LocalizedSelect.vue";
 import TopbarIconButton from "./TopbarIconButton.vue";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     brandName: string;
     brandIcon?: string;
-    showMenu?: boolean;
     menuExpanded?: boolean;
-    account?: { name: string; avatar?: string | null };
+    menuControls?: string;
+    account?: {
+      name: string;
+      displayName?: string;
+      avatar?: string | null;
+    };
     unreadCount: number;
+    invitationCount: number;
+    language: string;
+    languageOptions: Array<{ label: string; value: string }>;
     status: CurrentUserStatus;
   }>(),
   {
     brandIcon: undefined,
-    showMenu: false,
     menuExpanded: false,
+    menuControls: "primary-navigation",
     account: undefined,
   },
 );
@@ -133,14 +212,19 @@ const emit = defineEmits<{
   menu: [];
   search: [query: string];
   create: [];
-  profile: [];
   login: [];
+  logout: [];
+  "change-language": [value: string | number | Array<string | number>];
   "brand-icon-error": [];
 }>();
 
 const { t } = useLocalization();
 const searchText = ref("");
 const menuButton = ref<{ focus: () => void }>();
+const accountMenu = ref<{ close: () => void }>();
+const profilePath = computed(() =>
+  props.account ? "/u/" + props.account.name : "/",
+);
 
 function submitSearch() {
   emit("search", searchText.value.trim());
@@ -148,6 +232,15 @@ function submitSearch() {
 
 function openSearch() {
   emit("search", searchText.value.trim());
+}
+
+function closeAccountMenu() {
+  accountMenu.value?.close();
+}
+
+function logout() {
+  accountMenu.value?.close();
+  emit("logout");
 }
 
 defineExpose({
@@ -241,14 +334,60 @@ defineExpose({
   display: none;
 }
 
-.menu-button {
-  display: inline-flex;
+.account-menu {
+  display: grid;
+  gap: var(--space-1);
+  width: min(17rem, calc(100vw - 2rem));
+  padding: var(--space-2);
 }
 
-@media (min-width: 48rem) {
-  .menu-button {
-    display: none;
-  }
+.account-menu__profile,
+.account-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.account-menu__profile:hover,
+.account-menu__item:hover {
+  background: var(--surface-hover);
+}
+
+.account-menu__profile {
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--divider);
+  font-weight: var(--weight-emphasis);
+}
+
+.account-menu__item :deep(.var-badge) {
+  margin-inline-start: auto;
+}
+
+.account-menu__preference {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding-inline: var(--space-2);
+}
+
+.account-menu__preference :deep(.topbar-icon-button) {
+  width: 2.5rem;
+  min-width: 2.5rem;
+  height: 2.5rem;
+}
+
+.account-menu__language {
+  padding-inline: var(--space-2);
+}
+
+.menu-button {
+  display: inline-flex;
 }
 
 @media (max-width: 39.999rem) {

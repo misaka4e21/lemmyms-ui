@@ -127,6 +127,15 @@ describe("responsive navigation shell", () => {
     expect(
       host.querySelector('a[href="/community_invitations"]'),
     ).not.toBeNull();
+    const menu = host.querySelector<HTMLButtonElement>(".menu-button");
+    expect(menu).not.toBeNull();
+    menu?.click();
+    await nextTick();
+    expect(host.querySelector(".workspace--nav-collapsed")).not.toBeNull();
+    expect(host.querySelector(".navigation-panel-collapsed")).not.toBeNull();
+    menu?.click();
+    await nextTick();
+    expect(host.querySelector(".workspace--nav-collapsed")).toBeNull();
     expect(document.documentElement.dataset.theme).toBe("dark");
     app.unmount();
     router.options.history.destroy();
@@ -181,6 +190,8 @@ describe("responsive navigation shell", () => {
     await nextTick();
     const dialog = host.querySelector<HTMLElement>('[role="dialog"]');
     expect(dialog?.getAttribute("aria-modal")).toBe("true");
+    expect(dialog?.querySelector(".drawer-toggle")).not.toBeNull();
+    expect(dialog?.querySelector(".drawer-account")).not.toBeNull();
     expect(dialog?.querySelector('a[href="/communities"]')).not.toBeNull();
     expect(dialog?.querySelector('a[href="/site"]')).not.toBeNull();
     expect(host.querySelector("button.login-button")?.textContent).toContain(
@@ -188,7 +199,9 @@ describe("responsive navigation shell", () => {
     );
     expect(host.querySelector(".invitation-button")).toBeNull();
     expect(host.querySelector(".main-content-frame")).not.toBeNull();
-    expect(document.activeElement).toBe(dialog?.querySelector("a"));
+    expect(document.activeElement).toBe(
+      dialog?.querySelector(".drawer-toggle"),
+    );
 
     const focusable = dialog?.querySelectorAll<HTMLElement>(
       'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
@@ -199,7 +212,16 @@ describe("responsive navigation shell", () => {
     );
     expect(document.activeElement).toBe(focusable?.[0]);
 
-    dialog?.dispatchEvent(
+    dialog?.querySelector<HTMLButtonElement>(".drawer-toggle")?.click();
+    await nextTick();
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(menu);
+
+    menu?.click();
+    await nextTick();
+    await nextTick();
+    const reopened = host.querySelector<HTMLElement>('[role="dialog"]');
+    reopened?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
     );
     await nextTick();

@@ -9,20 +9,31 @@
       ref="topbar"
       :brand-name="brandName"
       :brand-icon="brandIcon"
-      :show-menu="isMobile"
-      :menu-expanded="navigationOpen"
+      :menu-expanded="isMobile ? navigationOpen : desktopNavigationOpen"
+      :menu-controls="
+        isMobile ? 'primary-navigation-dialog' : 'primary-navigation'
+      "
       :account="account"
       :unread-count="unreadCount"
+      :invitation-count="invitationCount"
+      :language="language"
+      :language-options="languageOptions"
       :status="currentUserStatus"
       @menu="toggleNavigation"
       @search="submitSearch"
       @create="openComposer"
-      @profile="openProfile"
       @login="router.push('/login')"
+      @logout="signOut"
+      @change-language="changeLanguage"
       @brand-icon-error="brandIconFailed = true"
     />
 
-    <div class="workspace">
+    <div
+      class="workspace"
+      :class="{
+        'workspace--nav-collapsed': !isMobile && !desktopNavigationOpen,
+      }"
+    >
       <var-overlay
         v-if="isMobile && navigationOpen"
         class="scrim"
@@ -33,7 +44,10 @@
         :id="isMobile ? 'primary-navigation-dialog' : 'primary-navigation'"
         ref="navigationPanel"
         class="navigation-panel"
-        :class="{ 'navigation-panel-modal': isMobile }"
+        :class="{
+          'navigation-panel-modal': isMobile,
+          'navigation-panel-collapsed': !isMobile && !desktopNavigationOpen,
+        }"
         :role="isMobile ? 'dialog' : 'complementary'"
         :aria-label="t('navigation', { defaultValue: 'Navigation' })"
         :aria-modal="isMobile ? 'true' : undefined"
@@ -43,14 +57,13 @@
           :groups="navigationGroups"
           :current-path="route.path"
           :account="account"
-          :language="language"
-          :language-options="languageOptions"
           :unread-count="unreadCount"
           :invitation-count="invitationCount"
+          :drawer="isMobile"
+          :collapsed="!isMobile && !desktopNavigationOpen"
           @navigate="onDestination"
           @login="router.push('/login')"
-          @logout="signOut"
-          @change-language="changeLanguage"
+          @toggle="closeNavigation(true)"
         />
       </aside>
 
@@ -230,7 +243,11 @@ const languageOptions = computed(() =>
 const account = computed(() => {
   const person = myUser.value?.local_user_view.person;
   return person
-    ? { name: person.name, avatar: person.avatar ?? undefined }
+    ? {
+        name: person.name,
+        displayName: person.display_name ?? undefined,
+        avatar: person.avatar ?? undefined,
+      }
     : undefined;
 });
 const isAdmin = computed(() =>
@@ -257,26 +274,26 @@ const navigationGroups = computed<NavigationGroup[]>(() => {
           icon: "home",
         },
         {
+          label: t("search"),
+          to: "/search",
+          icon: "magnify",
+        },
+        {
           label: t("communities"),
           to: "/communities",
-          icon: "view",
+          icon: "chat-processing-outline",
           prefixes: ["/communities", "/c/"],
         },
         {
           label: t("multi_communities"),
           to: "/multi_communities",
-          icon: "view-outline",
+          icon: "notebook",
           prefixes: ["/multi_communities", "/m/"],
         },
         {
           label: t("instances"),
           to: "/instances",
-          icon: "map-marker",
-        },
-        {
-          label: t("search"),
-          to: "/search",
-          icon: "magnify",
+          icon: "wifi",
         },
         {
           label: t("site_information", { defaultValue: "Site information" }),
@@ -353,7 +370,7 @@ const navigationGroups = computed<NavigationGroup[]>(() => {
         {
           label: t("modlog"),
           to: "/modlog",
-          icon: "format-list-checkbox",
+          icon: "history",
         },
         {
           label: t("reports"),
@@ -390,7 +407,7 @@ const navigationGroups = computed<NavigationGroup[]>(() => {
       {
         label: t("legal_information", { defaultValue: "Legal information" }),
         to: "/legal",
-        icon: "information",
+        icon: "file-document-outline",
       },
     ],
   });
@@ -403,6 +420,7 @@ const topbar = ref<{ focusMenu: () => void }>();
 const navigationPanel = ref<HTMLElement>();
 const isMobile = ref(false);
 const navigationOpen = ref(true);
+const desktopNavigationOpen = ref(true);
 let navigationMedia: MediaQueryList | undefined;
 
 function updateNavigationMode(event?: MediaQueryListEvent) {
@@ -411,11 +429,16 @@ function updateNavigationMode(event?: MediaQueryListEvent) {
 }
 
 function toggleNavigation() {
-  if (!isMobile.value) return;
+  if (!isMobile.value) {
+    desktopNavigationOpen.value = !desktopNavigationOpen.value;
+    return;
+  }
   navigationOpen.value = !navigationOpen.value;
   if (navigationOpen.value) {
     void nextTick(() =>
-      navigationPanel.value?.querySelector<HTMLElement>("a")?.focus(),
+      navigationPanel.value
+        ?.querySelector<HTMLElement>(".drawer-toggle")
+        ?.focus(),
     );
   }
 }
@@ -470,11 +493,6 @@ function openComposer() {
     | undefined;
   const communityId = data?.community?.community_view?.community?.id;
   void openPostComposer(router, communityId ? { communityId } : {});
-}
-
-function openProfile() {
-  const person = myUser.value?.local_user_view.person;
-  if (person) void router.push("/u/" + person.name);
 }
 
 async function loadShellData() {
