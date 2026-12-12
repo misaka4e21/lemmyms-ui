@@ -139,6 +139,19 @@ main {
   line-height: var(--line-height-caption);
 }
 
+.bbcode-quote-source {
+  margin-inline-start: 0.4em;
+  color: inherit;
+  opacity: 0.75;
+  text-decoration: none;
+}
+
+.bbcode-quote-source:hover,
+.bbcode-quote-source:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
+
 .spoiler-blurred {
   cursor: pointer;
   filter: blur(0.5em);

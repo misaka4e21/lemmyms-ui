@@ -355,8 +355,30 @@ describe("Vue service adapters", () => {
 
     const authored = renderMarkdown('[quote="alice, post:1"]\nhello\n[/quote]');
     expect(authored).toContain('<div class="bbcode-quote-author">');
-    expect(authored).toContain("alice</div>");
+    expect(authored).toContain('href="/u/alice"');
+    expect(authored).toContain('class="user-link"');
+    expect(authored).toContain("alice</a>");
+    expect(authored).toContain('href="/comment/1"');
+    expect(authored).toContain('class="bbcode-quote-source"');
+    expect(authored).toContain("↗</a>");
     expect(authored).not.toContain("post:1");
+
+    const sourced = renderMarkdown(
+      '[quote="alice, post:1, topic:2"]\nhello\n[/quote]',
+    );
+    expect(sourced).toContain('href="/post/2/1"');
+    expect(sourced).not.toContain("topic:2");
+
+    const topicOnly = renderMarkdown(
+      '[quote="alice, topic:2"]\nhello\n[/quote]',
+    );
+    expect(topicOnly).toContain('href="/post/2"');
+
+    const remote = renderMarkdown(
+      '[quote="username:alice@example.org, post:1"]\nhello\n[/quote]',
+    );
+    expect(remote).toContain('href="/u/alice%40example.org"');
+    expect(remote).toContain("alice@example.org</a>");
 
     const nested = renderMarkdown(
       "[quote]\na\n\n[quote]\nb\n[/quote]\n[/quote]",

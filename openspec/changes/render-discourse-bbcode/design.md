@@ -28,7 +28,6 @@ The available rule names in markdown-it 14.3.3 are `table, code, fence, blockquo
 - Rendering BBCode in post titles.
 - Changing the editor toolbar or teaching the editor to produce BBCode.
 - Server-side rendering, the legacy webpack client, or other Lemmy clients.
-- Linking `[quote]` metadata back to a Discourse topic or post.
 - Adding an npm dependency, backend endpoint, route, or preference.
 
 ## Decisions
@@ -65,13 +64,13 @@ The inline order keeps Markdown link and image rules ahead of BBCode. A referenc
 
 The `[url]` handler parses its content with `md.inline.parse` so nested tags such as `[url][b]text[/b][/url]` keep working. URL validation reuses `md.linkify.matchAtStart` and falls back to `https://` for bare hosts. A value that linkify cannot match produces no link.
 
-The `[quote]` handler reads the default attribute, takes the first comma-separated field as the author, and uses the `username:` field when present. It ignores `post:` and `topic:` values. The author is emitted as text so the Markdown renderer escapes it.
+The `[quote]` handler reads the default attribute, takes the first comma-separated field as the author, and uses the `username:` field when present. It treats `topic:` as a local post ID and `post:` as a local comment ID. The author is emitted as a `user-link` to `/u/<encoded author>`, with the author text escaped by the Markdown renderer. A `bbcode-quote-source` permalink points to `/post/<topic>/<post>` when both IDs exist, `/post/<topic>` for a topic alone, and `/comment/<post>` for a comment alone.
 
 `[details]` uses the existing `details` and `summary` tags. The default attribute becomes the summary text.
 
 ### Keep sanitize-html as the boundary
 
-The parser runs before sanitization. The existing allowlist already covers `span`, `blockquote`, `div`, `details`, `summary`, `code`, `pre`, `a`, and `img`, and it allows `class` on every tag. No `data-*` attributes are emitted. The quote author is text. Link `rel` values come from the existing `transformTags.a` rule, and `allowedSchemes` rejects non-HTTP link and image sources. The `markdownWithoutImages` policy strips `img` and `picture` from BBCode output the same way it strips Markdown images.
+The parser runs before sanitization. The existing allowlist already covers `span`, `blockquote`, `div`, `details`, `summary`, `code`, `pre`, `a`, and `img`, and it allows `class`, `title`, and `aria-label` on every tag. No `data-*` attributes are emitted. The quote author and source are user links. Link `rel` values come from the existing `transformTags.a` rule, and `allowedSchemes` rejects non-HTTP link and image sources. The `markdownWithoutImages` policy strips `img` and `picture` from BBCode output the same way it strips Markdown images.
 
 The spoiler control attributes (`role`, `tabindex`, `aria-expanded`, `aria-label`, `inert`, and `aria-hidden`) are added by the Vue component after sanitization. They do not need allowlist entries.
 

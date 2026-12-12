@@ -9,7 +9,7 @@ Posts, comments, community descriptions, and site text can contain BBCode from D
 - Add a BBCode plugin to the Vue Markdown pipeline, ported from Discourse's markdown-it block and inline rules.
 - Support `[b]`, `[i]`, `[u]`, `[s]`, `[url]`, `[email]`, `[img]`, `[code]`, `[quote]`, `[details]`, and `[spoiler]`.
 - Render inline spoilers as blurred text that reveals on click or Enter. Use the same reveal behavior for block spoilers. Use the existing `spoiler` translation for the button label.
-- Render quotes as blockquotes with an optional author line. Ignore Discourse's `post:` and `topic:` metadata because Lemmy has no matching topic sequence.
+- Render quotes as blockquotes with an optional author line. Link the author to their profile and map Discourse's `post:` and `topic:` metadata to the corresponding comment and discussion.
 - Keep the existing sanitize-html allowlist as the security boundary. Extend it only where BBCode output needs an allowed tag or attribute.
 - Apply the plugin to `markdown` and `markdownWithoutImages`. The no-image variant continues to strip `[img]` output.
 - Leave the editor toolbar and Markdown authoring behavior unchanged.

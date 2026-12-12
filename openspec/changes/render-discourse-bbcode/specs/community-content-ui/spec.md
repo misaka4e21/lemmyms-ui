@@ -15,7 +15,7 @@ The client MUST render the supported BBCode tags in Markdown content, including 
 
 #### Scenario: Render a quote block
 - **WHEN** content contains `[quote="author"]...[/quote]`
-- **THEN** the client displays a blockquote with an optional author line and without the surrounding tags
+- **THEN** the client displays a blockquote without the surrounding tags, with an optional author line that links to the author's profile and to the quoted post or comment when `topic:` or `post:` metadata is present
 
 #### Scenario: Leave unmatched tags literal
 - **WHEN** content contains a BBCode open tag without a matching close tag

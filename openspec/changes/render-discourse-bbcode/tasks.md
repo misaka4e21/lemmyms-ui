@@ -13,7 +13,7 @@
 - [x] 2.2 Register the `[url]` and `[email]` replace handlers with linkify validation, nested inline parsing, and the existing `rel` treatment. Verify `services.test.ts` covers a bare URL, a named URL, a URL containing `[b]`, an invalid URL, and an email address.
 - [x] 2.3 Register the `[img]` replace handler and verify `renderMarkdown` emits an image while `renderMarkdownWithoutImages` removes the image.
 - [x] 2.4 Register the `[code]` inline and block handlers and verify `services.test.ts` covers inline code, a multiline code block, and BBCode inside a Markdown code fence remaining verbatim.
-- [x] 2.5 Register the `[quote]` before/after handler with author parsing, ignored `post:` and `topic:` metadata, and multiline content. Verify `services.test.ts` covers an anonymous quote, an authored quote, and a nested quote.
+- [x] 2.5 Register the `[quote]` before/after handler with author parsing, profile links for local and remote authors, `topic:` and `post:` permalinks, and multiline content. Verify `services.test.ts` covers an anonymous quote, a linked authored quote, topic-only and comment-only sources, and a nested quote.
 - [x] 2.6 Register the `[details]` before/after handler and verify `services.test.ts` covers a titled summary and the content inside the disclosure.
 - [x] 2.7 Add sanitization cases for a script element in quote content or an attribute and for a `javascript:` URL. Verify the rendered output contains no script element and no `javascript:` link.
 

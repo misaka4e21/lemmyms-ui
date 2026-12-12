@@ -578,32 +578,74 @@ function replaceImage(
   return true;
 }
 
-function quoteAuthor(value?: string) {
-  if (!value) return "";
+function quoteMetadata(value?: string) {
+  const metadata: { author?: string; topic?: number; post?: number } = {};
+  if (!value) return metadata;
 
   const parts = value.split(/,\s*/);
-  let author = parts[0] ?? "";
+  metadata.author = parts[0]?.trim() || undefined;
 
   for (const part of parts) {
     if (part.startsWith("username:")) {
-      author = part.slice("username:".length);
+      metadata.author = part.slice("username:".length).trim() || undefined;
+      continue;
     }
+    const match = /^(topic|post):\s*(\d+)$/.exec(part);
+    if (!match) continue;
+    const id = Number(match[2]);
+    if (!Number.isSafeInteger(id) || id < 1) continue;
+    if (match[1] === "topic") metadata.topic = id;
+    else metadata.post = id;
   }
 
-  return author.trim();
+  return metadata;
+}
+
+function quoteSourceHref(topic?: number, post?: number) {
+  if (topic !== undefined && post !== undefined)
+    return `/post/${topic}/${post}`;
+  if (topic !== undefined) return `/post/${topic}`;
+  if (post !== undefined) return `/comment/${post}`;
+  return undefined;
 }
 
 function beforeQuote(state: StateBlock, info: BBCodeTagInfo) {
   const blockquote = state.push("blockquote_open", "blockquote", 1);
   blockquote.attrs = [["class", "bbcode-quote"]];
 
-  const author = quoteAuthor(info.attrs?._default);
-  if (author) {
+  const metadata = quoteMetadata(info.attrs?._default);
+  const sourceHref = quoteSourceHref(metadata.topic, metadata.post);
+  if (metadata.author || sourceHref) {
     const authorLine = state.push("div_open", "div", 1);
     authorLine.attrs = [["class", "bbcode-quote-author"]];
 
-    const text = state.push("text", "", 0);
-    text.content = author;
+    if (metadata.author) {
+      const profile = state.push("link_open", "a", 1);
+      profile.attrs = [
+        ["href", `/u/${encodeURIComponent(metadata.author)}`],
+        ["class", "user-link"],
+      ];
+
+      const author = state.push("text", "", 0);
+      author.content = metadata.author;
+
+      state.push("link_close", "a", -1);
+    }
+
+    if (sourceHref) {
+      const source = state.push("link_open", "a", 1);
+      source.attrs = [
+        ["href", sourceHref],
+        ["class", "bbcode-quote-source"],
+        ["title", "Permalink"],
+        ["aria-label", "Permalink"],
+      ];
+
+      const marker = state.push("text", "", 0);
+      marker.content = "↗";
+
+      state.push("link_close", "a", -1);
+    }
 
     state.push("div_close", "div", -1);
   }
