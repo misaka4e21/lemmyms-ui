@@ -555,6 +555,10 @@
               })
             }}</RouterLink></SpacedVarCard
           >
+          <div v-if="discussion?.commentsError" role="alert">
+            <p>{{ discussion.commentsError }}</p>
+            <var-button @click="router.go(0)">{{ t("try_again") }}</var-button>
+          </div>
           <CursorPagination
             :previous="discussion?.comments.prev_page"
             :next="discussion?.comments.next_page"
@@ -1006,11 +1010,6 @@
       </template>
     </SocialLayout>
   </section>
-  <SpacedVarCard v-else
-    ><h1>
-      {{ t("post_not_found", { defaultValue: "Post not found" }) }}
-    </h1></SpacedVarCard
-  >
 </template>
 
 <script setup lang="ts">
@@ -1059,6 +1058,7 @@ type DiscussionData = {
   myUser?: MyUserInfo;
   site?: GetSiteResponse;
   focusCommentId?: number;
+  commentsError?: string;
 };
 const { route, data, updateQuery, updateCursor } =
   useRouteData<DiscussionData>();
@@ -1109,6 +1109,7 @@ const visibleComments = computed(() =>
         !item.creator.bot_account) &&
       !(
         item.comment.deleted &&
+        item.comment.id !== focusCommentId.value &&
         item.comment.child_count === 0 &&
         item.creator.id !== myUser.value?.local_user_view.person.id
       ) &&

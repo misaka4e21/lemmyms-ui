@@ -23,7 +23,7 @@ export function useRouteData<T>() {
       else query[key] = value;
     }
     delete query.cursor;
-    await router.push({ path: route.path, query });
+    await router.push({ path: route.path, query, hash: route.hash });
   }
 
   async function updateCursor(value?: string) {
@@ -41,6 +41,7 @@ export function useRouteData<T>() {
     await router.push({
       path: route.path,
       query,
+      hash: route.hash,
     });
   }
 

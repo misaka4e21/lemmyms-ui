@@ -470,37 +470,72 @@ export async function loadSearch(route: RouteLocationNormalized) {
   return { searchTerm, response, selectedCommunity, selectedCreator };
 }
 
+function routeId(value: unknown, kind: "post" | "comment") {
+  if (value === undefined || value === "") return undefined;
+  const id =
+    typeof value === "string" && /^\d+$/.test(value) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(id) || id < 1)
+    throw new Error(`Invalid ${kind} identifier.`);
+  return id;
+}
+
+async function fetchPost(id?: number, commentId?: number) {
+  const post = await dataOf(
+    lemmyApi.getPost(
+      commentId === undefined ? { id } : { id, comment_id: commentId },
+    ),
+  );
+  if (!post.post_view?.post)
+    throw new Error("The post response was incomplete.");
+  return post;
+}
+
 export async function loadPostDiscussion(route: RouteLocationNormalized) {
-  const commentId = route.params.comment_id
-    ? Number(route.params.comment_id)
-    : undefined;
-  const postId = route.params.post_id
-    ? Number(route.params.post_id)
-    : undefined;
-  const [post, myUser, site, targetComment] = await Promise.all([
-    dataOf(lemmyApi.getPost({ id: postId, comment_id: commentId })),
+  const postId = routeId(route.params.post_id, "post");
+  const anchorId = route.hash?.match(/^#comment-(\d+)$/)?.[1];
+  const commentId = routeId(route.params.comment_id || anchorId, "comment");
+  if (postId === undefined && commentId === undefined)
+    throw new Error("Missing post or comment identifier.");
+
+  const [post, myUser, site, target] = await Promise.all([
+    fetchPost(postId, postId === undefined ? commentId : undefined),
     dataOf(lemmyApi.getMyUser()).catch(() => undefined),
     dataOf(lemmyApi.getSite()).catch(() => undefined),
-    commentId
-      ? dataOf(lemmyApi.getComment({ id: commentId }))
-          .then(response => response.comment_view)
-          .catch(() => undefined)
-      : Promise.resolve(undefined),
+    commentId === undefined
+      ? undefined
+      : dataOf(lemmyApi.getComment({ id: commentId })).then(
+          response => ({ comment: response.comment_view }),
+          (error: Error) => ({ error }),
+        ),
   ]);
+  const loadedPostId = post.post_view.post.id;
+  const candidate = target && "comment" in target ? target.comment : undefined;
+  const wrongPost = candidate && candidate.comment.post_id !== loadedPostId;
+  const targetComment = wrongPost ? undefined : candidate;
+  const targetError = wrongPost
+    ? "This comment belongs to another post."
+    : target && "error" in target
+      ? target.error.message
+      : undefined;
+
   const view = queryString(route, "view", "Tree");
+  let commentsError = targetError;
   const comments = await dataOf(
     lemmyApi.getComments({
-      post_id: post.post_view.post.id,
+      post_id: loadedPostId,
       type_: "all",
       sort: queryString(route, "sort", "old") as CommentSortType,
-      parent_id: commentId,
+      parent_id: targetComment ? commentId : undefined,
       max_depth:
         Number(route.query.maxDepth) ||
         (view === "Flat" || view === "flat" ? undefined : commentTreeMaxDepth),
-      page_cursor: cursor(route),
+      page_cursor: wrongPost || targetError ? undefined : cursor(route),
       limit: 50,
     }),
-  );
+  ).catch((error: Error) => {
+    commentsError = error.message || "Unable to load comments.";
+    return { items: [] };
+  });
   const contextComments = targetComment
     ? await Promise.all(
         (targetComment.comment.path ?? "")
@@ -529,15 +564,15 @@ export async function loadPostDiscussion(route: RouteLocationNormalized) {
     comments: commentsWithTarget,
     myUser,
     site,
-    focusCommentId: commentId,
+    focusCommentId: targetComment?.comment.id,
+    commentsError,
   };
 }
 
 export async function loadPostEmbed(route: RouteLocationNormalized) {
-  const postId = Number(route.params.post_id);
-  if (!Number.isSafeInteger(postId) || postId < 1)
-    throw new Error("Invalid post identifier.");
-  return dataOf(lemmyApi.getPost({ id: postId }));
+  const postId = routeId(route.params.post_id, "post");
+  if (postId === undefined) throw new Error("Invalid post identifier.");
+  return fetchPost(postId);
 }
 
 export async function loadExternalInteraction(route: RouteLocationNormalized) {

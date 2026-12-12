@@ -44,9 +44,6 @@
   <main v-else-if="loadError" class="embed-error" role="alert">
     {{ loadError }}
   </main>
-  <main v-else class="embed-error" role="alert">
-    {{ t("not_found", { defaultValue: "Post not found." }) }}
-  </main>
 </template>
 
 <script setup lang="ts">

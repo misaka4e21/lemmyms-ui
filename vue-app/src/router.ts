@@ -352,6 +352,7 @@ export async function loadCursorPage(
     const cursorRoute = appRouter.resolve({
       path: route.path,
       query: { ...route.query, cursor },
+      hash: route.hash,
     });
     const nextPage = await route.meta.load(
       cursorRoute as RouteLocationNormalized,
@@ -415,6 +416,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       if (sameRouteFilters(from, to) && from.query.cursor !== to.query.cursor) {
         return false;
       }
+      if (
+        (to.name === "post" || to.name === "comment") &&
+        /^#comment-\d+$/.test(to.hash)
+      )
+        return false;
       return { top: 0 };
     },
   });

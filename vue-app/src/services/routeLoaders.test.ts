@@ -33,6 +33,7 @@ const router = createRouter({
     { path: "/:pathMatch(.*)*", component: { template: "<div />" } },
     { path: "/c/:name", component: { template: "<div />" } },
     { path: "/m/:name", component: { template: "<div />" } },
+    { path: "/post/:post_id/:comment_id?", component: { template: "<div />" } },
     { path: "/comment/:comment_id", component: { template: "<div />" } },
     { path: "/u/:username", component: { template: "<div />" } },
     {
@@ -647,7 +648,7 @@ describe("route data loaders", () => {
       .spyOn(lemmyApi, "getComments")
       .mockResolvedValue(success({ items: [] }));
     vi.spyOn(lemmyApi, "getComment").mockResolvedValue(
-      success({ comment_view: { comment: { id: 23 } } }),
+      success({ comment_view: { comment: { id: 23, post_id: 42 } } }),
     );
     const result = await loadPostDiscussion(
       route("/comment/23?sort=old&maxDepth=4&cursor=cursor-8"),
@@ -663,7 +664,86 @@ describe("route data loaders", () => {
       limit: 50,
     });
     expect(result.focusCommentId).toBe(23);
-    expect(result.comments.items).toEqual([{ comment: { id: 23 } }]);
+    expect(result.comments.items).toEqual([
+      { comment: { id: 23, post_id: 42 } },
+    ]);
+  });
+
+  it("keeps the post and focused comment when the replies request fails", async () => {
+    const post = { post_view: { post: { id: 42 } } };
+    const getPost = vi
+      .spyOn(lemmyApi, "getPost")
+      .mockResolvedValue(success(post));
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+    } as never);
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "failed",
+    } as never);
+    const comment = { id: 23, post_id: 42 };
+    vi.spyOn(lemmyApi, "getComment").mockResolvedValue(
+      success({ comment_view: { comment } }),
+    );
+    vi.spyOn(lemmyApi, "getComments").mockRejectedValue(
+      new Error("Replies unavailable"),
+    );
+
+    await expect(
+      loadPostDiscussion(route("/post/42#comment-23")),
+    ).resolves.toMatchObject({
+      post,
+      focusCommentId: 23,
+      comments: { items: [{ comment }] },
+      commentsError: "Replies unavailable",
+    });
+    expect(getPost).toHaveBeenCalledWith({ id: 42 });
+  });
+
+  it("keeps the linked post when the comment belongs to another discussion", async () => {
+    const post = { post_view: { post: { id: 42 } } };
+    vi.spyOn(lemmyApi, "getPost").mockResolvedValue(success(post));
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+    } as never);
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "failed",
+    } as never);
+    vi.spyOn(lemmyApi, "getComment").mockResolvedValue(
+      success({ comment_view: { comment: { id: 23, post_id: 99 } } }),
+    );
+    const getComments = vi
+      .spyOn(lemmyApi, "getComments")
+      .mockResolvedValue(success({ items: [] }));
+
+    await expect(
+      loadPostDiscussion(route("/post/42/23?cursor=other")),
+    ).resolves.toMatchObject({
+      post,
+      focusCommentId: undefined,
+      comments: { items: [] },
+      commentsError: "This comment belongs to another post.",
+    });
+    expect(getComments).toHaveBeenCalledWith(
+      expect.objectContaining({
+        post_id: 42,
+        parent_id: undefined,
+        page_cursor: undefined,
+      }),
+    );
+  });
+
+  it("rejects invalid discussion and embed identifiers before requesting a post", async () => {
+    const getPost = vi.spyOn(lemmyApi, "getPost");
+    await expect(loadPostDiscussion(route("/post/1e2"))).rejects.toThrow(
+      "Invalid post identifier",
+    );
+    await expect(loadPostDiscussion(route("/comment/0"))).rejects.toThrow(
+      "Invalid comment identifier",
+    );
+    await expect(loadPostEmbed(route("/embed/post/0x10"))).rejects.toThrow(
+      "Invalid post identifier",
+    );
+    expect(getPost).not.toHaveBeenCalled();
   });
 
   it("loads a flat comment view without a tree depth cap", async () => {
@@ -704,7 +784,9 @@ describe("route data loaders", () => {
     vi.spyOn(lemmyApi, "getComments").mockResolvedValue(success({ items: [] }));
     vi.spyOn(lemmyApi, "getComment")
       .mockResolvedValueOnce(
-        success({ comment_view: { comment: { id: 23, path: "0.5.23" } } }),
+        success({
+          comment_view: { comment: { id: 23, post_id: 42, path: "0.5.23" } },
+        }),
       )
       .mockRejectedValueOnce(new Error("Parent was deleted."));
     const result = await loadPostDiscussion(route("/comment/23"));
