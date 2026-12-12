@@ -61,3 +61,14 @@
 - [x] 8.3 Move the full account menu from the navigation footer to the top-right avatar in vue-app/src/components/layout/AppTopbar.vue. Include profile, notifications, invitations, settings, theme, language, and logout. Extend AppTopbar and shell tests for the avatar trigger and menu contents.
 - [x] 8.4 Remove the account card and preference controls from the navigation footer in vue-app/src/components/layout/AppNavigation.vue. Keep the icon rail and full navigation focused on destinations. Verify no duplicate account menu appears at 1024px and 1440px.
 - [x] 8.5 Update docs/vue3-application.md and docs-varlet-audit.md for the drawer header and top-bar account menu. Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue, then run openspec validate modernize-social-interface --strict.
+
+## 9. Directory, profile, and inbox layouts
+
+- [ ] 9.1 Add --layout-directory at 45rem to vue-app/src/styles/tokens.css and extend SocialLayout with a directory width. Verify vue-app/src/components/layout/layout.test.ts covers the directory class and rail slot.
+- [ ] 9.2 Add the shared directory page frame: compact header, var-paper toolbar, two-column entity grid or single-column status list, and an optional ContextRail. Verify the shared layout test and a 1280px/1024px review.
+- [ ] 9.3 Redesign vue-app/src/views/Search.vue with a prominent search surface, type tabs, filter popover, grouped result sections, entity grid, and search-tips rail. Verify vue-app/src/views/Search.test.ts covers tabs, filter state, and URL updates.
+- [ ] 9.4 Redesign vue-app/src/views/Communities.vue and vue-app/src/views/MultiCommunities.vue with the directory toolbar, two-column entity cards, summary clamp, and create/personal-collection rail cards. Verify both view tests pass.
+- [ ] 9.5 Redesign vue-app/src/views/Instances.vue with status tabs, domain search, single-column instance rows, status chips, and a federation rail. Verify the instances test covers status and domain filters.
+- [ ] 9.6 Redesign vue-app/src/views/Profile.vue with the banner and identity header, inline counts, content tabs, more menu, collapsible management section, and about/moderates/subscriptions rail. Verify vue-app/src/views/Profile.test.ts passes.
+- [ ] 9.7 Redesign vue-app/src/views/Notifications.vue with type tabs, unread-only control, date-grouped rows, row actions, and a settings/unread-summary rail. Verify vue-app/src/views/Notifications.test.ts passes.
+- [ ] 9.8 Update docs/vue3-application.md and docs-varlet-audit.md for the directory, profile, and inbox layouts. Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue, verify no new discovery request is issued, and run openspec validate modernize-social-interface --strict.

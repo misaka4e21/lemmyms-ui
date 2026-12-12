@@ -18,7 +18,13 @@ The Vue client now has a consistent MD2 token layer, but the application shell s
 - Restructure feed posts around an author row, title, summary, media, compact action row, and overflow menu. All existing actions remain reachable.
 - Restructure discussions around a post hero card and a threaded comment list with indent guides. Keep tree and flat views, sort controls, comment permalinks, collapse behavior, and the reply composer.
 - Give community and profile pages MD2 hero headers with banner, avatar, statistics, and content tabs. Show the existing summary, policy, moderators, and profile details in the contextual rail on desktop and in collapsible sections on mobile.
-- Update notification, search, community, multi-community, and instance lists to use compact toolbars and list or grid treatments that match the new shell.
+- Add a shared directory layout with a 720px content column, a compact toolbar, a two-column entity grid or a status list, and a contextual rail at wide widths.
+- Redesign Search as a search-first page with a prominent search field, type tabs, a filter popover, and grouped results.
+- Redesign Communities and Multi-communities as directory pages with entity cards and contextual rails.
+- Redesign Instances as a status-oriented list with status tabs, domain search, and instance rows.
+- Redesign Profile with a banner and identity header, content tabs, and a contextual rail. Collapse administrator and moderation controls into a management section.
+- Redesign Notifications with type tabs, date grouping, compact rows, and a settings and unread-summary rail.
+- Reuse the data already returned by the existing route loaders for all new rails and summaries. Add no new discovery request.
 - Use only data already returned by the existing route loaders for the contextual rail. Add no trending-community, recommended-user, or other new API request.
 
 ## Capabilities
@@ -29,7 +35,7 @@ The Vue client now has a consistent MD2 token layer, but the application shell s
 
 ### Modified Capabilities
 
-- `interface-style-system`: add feed and discussion width roles, shell layout tokens, and the expanded breakpoint set while keeping the MD2 radius and elevation scale.
+- `interface-style-system`: add feed, discussion, and directory width roles, shell layout tokens, and the expanded breakpoint set while keeping the MD2 radius and elevation scale.
 
 ## Impact
 

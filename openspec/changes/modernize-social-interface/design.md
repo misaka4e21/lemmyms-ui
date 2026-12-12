@@ -4,7 +4,7 @@
 
 See proposal.md for the motivation and the two delta specs for the behavior contract.
 
-vue-app/src/App.vue owns the top bar, the var-tree-menu navigation, the route outlet, the current account, theme, language, and notification state. The shell currently switches to a modal drawer below 75rem. Page content uses the shared page-shell--wide or page-shell--standard roles inside an 86rem frame. Feed pages place a PageHeader, a four-column FilterPanel, and the feed in a vertical stack.
+vue-app/src/App.vue owns the top bar, the var-tree-menu navigation, the route outlet, the current account, theme, language, and notification state. The shell currently switches to a modal drawer below 75rem. Page content uses the shared page-shell--wide or page-shell--standard roles inside an 86rem frame. Feed pages place a PageHeader, a four-column FilterPanel, and the feed in a vertical stack. Search, Communities, MultiCommunities, Instances, and Notifications still place a page header, a stacked filter panel, and their results in one vertical flow. Profile uses the feed layout but keeps identity, content filtering, and management controls in separate blocks.
 
 The existing MD2 token layer in vue-app/src/styles/tokens.css supplies type roles, 4px and 8px radii, spacing, layout widths, and breakpoints at 30, 40, 48, 64, and 75rem. vue-app/src/services/theme.ts supplies the light and dark palettes. The route loaders already return the site, current account, community, profile, and feed data needed by the new layout. No loader change is required for the contextual rail.
 
@@ -20,6 +20,8 @@ Existing shell tests cover the authenticated top bar, the notification and invit
 - Keep the MD2 radius, elevation, type, and palette system.
 - Put feed filters, post actions, and discussion controls into compact layouts without losing actions.
 - Reuse the data already loaded for each route in the contextual rail.
+- Give search, directory, profile, and notification pages a consistent layout with compact toolbars and contextual rails.
+- Keep identity, content, filters, and management controls in clear layers.
 
 **Non-Goals:**
 
@@ -190,19 +192,83 @@ The rail adds no listCommunities, recommendation, or trend request.
 
 Alternative: add a trending communities card. Deferred because the current route loaders do not provide that data and the user asked to avoid new discovery requests.
 
-### Secondary pages
+### Directory layout
 
-Notifications use var-list and var-cell rows with an avatar, title, context, time, and unread dot. Search keeps its current query and type controls inside a compact toolbar. Community, multi-community, and instance directories use a two-column card grid at 64rem and wider and one column below that width. Settings and form pages keep their existing width roles and field order, with the new shared surfaces and spacing.
+Add --layout-directory at 45rem, 720px, to the layout tokens. Extend SocialLayout with a directory width alongside feed and discussion. Directory pages use SocialLayout width="directory" and a rail slot at 75rem and wider. At 1280px the shell fits 224px navigation, 720px directory content, 288px rail, and 24px gaps with 24px outer padding. At 75rem to 80rem the icon rail leaves enough room for the directory column and rail.
+
+Directory pages share three regions:
+
+| Region | Content |
+|---|---|
+| Header | Compact PageHeader with the page title and primary actions |
+| Toolbar | var-paper surface with scope or status segmented buttons, sort, search, and a filter entry |
+| Results | Two-column entity grid or a single-column status list |
+
+The results grid uses two columns at 64rem and wider and one column below. Entity cards use the MD2 small radius and elevation 1, keep a 160px to 220px visual rhythm, clamp summaries to three lines, and place one primary action in the card footer. The instance list uses single-column rows instead of cards.
+
+The rail uses ContextRail with existing route data. Search, communities, and multi-communities show site information and create or personal collection cards. Instances show federation and site information. Notifications show settings and unread summaries. No directory page adds a discovery request.
+
+### Search page
+
+Search becomes a search-first page. The header stays compact with the Discover eyebrow and Search title. A var-paper search surface sits below the header and holds a full-width search input with a primary submit button. The surface sticks below the top bar while the user scrolls the results.
+
+Result types become tabs: All, Posts, Comments, Communities, Users, and Multi-communities. The tabs update the existing type query parameter. A filter button opens a var-popup with scope, community, creator, title-only, and URL-only controls. The popover keeps every existing query parameter and restores current values.
+
+Results render in this order: resolved object card, group headings with counts, then the group content. Community, user, and multi-community groups use the two-column entity grid. Posts and comments use PostFeed and CommentFeed in the directory column. The rail shows search tips and site information.
+
+At 320px the search input and submit button stay in one column, the type tabs scroll horizontally, and the filter popover uses the bottom position.
+
+### Communities and multi-communities
+
+Both pages use the directory header, toolbar, two-column entity grid, and rail.
+
+The communities toolbar holds listing scope, sort, search, and a filter entry. The community card adds the community icon, title, handle, subscriber count, a three-line summary, and the follow action. The rail holds a create-community card, the signed-in user's subscribed communities, and site information.
+
+The multi-communities toolbar holds listing scope, sort, and search. The multi-community card shows the title, handle, member community count, owner, summary, and the follow action. The rail holds a create-multi-community card, the signed-in user's multi-community follows, and site information.
+
+Both pages keep the Random action on the communities page and the create actions in the header. Empty results use one card-level empty state.
+
+### Instances
+
+Instances use the directory column with a status-oriented list instead of a card grid. Status tabs cover All, Linked, Allowed, and Blocked. The toolbar keeps the domain filter and maps the status value to the existing kind query parameter.
+
+Each instance row shows the domain, site name, last update, a status chip, and a row action. Rows use the shared surface, divider, and focus styles. At 48rem and below the domain, site name, update time, and status stack without horizontal overflow. The rail shows federation guidance and site information.
+
+### Profile
+
+The profile header keeps the banner and avatar but reorganizes identity and actions. The header shows the banner, a 96px avatar on desktop or 72px on mobile, display name, handle, a three-line bio summary, inline post and comment counts, the joined date, and primary actions.
+
+The primary actions are Message and, for the signed-in user, Settings. Block, registration, RSS, and administrative links move into a More menu. The profile header does not carry the full bio when the bio is long. The About rail carries the full bio and joined date.
+
+Content tabs sit below the header: All, Posts, Comments, Uploads, and, for the signed-in user, the saved, liked, read, and hidden collections. The selected tab updates the existing contentType and viewType query parameters. The content column keeps PostFeed, CommentFeed, and the upload grid.
+
+Administrator notes, bans, purge, and moderator controls move into a collapsible Management section below the content tabs. The section is collapsed by default and keeps every permitted action reachable. The ContextRail holds About, Moderated communities, Subscribed communities, and Multi-communities.
+
+At 48rem and below the header stacks, the tabs scroll horizontally, and the rail moves below the content. The long bio and the management section remain reachable.
+
+### Notifications
+
+Notifications become a grouped inbox. The header keeps Mark all as read. Notification types become tabs: All, Mentions, Replies, Subscribed, Private messages, and Moderation. The unread-only control becomes a switch or chip in the toolbar.
+
+The rows group under Today, Yesterday, and Earlier. Each row shows a type icon or avatar, title, context, excerpt, time, unread dot, and a mark-read action. Private message rows keep edit, delete, and report actions.
+
+The rail shows a notification settings link, unread counts by type computed from the loaded items, and a private messages link. Counts use only the current page data and do not issue an extra request.
+
+At 48rem and below the type tabs scroll horizontally, the rows stack, and the rail content moves below the list.
+
+### Settings and form pages
+
+Settings and form pages keep their existing width roles and field order. They adopt the shared surfaces, spacing, and control radius only.
 
 ### Accessibility and responsive rules
 
-The drawer retains its focus trap, aria-modal, Escape handling, scrim close, and focus return. Opening the drawer moves focus to the header toggle. The header toggle, Escape key, and scrim all close the drawer and return focus to the top app bar menu button. The top-bar avatar menu is keyboard reachable and closes on Escape or outside activation. Icon-only navigation and action buttons use localized aria-label values plus tooltips. Active destinations use aria-current="page". Touch targets stay at least 44px. Focus rings keep the existing 3px primary outline. Layout properties use logical values such as padding-inline and inset-inline-start. Reduced-motion behavior stays global.
+The drawer retains its focus trap, aria-modal, Escape handling, scrim close, and focus return. Opening the drawer moves focus to the header toggle. The header toggle, Escape key, and scrim all close the drawer and return focus to the top app bar menu button. The top-bar avatar menu is keyboard reachable and closes on Escape or outside activation. Directory toolbars and type tabs keep keyboard focus visible. Type tabs use tab semantics and arrow-key movement where the component supports it. Date group headings are semantic headings. Profile management sections use a disclosure button with aria-expanded. Icon-only navigation and action buttons use localized aria-label values plus tooltips. Active destinations use aria-current="page". Touch targets stay at least 44px. Focus rings keep the existing 3px primary outline. Layout properties use logical values such as padding-inline and inset-inline-start. Reduced-motion behavior stays global.
 
-At 320px the brand wordmark hides and the top bar keeps the menu, search, create, notifications, and avatar controls. The feed header, toolbar, post card, and discussion must not create horizontal overflow with a long locale such as German or Finnish.
+At 320px the brand wordmark hides and the top bar keeps the menu, search, create, notifications, and avatar controls. Directory cards stack, search fields use one column, and status or type tabs scroll horizontally. The feed header, toolbar, post card, discussion, directory cards, profile header, and notification rows must not create horizontal overflow with a long locale such as German or Finnish.
 
 ### Testing
 
-Update shell.test.ts for the 47.999rem drawer breakpoint, the absence of a bottom navigation bar, the drawer header toggle, the drawer user card, the icon-rail labels, and the top-bar create action. Extend the top-bar test for the account menu attached to the avatar. Verify the navigation no longer renders a footer account menu. Update layout.test.ts for SocialLayout and FeedToolbar. Update feed and discussion tests for the compact action row and overflow menu. Keep the existing media, vote, read-state, comment focus, and reply coverage.
+Update shell.test.ts for the 47.999rem drawer breakpoint, the absence of a bottom navigation bar, the drawer header toggle, the drawer user card, the icon-rail labels, the wide-screen navigation toggle, and the top-bar create action. Extend the top-bar test for the account menu attached to the avatar. Verify the navigation no longer renders a footer account menu. Update layout.test.ts for SocialLayout, the directory width, and FeedToolbar. Add or update Search, Communities, MultiCommunities, Instances, Profile, and Notifications tests for tabs, toolbars, rails, date groups, and the management disclosure. Verify the new rails do not issue discovery requests. Update feed and discussion tests for the compact action row and overflow menu. Keep the existing media, vote, read-state, comment focus, and reply coverage.
 
 Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue. Review Home, Community, PostDiscussion, Profile, Search, Notifications, and a settings page at 320, 375, 768, 1024, 1200, 1280, and 1440px in light and dark themes.
 
@@ -217,6 +283,10 @@ Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue. Review Home, Communit
 - The sticky toolbar and Varlet popups can compete for stacking context. Mitigation: define shared z-index tokens for the top bar, toolbar, popup, drawer, and reply dock.
 - Existing tests depend on the old tree menu and text-button rows. Mitigation: update the tests with the new structure and keep the underlying action logic unchanged.
 - MD2 surfaces can look flat in a three-column layout. Mitigation: use elevation 1 on cards, elevation 4 on the top bar, restrained dividers, and spacing hierarchy rather than larger radii.
+- A 720px directory column plus 224px navigation, 288px rail, and gaps reaches 1280px. Mitigation: hide the rail below 75rem and let the directory column use minmax(0, 720px).
+- Entity cards can become tall and inconsistent. Mitigation: clamp summaries to three lines and keep one primary action per card.
+- Notification type tabs can crowd mobile widths. Mitigation: horizontal tabs with a scroll affordance and visible focus.
+- Profile management controls can dominate the page. Mitigation: keep them in a collapsed disclosure and preserve every permitted action.
 
 ## Migration Plan
 
@@ -230,6 +300,7 @@ Run pnpm test:vue, pnpm typecheck:vue, and pnpm build:vue. Review Home, Communit
 8. Migrate Notifications, Search, Communities, MultiCommunities, and Instances to the compact toolbar and list or grid treatments.
 9. Run the test, type-check, and build commands. Review the representative pages at the target widths and themes.
 10. Revise the shell so the full account menu lives on the top-bar avatar, add the drawer header toggle and user information card, and remove the navigation footer account controls.
+11. Add the directory width token and SocialLayout variant, then migrate Search, Communities, MultiCommunities, Instances, Profile, and Notifications to the directory, profile, and inbox layouts.
 
 Rollback is a source revert. This change adds no database state, no route, and no persisted preference.
 
