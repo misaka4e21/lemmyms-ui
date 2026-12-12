@@ -2,11 +2,18 @@
   <section class="page-shell" aria-labelledby="page-title">
     <SocialLayout width="feed">
       <div class="page-stack feed-stack">
-        <PageHeader
-          class="feed-header"
-          :eyebrow="siteName"
-          :title="t('home', { defaultValue: 'Home' })"
-        />
+        <div class="feed-welcome">
+          <PageHeader
+            class="feed-header"
+            :eyebrow="siteName"
+            :title="t('home', { defaultValue: 'Home' })"
+          />
+          <MarkdownContent
+            v-if="data?.site.tagline?.content"
+            class="feed-welcome__tagline"
+            :source="data.site.tagline.content"
+          />
+        </div>
         <SpacedVarCard
           v-if="showDonationReminder"
           class="donation-reminder"
@@ -39,10 +46,6 @@
           <template #title>{{ banTitle }}</template>
           <p>{{ t("banned_dialog_body") }}</p>
         </SpacedVarCard>
-        <MarkdownContent
-          v-if="data?.site.tagline?.content"
-          :source="data.site.tagline.content"
-        />
         <FeedToolbar
           :listing-type="value('listingType', defaultListing)"
           :content-type="value('postOrCommentType', 'post')"
@@ -279,8 +282,47 @@ function donate() {
 .feed-stack {
   gap: var(--space-4);
 }
+.feed-welcome {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 15%, var(--divider));
+  border-radius: var(--radius-md);
+  background: linear-gradient(120deg, color-mix(in srgb, var(--color-primary) 12%, var(--surface-card)), var(--surface-card) 75%);
+}
+.feed-welcome::after {
+  content: "";
+  position: absolute;
+  width: 14rem;
+  height: 14rem;
+  inset: -8rem -3rem auto auto;
+  border: 2rem solid color-mix(in srgb, var(--color-primary) 7%, transparent);
+  border-radius: 50%;
+  pointer-events: none;
+}
 .feed-header {
-  padding-block: var(--space-2);
+  position: relative;
+  z-index: 1;
+}
+.feed-header :deep(.page-header__eyebrow) {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+.feed-header :deep(.page-header__title) {
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.feed-welcome__tagline {
+  position: relative;
+  z-index: 1;
+  max-width: 55ch;
+  margin-top: var(--space-3);
+  color: var(--text-secondary);
+}
+.feed-welcome__tagline :deep(p) {
+  margin: 0;
 }
 .rail-link {
   display: inline-block;
@@ -288,11 +330,21 @@ function donate() {
 }
 .rail-link-list {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   margin: 0;
-  padding-inline-start: 1.25rem;
+  padding: 0;
+  list-style: none;
 }
 .rail-link-list a {
+  display: block;
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
   overflow-wrap: anywhere;
+}
+.rail-link-list a:hover {
+  background: var(--surface-hover);
+  color: var(--color-primary);
 }
 </style>

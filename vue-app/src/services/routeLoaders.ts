@@ -19,7 +19,7 @@ import { listCommunityInvitations } from "./communityInvitations";
 const commentTreeMaxDepth = 8;
 
 async function dataOf<T>(
-  request: Promise<{ state: string; data?: T; error?: Error }>,
+  request: Promise<{ state: string; data?: T; err?: Error }>,
 ): Promise<T> {
   const result = await request;
   if (result.state === "success" && result.data) return result.data;
@@ -52,8 +52,10 @@ function mixedCommentSort(value: string): CommentSortType {
 }
 
 export async function loadHome(route: RouteLocationNormalized) {
-  const site = await dataOf(lemmyApi.getSite());
-  const myUser = await dataOf(lemmyApi.getMyUser()).catch(() => undefined);
+  const [site, myUser] = await Promise.all([
+    dataOf(lemmyApi.getSite()),
+    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+  ]);
   const localSite = site.site_view.local_site;
   const localUser = myUser?.local_user_view.local_user;
   const selectedType = queryString(route, "postOrCommentType", "post");
@@ -144,8 +146,8 @@ export async function loadCommunities(route: RouteLocationNormalized) {
 
 export async function loadCommunity(route: RouteLocationNormalized) {
   const name = String(route.params.name ?? "");
-  const communityRequest = dataOf(lemmyApi.getCommunity({ name }));
-  const [site, myUser] = await Promise.all([
+  const [community, site, myUser] = await Promise.all([
+    dataOf(lemmyApi.getCommunity({ name })),
     dataOf(lemmyApi.getSite()).catch(() => undefined),
     dataOf(lemmyApi.getMyUser()).catch(() => undefined),
   ]);
@@ -157,52 +159,46 @@ export async function loadCommunity(route: RouteLocationNormalized) {
   const defaultTime = `${localUser?.default_post_time_range_seconds ?? 0}seconds`;
   const selectedType = queryString(route, "postOrCommentType", "post");
   if (selectedType === "comment") {
-    const [community, comments] = await Promise.all([
-      communityRequest,
-      dataOf(
-        lemmyApi.getComments({
-          community_name: name,
-          type_: "all",
-          sort: mixedCommentSort(queryString(route, "sort", defaultSort)),
-          time_range_seconds: durationSeconds(
-            queryString(route, "time", defaultTime),
-          ),
-          page_cursor: cursor(route),
-          limit: 20,
-        }),
-      ),
-    ]);
-    return { community, comments, site, myUser };
-  }
-  const [community, posts] = await Promise.all([
-    communityRequest,
-    dataOf(
-      lemmyApi.getPosts({
+    const comments = await dataOf(
+      lemmyApi.getComments({
         community_name: name,
         type_: "all",
-        sort: queryString(route, "sort", defaultSort) as PostSortType,
+        sort: mixedCommentSort(queryString(route, "sort", defaultSort)),
         time_range_seconds: durationSeconds(
           queryString(route, "time", defaultTime),
         ),
         page_cursor: cursor(route),
         limit: 20,
-        show_hidden: route.query.showHidden === "true",
-        show_read:
-          route.query.showRead === undefined
-            ? (localUser?.show_read_posts ?? true)
-            : route.query.showRead !== "false",
-        hide_posts_with_media:
-          route.query.hidePostsWithMedia === undefined
-            ? (localUser?.hide_posts_with_media ?? false)
-            : route.query.hidePostsWithMedia === "true",
-        tag_id:
-          typeof route.query.tagId === "string" &&
-          /^[1-9]\d*$/.test(route.query.tagId)
-            ? Number(route.query.tagId)
-            : undefined,
       }),
-    ),
-  ]);
+    );
+    return { community, comments, site, myUser };
+  }
+  const posts = await dataOf(
+    lemmyApi.getPosts({
+      community_name: name,
+      type_: "all",
+      sort: queryString(route, "sort", defaultSort) as PostSortType,
+      time_range_seconds: durationSeconds(
+        queryString(route, "time", defaultTime),
+      ),
+      page_cursor: cursor(route),
+      limit: 20,
+      show_hidden: route.query.showHidden === "true",
+      show_read:
+        route.query.showRead === undefined
+          ? (localUser?.show_read_posts ?? true)
+          : route.query.showRead !== "false",
+      hide_posts_with_media:
+        route.query.hidePostsWithMedia === undefined
+          ? (localUser?.hide_posts_with_media ?? false)
+          : route.query.hidePostsWithMedia === "true",
+      tag_id:
+        typeof route.query.tagId === "string" &&
+        /^[1-9]\d*$/.test(route.query.tagId)
+          ? Number(route.query.tagId)
+          : undefined,
+    }),
+  );
   return { community, posts, site, myUser };
 }
 

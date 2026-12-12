@@ -265,11 +265,10 @@ defineExpose({
   gap: var(--space-4);
   min-height: var(--shell-topbar-height);
   padding-inline: var(--shell-padding);
-  background: var(--surface-panel);
+  background: color-mix(in srgb, var(--surface-panel) 92%, transparent);
   color: var(--text-primary);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 16%),
-    0 2px 4px rgb(0 0 0 / 8%);
+  border-bottom: 1px solid color-mix(in srgb, var(--divider) 55%, transparent);
+  backdrop-filter: blur(18px);
 }
 
 .app-topbar__brand,
@@ -329,6 +328,7 @@ defineExpose({
   color: inherit;
   font-size: var(--font-size-title);
   font-weight: var(--weight-emphasis);
+  letter-spacing: -0.035em;
   text-decoration: none;
 }
 

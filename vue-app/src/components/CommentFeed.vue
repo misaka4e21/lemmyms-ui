@@ -138,13 +138,16 @@ function revealBotComment(commentId: number) {
 <style scoped>
 .comment-feed {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 .comment-row {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
-  border-inline-start: 2px solid var(--divider);
+  padding: var(--space-5);
+  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--surface-card);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 3%);
 }
 .comment-row:hover {
   background: var(--surface-hover);

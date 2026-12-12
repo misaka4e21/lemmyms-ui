@@ -148,7 +148,7 @@ function isActive(item: NavigationItem) {
   display: flex;
   flex-direction: column;
   min-height: 100%;
-  padding: var(--space-3);
+  padding: var(--space-5) var(--space-3);
   gap: var(--space-3);
 }
 
@@ -255,6 +255,8 @@ function isActive(item: NavigationItem) {
   margin: 0;
   padding-inline: var(--space-3);
   color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 700;
 }
 
 .nav-item {
@@ -266,6 +268,9 @@ function isActive(item: NavigationItem) {
   border-radius: var(--radius-sm);
   color: var(--text-primary);
   text-decoration: none;
+  font-size: var(--font-size-body-2);
+  font-weight: var(--weight-medium);
+  transition: background 0.18s ease, color 0.18s ease;
 }
 
 .nav-item:hover {
@@ -275,6 +280,7 @@ function isActive(item: NavigationItem) {
 .nav-item--active {
   color: var(--color-primary);
   background: var(--surface-selected);
+  font-weight: 700;
 }
 
 .nav-item__icon {

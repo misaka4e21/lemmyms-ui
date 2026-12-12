@@ -169,14 +169,22 @@ function openPost() {
 <style scoped>
 .post-card {
   --card-background: var(--surface-card);
-  --card-padding: var(--space-4);
+  --card-padding: var(--space-5);
   --card-title-padding: 0;
   --card-title-margin: 0;
   --card-content-padding: 0;
   --card-content-margin: var(--space-3) 0 0;
   --card-extra-padding: 0;
   --card-extra-margin: var(--space-3) 0 0;
-  --card-border-radius: var(--radius-sm);
+  --card-border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 3%);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.post-card:hover {
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--divider));
+  box-shadow: 0 8px 26px rgb(0 0 0 / 6%);
 }
 
 .post-heading {
@@ -198,6 +206,7 @@ function openPost() {
   font-weight: var(--weight-emphasis);
   line-height: var(--line-height-item-title);
   text-decoration: none;
+  letter-spacing: -0.02em;
 }
 
 .post-title:hover {
@@ -274,6 +283,8 @@ function openPost() {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid color-mix(in srgb, var(--divider) 55%, transparent);
 }
 
 .post-card--small_card :deep(.var-card__content) {

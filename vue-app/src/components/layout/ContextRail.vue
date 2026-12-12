@@ -37,6 +37,24 @@ withDefaults(defineProps<{ label?: string }>(), {
   gap: var(--space-3);
 }
 
+.context-rail__content :deep(.var-card) {
+  --card-padding: var(--space-5);
+  --card-border-radius: var(--radius-md);
+  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 3%);
+}
+
+.context-rail__content :deep(.var-card__title) {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.context-rail__content :deep(p) {
+  color: var(--text-secondary);
+  line-height: var(--line-reading);
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 74.999rem) {
   .context-rail {
     position: static;

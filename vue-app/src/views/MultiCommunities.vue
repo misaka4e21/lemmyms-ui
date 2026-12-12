@@ -239,11 +239,13 @@ function submitSearch() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  justify-content: space-between;
 }
 .rail-link-list {
   display: grid;
   gap: var(--space-2);
   margin: 0;
-  padding-inline-start: 1.25rem;
+  padding: 0;
+  list-style: none;
 }
 </style>

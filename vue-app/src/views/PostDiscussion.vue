@@ -1893,10 +1893,26 @@ async function reload() {
   gap: var(--space-4);
 }
 .post-heading {
-  padding: var(--space-4) var(--space-1) var(--space-1);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 15%, var(--divider));
+  border-radius: var(--radius-md);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--color-primary) 10%, var(--surface-card)),
+    var(--surface-card) 75%
+  );
 }
 .post-heading h1 {
   overflow-wrap: anywhere;
+  margin: var(--space-2) 0 var(--space-4);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.eyebrow a {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: none;
 }
 .eyebrow,
 .byline {
@@ -1908,6 +1924,7 @@ async function reload() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  font-size: var(--font-size-body-2);
 }
 .creator-avatar-link {
   display: inline-flex;
@@ -1915,12 +1932,13 @@ async function reload() {
   text-decoration: none;
 }
 .post-body {
-  max-width: var(--measure);
-  justify-self: start;
+  width: 100%;
   --card-padding: var(--space-5);
-  --card-border-radius: var(--radius-sm);
+  --card-border-radius: var(--radius-md);
   --card-content-padding: 0;
   --card-content-margin: 0;
+  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
+  box-shadow: 0 4px 20px rgb(0 0 0 / 3%);
 }
 .post-utilities {
   float: right;
@@ -1952,6 +1970,10 @@ async function reload() {
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 1rem;
+}
+.post-body > :deep(.var-card__content) > .actions {
+  padding-top: var(--space-4);
+  border-top: 1px solid color-mix(in srgb, var(--divider) 55%, transparent);
 }
 .actions :deep(.var-button) {
   box-shadow: none;
@@ -2008,11 +2030,14 @@ async function reload() {
 }
 .comment-heading h2 {
   margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 .comment-row {
   margin-inline-start: min(calc(var(--depth) * 1rem), 3rem);
-  border-inline-start: 2px solid var(--color-outline-variant);
-  padding: var(--space-3) 0 var(--space-3) var(--space-3);
+  border-inline-start: 2px solid
+    color-mix(in srgb, var(--color-primary) 25%, var(--divider));
+  padding: var(--space-4) 0 var(--space-4) var(--space-4);
 }
 .comment-row:hover {
   background: var(--surface-hover);

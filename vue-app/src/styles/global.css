@@ -64,7 +64,8 @@ a {
   height: calc(100vh - var(--shell-topbar-height));
   overflow-y: auto;
   background: var(--surface-panel);
-  border-inline-end: 1px solid var(--divider);
+  border-inline-end: 1px solid
+    color-mix(in srgb, var(--divider) 55%, transparent);
 }
 
 main {
@@ -72,7 +73,11 @@ main {
   flex: 1;
   outline: none;
   padding: var(--shell-padding);
-  background: var(--surface-page, #f7f5fa);
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    color-mix(in srgb, var(--color-primary) 5%, var(--surface-page)) 0%,
+    var(--surface-page) 55%
+  );
 }
 
 .main-content-frame {

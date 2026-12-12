@@ -276,9 +276,9 @@ async function visitRandom() {
   min-width: 0;
 }
 .entity-icon {
-  width: 2rem;
-  height: 2rem;
-  flex: 0 0 2rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
   border-radius: var(--radius-sm);
   object-fit: cover;
 }
@@ -290,11 +290,13 @@ async function visitRandom() {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  justify-content: space-between;
 }
 .rail-link-list {
   display: grid;
   gap: var(--space-2);
   margin: 0;
-  padding-inline-start: 1.25rem;
+  padding: 0;
+  list-style: none;
 }
 </style>

@@ -5,6 +5,7 @@ import {
   createAppRouter,
   currentRouteState,
   loadCursorPage,
+  navigationPending,
   routeRecords,
 } from "./router";
 import { lemmyApi } from "./services/api";
@@ -170,6 +171,32 @@ describe("Vue route table", () => {
         fullPath: "/post/42",
         data: { post: "loaded" },
       });
+    } finally {
+      post.meta = originalMeta;
+      router.options.history.destroy();
+    }
+  });
+
+  it("keeps the loading indicator while a newer navigation is pending", async () => {
+    const post = routeRecords.find(route => route.name === "post")!;
+    const originalMeta = post.meta;
+    const resolvers: Array<(value: unknown) => void> = [];
+    post.meta = {
+      ...post.meta,
+      load: () => new Promise(resolve => resolvers.push(resolve)),
+    };
+    const router = createAppRouter(createWebHistory());
+    try {
+      const first = router.push("/post/41");
+      await vi.waitFor(() => expect(resolvers).toHaveLength(1));
+      const second = router.push("/post/42");
+      await vi.waitFor(() => expect(resolvers).toHaveLength(2));
+      resolvers[0]({ post: "outdated" });
+      await first;
+      expect(navigationPending.value).toBe(true);
+      resolvers[1]({ post: "current" });
+      await second;
+      expect(navigationPending.value).toBe(false);
     } finally {
       post.meta = originalMeta;
       router.options.history.destroy();

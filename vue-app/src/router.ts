@@ -274,6 +274,7 @@ export const routeRecords: RouteRecordRaw[] = [
 ];
 
 export const navigationPending = shallowRef(false);
+let pendingOperation = 0;
 
 export type RouteData = {
   params: Record<string, string | string[]>;
@@ -345,6 +346,7 @@ export async function loadCursorPage(
     return;
   }
 
+  const operation = ++pendingOperation;
   navigationPending.value = true;
   try {
     const cursorRoute = appRouter.resolve({
@@ -374,7 +376,7 @@ export async function loadCursorPage(
       );
     }
   } finally {
-    navigationPending.value = false;
+    if (operation === pendingOperation) navigationPending.value = false;
   }
 }
 
@@ -417,8 +419,10 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     },
   });
   const pendingRouteStates = new WeakMap<RouteLocationNormalized, RouteState>();
+  const navigationOperations = new WeakMap<RouteLocationNormalized, number>();
 
   appRouter.beforeEach(async to => {
+    navigationOperations.set(to, ++pendingOperation);
     navigationPending.value = true;
     const routeInput = { params: { ...to.params }, query: { ...to.query } };
     try {
@@ -493,11 +497,17 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
             };
     }
     pendingRouteStates.delete(to);
-    navigationPending.value = false;
+    if (navigationOperations.get(to) === pendingOperation) {
+      navigationPending.value = false;
+    }
+    navigationOperations.delete(to);
   });
 
-  appRouter.onError(() => {
-    navigationPending.value = false;
+  appRouter.onError((_error, to) => {
+    if (navigationOperations.get(to) === pendingOperation) {
+      navigationPending.value = false;
+    }
+    navigationOperations.delete(to);
   });
 
   return appRouter;
