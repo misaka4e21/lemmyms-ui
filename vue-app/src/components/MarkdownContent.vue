@@ -1,6 +1,7 @@
 <script lang="ts">
 import { computed, defineComponent, h, type VNodeChild } from "vue";
 import VarletImage from "./VarletImage.vue";
+import SpoilerContent from "./SpoilerContent.vue";
 import { pictrsThumbnail, renderMarkdown } from "../services/markdown";
 import { effectiveUserPreferences } from "../services/session";
 import { adultConsentRequired } from "../services/consent";
@@ -15,10 +16,12 @@ export default defineComponent({
     const content = computed(() => {
       const template = document.createElement("template");
       template.innerHTML = renderMarkdown(props.source);
-      return Array.from(template.content.childNodes, renderNode);
+      return Array.from(template.content.childNodes, (node, index) =>
+        renderNode(node, false, index),
+      );
     });
 
-    function renderNode(node: Node): VNodeChild {
+    function renderNode(node: Node, insideLink = false, index = 0): VNodeChild {
       if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
       if (!(node instanceof Element)) return null;
 
@@ -48,6 +51,27 @@ export default defineComponent({
         });
       }
 
+      const className = node.getAttribute("class") ?? "";
+      if (
+        (tag === "span" || tag === "div") &&
+        className.split(/\s+/).includes("spoiler")
+      ) {
+        return h(
+          SpoilerContent,
+          {
+            inline: tag === "span",
+            insideLink,
+            key: "spoiler-" + index,
+          },
+          {
+            default: () =>
+              Array.from(node.childNodes, (child, childIndex) =>
+                renderNode(child, insideLink, childIndex),
+              ),
+          },
+        );
+      }
+
       const attributes: Record<string, string> = {};
       for (const attribute of Array.from(node.attributes)) {
         attributes[attribute.name] = attribute.value;
@@ -63,7 +87,13 @@ export default defineComponent({
         }
       }
 
-      return h(tag, attributes, Array.from(node.childNodes, renderNode));
+      return h(
+        tag,
+        attributes,
+        Array.from(node.childNodes, (child, childIndex) =>
+          renderNode(child, insideLink || tag === "a", childIndex),
+        ),
+      );
     }
 
     return () => h("div", { class: "markdown-content" }, content.value);

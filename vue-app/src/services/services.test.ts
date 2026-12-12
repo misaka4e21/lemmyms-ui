@@ -280,6 +280,121 @@ describe("Vue service adapters", () => {
     ).not.toContain("<img");
   });
 
+  it("renders BBCode inline formatting and nested tags", () => {
+    const rendered = renderMarkdown(
+      "[b]bold[/b] [i]italic[/i] [u]under[/u] [s]strike[/s]\n\n[b]bold [i]italic[/i][/b]\n\n[b]@user_name[/b]",
+    );
+
+    expect(rendered).toContain('<span class="bbcode-b">bold</span>');
+    expect(rendered).toContain('<span class="bbcode-i">italic</span>');
+    expect(rendered).toContain('<span class="bbcode-u">under</span>');
+    expect(rendered).toContain('<span class="bbcode-s">strike</span>');
+    expect(rendered).toContain(
+      '<span class="bbcode-b">bold <span class="bbcode-i">italic</span></span>',
+    );
+    expect(rendered).toContain('<a href="/u/user_name" class="user-link"');
+  });
+
+  it("leaves escaped BBCode tags as text", () => {
+    const rendered = renderMarkdown("\\[b]literal\\[/b]");
+
+    expect(rendered).toContain("[b]literal[/b]");
+    expect(rendered).not.toContain("bbcode-b");
+  });
+
+  it("renders BBCode links and email addresses", () => {
+    const rendered = renderMarkdown(
+      "[url]https://example.org/path[/url]\n\n[url=https://example.org]named[/url]\n\n[url][b]https://example.org[/b][/url]\n\n[url]not a url[/url]\n\n[email]alice@example.org[/email]",
+    );
+
+    expect(rendered).toContain('<a href="https://example.org/path"');
+    expect(rendered).toContain(">https://example.org/path</a>");
+    expect(rendered).toContain('<a href="https://example.org"');
+    expect(rendered).toContain(">named</a>");
+    expect(rendered).toContain(
+      '<span class="bbcode-b">https://example.org</span></a>',
+    );
+    expect(rendered).toContain(">not a url</p>");
+    expect(rendered).not.toContain('href="not');
+    expect(rendered).toContain('<a href="mailto:alice@example.org"');
+    expect(rendered).toContain(">alice@example.org</a>");
+  });
+
+  it("renders BBCode images and removes them from the no-image renderer", () => {
+    const rendered = renderMarkdown("[img]https://example.org/image.png[/img]");
+
+    expect(rendered).toContain('<img src="https://example.org/image.png"');
+    expect(rendered).toContain('alt=""');
+    expect(
+      renderMarkdownWithoutImages("[img]https://example.org/image.png[/img]"),
+    ).not.toContain("<img");
+  });
+
+  it("renders BBCode code blocks and keeps fenced BBCode verbatim", () => {
+    const inline = renderMarkdown("use [code]x++[/code] now");
+    expect(inline).toContain("<code");
+    expect(inline).not.toContain("[code]");
+
+    const block = renderMarkdown("[code]\nx++\ny++\n[/code]");
+    expect(block).toContain("<pre><code");
+    expect(block).toContain("++");
+    expect(block).not.toContain("[code]");
+
+    const ticks = String.fromCharCode(96).repeat(3);
+    const fenced = renderMarkdown(
+      ticks + "text\n[quote]hello[/quote]\n" + ticks,
+    );
+    expect(fenced).toContain("[quote]hello[/quote]");
+    expect(fenced).not.toContain('class="bbcode-quote"');
+  });
+
+  it("renders BBCode quotes and details blocks", () => {
+    const quote = renderMarkdown("[quote]\nhello\n[/quote]");
+    expect(quote).toContain('<blockquote class="bbcode-quote">');
+    expect(quote).toContain("<p>hello</p>");
+
+    const authored = renderMarkdown('[quote="alice, post:1"]\nhello\n[/quote]');
+    expect(authored).toContain('<div class="bbcode-quote-author">');
+    expect(authored).toContain("alice</div>");
+    expect(authored).not.toContain("post:1");
+
+    const nested = renderMarkdown(
+      "[quote]\na\n\n[quote]\nb\n[/quote]\n[/quote]",
+    );
+    expect((nested.match(/class="bbcode-quote"/g) ?? []).length).toBe(2);
+    expect(nested).toContain("<p>b</p>");
+
+    const details = renderMarkdown("[details=Summary]\nbody\n[/details]");
+    expect(details).toContain("<details>");
+    expect(details).toContain("<summary>");
+    expect(details).toContain("Summary</summary>");
+    expect(details).toContain("<p>body</p>");
+  });
+
+  it("sanitizes BBCode content and attributes", () => {
+    const rendered = renderMarkdown(
+      '[quote="<script>alert(1)</script>"]\nbody\n[/quote]\n\n[url=javascript:alert(1)]x[/url]\n\n[img]javascript:alert(1)[/img]',
+    );
+
+    expect(rendered).not.toContain("<script>");
+    expect(rendered).not.toContain('href="javascript:');
+    expect(rendered).not.toContain('src="javascript:');
+  });
+
+  it("keeps Markdown features alongside BBCode", () => {
+    const rendered = renderMarkdown(
+      "**bold** and [b]bbcode[/b]\n\n!community@example.org\n\n::: spoiler Secret\nhidden\n:::\n\n| A | B |\n| - | - |\n| x | ~~y~~ |\n\n- [x] done",
+    );
+
+    expect(rendered).toContain("<strong>bold</strong>");
+    expect(rendered).toContain('<span class="bbcode-b">bbcode</span>');
+    expect(rendered).toContain('href="/c/community@example.org"');
+    expect(rendered).toContain("<details><summary>Secret</summary>");
+    expect(rendered).toContain('<table class="table">');
+    expect(rendered).toContain("<s>y</s>");
+    expect(rendered).toContain('class="task-list-item"');
+  });
+
   it("links local and remote user mentions in Markdown content", () => {
     const rendered = renderMarkdown(
       "@misaka4e21，找@user_name，也找@雪乃、@あや_1 和 @한글。远程用户 @alice@example.org。",

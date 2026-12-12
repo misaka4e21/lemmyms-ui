@@ -117,6 +117,57 @@ main {
   text-align: start;
 }
 
+.bbcode-b {
+  font-weight: var(--weight-emphasis);
+}
+
+.bbcode-i {
+  font-style: italic;
+}
+
+.bbcode-u {
+  text-decoration: underline;
+}
+
+.bbcode-s {
+  text-decoration: line-through;
+}
+
+.bbcode-quote-author {
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+}
+
+.spoiler-blurred {
+  cursor: pointer;
+  filter: blur(0.5em);
+  transform: translateZ(0);
+  user-select: none;
+}
+
+.spoiler-blurred img {
+  filter: blur(1em);
+}
+
+.spoiler-blurred[role="button"] .spoiler-content {
+  pointer-events: none;
+}
+
+.spoiler-blurred:hover,
+.spoiler-blurred:focus {
+  filter: blur(0.18em);
+}
+
+.spoiler-blurred:hover img,
+.spoiler-blurred:focus img {
+  filter: blur(0.5em);
+}
+
+.spoiled {
+  cursor: auto;
+}
+
 .page-stack {
   display: grid;
   gap: var(--space-5);

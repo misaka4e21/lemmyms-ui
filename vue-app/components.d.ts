@@ -60,6 +60,7 @@ declare module 'vue' {
     SiteUserManagement: typeof import('./src/components/SiteUserManagement.vue')['default']
     SocialLayout: typeof import('./src/components/layout/SocialLayout.vue')['default']
     SpacedVarCard: typeof import('./src/components/SpacedVarCard.vue')['default']
+    SpoilerContent: typeof import('./src/components/SpoilerContent.vue')['default']
     ThemeToggle: typeof import('./src/components/ThemeToggle.vue')['default']
     TimeRangeFilter: typeof import('./src/components/TimeRangeFilter.vue')['default']
     TopbarIconButton: typeof import('./src/components/layout/TopbarIconButton.vue')['default']

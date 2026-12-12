@@ -12,6 +12,7 @@ import linkAttributes from "markdown-it-link-attributes";
 import hljs from "highlight.js/lib/common";
 import sanitizeHtml from "sanitize-html";
 import type Token from "markdown-it/lib/token.mjs";
+import { bbcodePlugin } from "./bbcode";
 
 const markdownHtmlPolicy: sanitizeHtml.IOptions = {
   allowedTags: [
@@ -143,8 +144,7 @@ export const instanceLinkRegex = new RegExp(
   "(/[cmu]/|!|@)[a-zA-Z\\d._%+-]+@[a-zA-Z\\d.-]+\\.[a-zA-Z]{2,}(?:/?\\?[a-zA-Zd_-]+=[a-zA-Zd+-_]+(?:&[a-zA-Zd_-]+=[a-zA-Zd+-_]+)*)?",
   "g",
 );
-const localActorNameChars =
-  String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・\p{Script=Hangul}a-zA-Z0-9_`;
+const localActorNameChars = String.raw`\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー・\p{Script=Hangul}a-zA-Z0-9_`;
 const localUserMentionRegex = new RegExp(
   `(?<![\\w@.+-])@([${localActorNameChars}]+)(?![${localActorNameChars}@-])`,
   "gu",
@@ -220,7 +220,9 @@ function localUserMentionParser(md: MarkdownIt) {
           continue;
         }
 
-        const matches = Array.from(token.content.matchAll(localUserMentionRegex));
+        const matches = Array.from(
+          token.content.matchAll(localUserMentionRegex),
+        );
         if (matches.length === 0) {
           output.push(token);
           continue;
@@ -265,12 +267,15 @@ export function pictrsThumbnail(source: string) {
     const protocolRelative = source.startsWith("//");
     const url = new URL(
       source,
-      typeof window === "undefined" ? "https://localhost/" : window.location.href,
+      typeof window === "undefined"
+        ? "https://localhost/"
+        : window.location.href,
     );
     if (/\/(?:api\/v[34]\/image|pictrs\/image)/.test(url.pathname)) {
       url.searchParams.set("max_size", "256");
       if (absolute) return url.href;
-      if (protocolRelative) return `//${url.host}${url.pathname}${url.search}${url.hash}`;
+      if (protocolRelative)
+        return `//${url.host}${url.pathname}${url.search}${url.hash}`;
       return `${url.pathname}${url.search}${url.hash}`;
     }
   } catch {
@@ -300,7 +305,8 @@ function createMarkdown() {
       auto: true,
       code: true,
       ignoreIllegals: true,
-    });
+    })
+    .use(bbcodePlugin);
 
   md.use(
     container as unknown as (md: MarkdownIt, ...params: any[]) => void,
