@@ -65,6 +65,9 @@
         <var-tab name="authentication">{{
           t("authentication", { defaultValue: "Authentication" })
         }}</var-tab>
+        <var-tab name="security">{{
+          t("security", { defaultValue: "Security" })
+        }}</var-tab>
       </var-tabs>
 
       <div v-show="activeTab === 'site'" class="settings-tab-panel">
@@ -101,6 +104,10 @@
       <div v-show="activeTab === 'authentication'" class="settings-tab-panel">
         <AdminAuthenticationPanel :settings="settings" :api="api" />
       </div>
+
+      <div v-show="activeTab === 'security'" class="settings-tab-panel">
+        <AdminSecurityPanel :settings="settings" :api="api" />
+      </div>
     </template>
   </section>
 </template>
@@ -117,6 +124,7 @@ import AdminAuthenticationPanel from "../components/admin/AdminAuthenticationPan
 import AdminEmojisPanel from "../components/admin/AdminEmojisPanel.vue";
 import AdminInstancesPanel from "../components/admin/AdminInstancesPanel.vue";
 import AdminRateLimitsPanel from "../components/admin/AdminRateLimitsPanel.vue";
+import AdminSecurityPanel from "../components/admin/AdminSecurityPanel.vue";
 import AdminSiteSettingsPanel from "../components/admin/AdminSiteSettingsPanel.vue";
 import type { AdminData } from "../components/admin/types";
 import { useAdminSettings } from "../components/admin/useAdminSettings";
@@ -151,6 +159,7 @@ const adminTabs = new Set([
   "instances",
   "emojis",
   "authentication",
+  "security",
 ]);
 function tabFromQuery() {
   const tab = route.query.tab;

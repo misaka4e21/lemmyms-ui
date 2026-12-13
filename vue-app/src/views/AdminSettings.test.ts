@@ -3,6 +3,7 @@ import { createApp } from "vue";
 import {
   _ButtonComponent as Button,
   _CardComponent as Card,
+  _CheckboxComponent as Checkbox,
   _InputComponent as Input,
   _IconComponent as Icon,
   _OptionComponent as Option,
@@ -15,6 +16,16 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import AdminSettings from "./AdminSettings.vue";
 import { createLocalization } from "../services/localization";
 import { lemmyApi } from "../services/api";
+
+vi.mock("../services/adminSecurity", async importOriginal => {
+  const actual =
+    await importOriginal<typeof import("../services/adminSecurity")>();
+  return {
+    ...actual,
+    listScreenedIps: vi.fn().mockResolvedValue([]),
+    listSecurityLogs: vi.fn().mockResolvedValue({ items: [] }),
+  };
+});
 
 const success = <T>(data: T) => ({ state: "success", data }) as never;
 
@@ -177,6 +188,8 @@ describe("site administration settings", () => {
                       search_interval_seconds: 600,
                       import_user_settings_max_requests: 3,
                       import_user_settings_interval_seconds: 600,
+                      resend_verification_email_max_requests: 4,
+                      resend_verification_email_interval_seconds: 300,
                     },
                   },
                   admin_oauth_providers: [
@@ -239,6 +252,10 @@ describe("site administration settings", () => {
     app.component("var-card", Card);
     app.component("var-input", Input);
     app.component("var-uploader", Uploader);
+    app.component("var-icon", Icon);
+    app.component("var-option", Option);
+    app.component("var-select", Select);
+    app.component("var-space", Space);
     app.provide("i18n", localization);
     app.use(router);
     app.mount(host);
@@ -248,6 +265,7 @@ describe("site administration settings", () => {
     expect(host.querySelector("#instance-policy")).not.toBeNull();
     expect(host.querySelector("#custom-emojis")).not.toBeNull();
     expect(host.querySelector("#oauth-providers")).not.toBeNull();
+    expect(host.textContent).toContain("Verification emails per IP");
     const siteForm = host.querySelector<HTMLFormElement>("#site-settings form");
     const rateLimitForm =
       host.querySelector<HTMLFormElement>("#rate-limits form");
@@ -278,6 +296,8 @@ describe("site administration settings", () => {
         expect.objectContaining({
           rate_limit_message_max_requests: 10,
           rate_limit_message_interval_seconds: 60,
+          rate_limit_resend_verification_email_max_requests: 4,
+          rate_limit_resend_verification_email_interval_seconds: 300,
         }),
       ),
     );
@@ -476,6 +496,101 @@ describe("site administration settings", () => {
         ?.closest(".settings-tab-panel")
         ?.getAttribute("style") ?? "",
     ).not.toContain("display: none");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("opens the security tab and saves the site IP policy", async () => {
+    const editSite = vi
+      .spyOn(lemmyApi, "editSite")
+      .mockResolvedValue(success({}));
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/admin",
+          component: AdminSettings,
+          meta: {
+            routeData: {
+              params: {},
+              query: {},
+              data: {
+                site: {
+                  site_view: {
+                    site: { name: "Example" },
+                    local_site: {
+                      ip_history_limit: 25,
+                      admin_ip_allowlist_enabled: false,
+                    },
+                    local_site_rate_limit: {},
+                  },
+                  admin_oauth_providers: [],
+                  blocked_urls: [],
+                  admins: [],
+                },
+                myUser: {
+                  local_user_view: {
+                    person: { id: 1 },
+                    local_user: { admin: true },
+                  },
+                },
+                instances: { items: [] },
+                emojis: { custom_emojis: [] },
+              },
+            },
+          },
+        },
+      ],
+    });
+    await router.push("/admin?tab=security");
+    const app = createApp(AdminSettings);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-checkbox", Checkbox);
+    app.component("var-icon", Icon);
+    app.component("var-input", Input);
+    app.component("var-option", Option);
+    app.component("var-select", Select);
+    app.component("var-space", Space);
+    app.component("var-uploader", Uploader);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+
+    expect(host.querySelector("#site-ip-policy")).not.toBeNull();
+    expect(host.querySelector("#screened-ips")).not.toBeNull();
+    expect(host.querySelector("#security-logs")).not.toBeNull();
+    expect(
+      host.querySelector<HTMLInputElement>("#site-ip-policy input")?.value,
+    ).toBe("25");
+
+    host
+      .querySelector("#site-ip-policy form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(editSite).toHaveBeenCalledWith(
+        expect.objectContaining({
+          ip_history_limit: 25,
+          admin_ip_allowlist_enabled: false,
+        }),
+      ),
+    );
+
+    editSite.mockResolvedValueOnce({
+      state: "failed",
+      err: new Error("Invalid IP history limit"),
+    } as never);
+    host
+      .querySelector("#site-ip-policy form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('#site-ip-policy [role="alert"]')?.textContent,
+      ).toContain("Invalid IP history limit"),
+    );
 
     app.unmount();
     router.options.history.destroy();

@@ -82,6 +82,17 @@ function pressEnter(input: HTMLInputElement) {
   );
 }
 
+function typeField(host: HTMLElement, label: string, value: string) {
+  const input = host.querySelector<HTMLInputElement>(
+    `input[aria-label="${label}"]`,
+  );
+  expect(input).not.toBeNull();
+  if (!input) return undefined;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  return input;
+}
+
 describe("site user management", () => {
   afterEach(() => {
     document.body.innerHTML = "";
@@ -89,7 +100,7 @@ describe("site user management", () => {
     clearSession();
   });
 
-  async function mount() {
+  async function mount(path = "/") {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -102,7 +113,7 @@ describe("site user management", () => {
         },
       ],
     });
-    await router.push("/");
+    await router.push(path);
     await router.isReady();
     const host = document.createElement("div");
     document.body.append(host);
@@ -201,6 +212,108 @@ describe("site user management", () => {
       limit: 20,
     });
     expect(host.textContent).toContain("Oldest");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("filters by login and registration IP and resets paging", async () => {
+    const listUsers = vi
+      .spyOn(lemmyApi, "adminListUsers")
+      .mockResolvedValueOnce(
+        success({ items: [alice], next_page: "cursor-next" }),
+      )
+      .mockResolvedValueOnce(success({ items: [bob] }))
+      .mockResolvedValueOnce(success({ items: [alice] }))
+      .mockResolvedValueOnce(success({ items: [bob] }));
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
+    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(2));
+    expect(listUsers).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page_cursor: "cursor-next" }),
+    );
+
+    typeField(host, "Login IP or CIDR", "203.0.113.9");
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(3));
+    expect(listUsers).toHaveBeenLastCalledWith({
+      search_term: undefined,
+      banned_only: false,
+      ip: "203.0.113.9",
+      sort: "new",
+      page_cursor: undefined,
+      limit: 20,
+    });
+
+    typeField(host, "Registration IP or CIDR", "198.51.100.0/24");
+    await vi.waitFor(() => expect(listUsers).toHaveBeenCalledTimes(4));
+    expect(listUsers).toHaveBeenLastCalledWith({
+      search_term: undefined,
+      banned_only: false,
+      ip: "203.0.113.9",
+      registration_ip: "198.51.100.0/24",
+      sort: "new",
+      page_cursor: undefined,
+      limit: 20,
+    });
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("uses a same-IP target from the route query and clears it", async () => {
+    const listUsers = vi
+      .spyOn(lemmyApi, "adminListUsers")
+      .mockResolvedValue(success({ items: [bob] }));
+    const { app, host, router } = await mount(
+      "/?same_ip_person_id=11&same_ip_name=alice",
+    );
+
+    await vi.waitFor(() => expect(host.textContent).toContain("bob"));
+    expect(listUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ same_ip_person_id: 11 }),
+    );
+    expect(host.textContent).toContain(
+      "Accounts sharing a login address with alice",
+    );
+
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Clear"))
+      ?.click();
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.query.same_ip_person_id).toBeUndefined(),
+    );
+    await vi.waitFor(() =>
+      expect(listUsers).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ same_ip_person_id: 11 }),
+      ),
+    );
+    expect(host.textContent).not.toContain(
+      "Accounts sharing a login address with alice",
+    );
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps the prior list when an IP filter fails", async () => {
+    vi.spyOn(lemmyApi, "adminListUsers")
+      .mockResolvedValueOnce(success({ items: [alice] }))
+      .mockResolvedValueOnce({
+        state: "failed",
+        err: new Error("Invalid IP address"),
+      } as never);
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
+    typeField(host, "Login IP or CIDR", "not-an-address");
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Invalid IP address",
+      ),
+    );
+    expect(host.textContent).toContain("alice");
 
     app.unmount();
     router.options.history.destroy();

@@ -14,7 +14,7 @@ import type { ImageUploadFile } from "../image-upload";
 import { useLocalization } from "../../composables/useLocalization";
 import { lemmyApi, requestError } from "../../services/api";
 import { uploadImage } from "../../services/media";
-import type { AdminData } from "./types";
+import type { AdminData, AdminSiteForm } from "./types";
 
 export const postSorts = [
   "active",
@@ -87,7 +87,7 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
       enabled: true,
       username_claim: "",
     } as CreateOAuthProvider,
-    form: {} as EditSite,
+    form: {} as AdminSiteForm,
     rateLimits: [] as {
       key: string;
       label: string;
@@ -126,8 +126,12 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     },
   ];
 
-  function siteFormValues(value: AdminData): EditSite {
-    const { site, local_site: localSite } = value.site.site_view;
+  function siteFormValues(value: AdminData): AdminSiteForm {
+    const { site, local_site } = value.site.site_view;
+    const localSite = local_site as typeof local_site & {
+      ip_history_limit?: number;
+      admin_ip_allowlist_enabled?: boolean;
+    };
     return {
       name: site.name ?? "",
       summary: site.summary ?? "",
@@ -172,6 +176,8 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
       community_creation_admin_only: localSite.community_creation_admin_only,
       email_verification_required: localSite.email_verification_required,
       reports_email_admins: localSite.reports_email_admins,
+      ip_history_limit: localSite.ip_history_limit ?? 0,
+      admin_ip_allowlist_enabled: localSite.admin_ip_allowlist_enabled ?? false,
     };
   }
 
@@ -221,6 +227,14 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
         }),
         max: String(limits.import_user_settings_max_requests),
         interval: String(limits.import_user_settings_interval_seconds),
+      },
+      {
+        key: "resend_verification_email",
+        label: t("rate_limit_resend_verification_email", {
+          defaultValue: "Verification emails",
+        }),
+        max: String(limits.resend_verification_email_max_requests),
+        interval: String(limits.resend_verification_email_interval_seconds),
       },
     ].filter(
       item =>
@@ -360,7 +374,8 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
         | "image"
         | "comment"
         | "search"
-        | "import_user_settings";
+        | "import_user_settings"
+        | "resend_verification_email";
       (payload as Record<string, unknown>)[`rate_limit_${key}_max_requests`] =
         Number(item.max);
       (payload as Record<string, unknown>)[

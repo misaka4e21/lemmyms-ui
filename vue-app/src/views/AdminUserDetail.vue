@@ -107,6 +107,210 @@
         </RouterLink>
       </SpacedVarCard>
 
+      <SpacedVarCard id="account-security" class="settings-card">
+        <template #title>
+          {{ t("account_security", { defaultValue: "Account security" }) }}
+        </template>
+        <p v-if="securityLoading" role="status">
+          {{ t("loading", { defaultValue: "Loading security details…" }) }}
+        </p>
+        <p v-else-if="securityLoadError" role="alert">{{ securityLoadError }}</p>
+        <template v-else-if="security">
+          <dl class="detail-grid">
+            <div>
+              <dt>
+                {{ t("two_factor_enabled", { defaultValue: "Two-factor" }) }}
+              </dt>
+              <dd>{{ yesNo(security.totp_2fa_enabled) }}</dd>
+            </div>
+            <div>
+              <dt>
+                {{
+                  t("security_email_verified", {
+                    defaultValue: "Email verified",
+                  })
+                }}
+              </dt>
+              <dd>{{ yesNo(security.email_verified) }}</dd>
+            </div>
+            <div>
+              <dt>
+                {{
+                  t("application_accepted", {
+                    defaultValue: "Application accepted",
+                  })
+                }}
+              </dt>
+              <dd>{{ yesNo(security.accepted_application) }}</dd>
+            </div>
+            <div>
+              <dt>
+                {{ t("registration_ip", { defaultValue: "Registration IP" }) }}
+              </dt>
+              <dd>{{ security.registration_ip || unavailable }}</dd>
+            </div>
+            <div>
+              <dt>
+                {{ t("last_login_ip", { defaultValue: "Last login IP" }) }}
+              </dt>
+              <dd>{{ security.last_ip || unavailable }}</dd>
+            </div>
+          </dl>
+
+          <section class="security-section">
+            <h3>{{ t("ip_history", { defaultValue: "IP history" }) }}</h3>
+            <p v-if="!security.ip_history.length">
+              {{ t("no_ip_history", { defaultValue: "No IP history." }) }}
+            </p>
+            <table v-else class="security-table">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    {{ t("ip_address", { defaultValue: "IP address" }) }}
+                  </th>
+                  <th scope="col">
+                    {{ t("first_seen", { defaultValue: "First seen" }) }}
+                  </th>
+                  <th scope="col">
+                    {{ t("last_seen", { defaultValue: "Last seen" }) }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in security.ip_history" :key="item.ip_address">
+                  <td>{{ item.ip_address }}</td>
+                  <td>{{ formatDateTime(item.first_seen_at) }}</td>
+                  <td>{{ formatDateTime(item.last_seen_at) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="security-section">
+            <h3>
+              {{ t("login_sessions", { defaultValue: "Login sessions" }) }}
+            </h3>
+            <p v-if="!security.sessions.length">
+              {{ t("no_login_sessions", { defaultValue: "No sessions." }) }}
+            </p>
+            <table v-else class="security-table">
+              <thead>
+                <tr>
+                  <th scope="col">
+                    {{ t("login_time", { defaultValue: "Login time" }) }}
+                  </th>
+                  <th scope="col">
+                    {{ t("ip_address", { defaultValue: "IP address" }) }}
+                  </th>
+                  <th scope="col">
+                    {{ t("user_agent", { defaultValue: "User agent" }) }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(session, index) in security.sessions"
+                  :key="`${session.published_at}-${index}`"
+                >
+                  <td>{{ formatDateTime(session.published_at) }}</td>
+                  <td>{{ session.ip || unavailable }}</td>
+                  <td class="wrap-text">{{ session.user_agent || unavailable }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+
+          <div class="actions">
+            <var-button
+              type="danger"
+              :disabled="securityBusy"
+              @click="revokeSessions"
+            >
+              {{
+                t("revoke_all_sessions", {
+                  defaultValue: "Revoke all sessions",
+                })
+              }}
+            </var-button>
+            <var-button
+              v-if="security.totp_2fa_enabled"
+              type="danger"
+              :disabled="securityBusy"
+              @click="disableTotp"
+            >
+              {{
+                t("disable_account_totp", {
+                  defaultValue: "Disable two-factor authentication",
+                })
+              }}
+            </var-button>
+          </div>
+          <p v-if="securityError" role="alert">{{ securityError }}</p>
+          <p v-if="securityNotice" role="status">{{ securityNotice }}</p>
+        </template>
+      </SpacedVarCard>
+
+      <SpacedVarCard id="same-ip-accounts" class="settings-card">
+        <template #title>
+          {{
+            t("accounts_sharing_address", {
+              defaultValue: "Accounts sharing an address",
+            })
+          }}
+        </template>
+        <p v-if="sameIpLoading" role="status">
+          {{ t("loading", { defaultValue: "Loading accounts…" }) }}
+        </p>
+        <p v-else-if="sameIpError" role="alert">{{ sameIpError }}</p>
+        <template v-else>
+          <p v-if="!sameIpPage?.users.length">
+            {{
+              t("no_shared_accounts", {
+                total: sameIpPage?.total ?? 0,
+                defaultValue: "No other accounts share this address.",
+              })
+            }}
+          </p>
+          <ul v-else class="security-list">
+            <li v-for="user in sameIpPage?.users ?? []" :key="user.person.id">
+              <RouterLink
+                :to="{
+                  name: 'admin-user',
+                  params: { person_id: user.person.id },
+                }"
+              >
+                {{ user.person.display_name || user.person.name }}
+              </RouterLink>
+            </li>
+          </ul>
+          <p v-if="sameIpPage" class="hint">
+            {{
+              t("accounts_sharing_total", {
+                total: sameIpPage.total,
+                defaultValue: `Total accounts: ${sameIpPage.total}`,
+              })
+            }}
+          </p>
+          <RouterLink
+            :to="{
+              path: '/admin',
+              query: {
+                tab: 'users',
+                same_ip_person_id: account.person.id,
+                same_ip_name: account.person.name,
+              },
+            }"
+          >
+            {{ t("view_same_ip_in_user_list", { defaultValue: "View in user list" }) }}
+          </RouterLink>
+          <CursorPagination
+            :previous="sameIpPage?.prev_page"
+            :next="sameIpPage?.next_page"
+            @change="loadSameIpAccounts"
+          />
+        </template>
+      </SpacedVarCard>
+
       <SpacedVarCard class="settings-card">
         <template #title>
           {{
@@ -218,18 +422,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
-import type { LocalUserView, MyUserInfo } from "lemmy-js-client";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import type { AdminSameIpResponse, LocalUserView, MyUserInfo } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 
 import PageHeader from "../components/layout/PageHeader.vue";
+import CursorPagination from "../components/CursorPagination.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { objectPath } from "../services/objectPath";
 import { lemmyApi, requestError } from "../services/api";
+import {
+  disableAccountTotp,
+  getAccountSecurity,
+  listSameIpAccounts,
+  revokeAccountSessions,
+  type AdminUserSecurity,
+} from "../services/adminSecurity";
 import { confirmWithVarlet } from "../services/confirmation";
 import {
+  clearSession,
   currentUser,
   currentUserStatus,
   updateCurrentUserSettings,
@@ -249,6 +462,18 @@ const banReason = ref("");
 const banDays = ref("");
 const removeBanContent = ref(false);
 const purgeReason = ref("");
+const security = ref<AdminUserSecurity>();
+const securityLoading = ref(false);
+const securityLoadError = ref("");
+const securityError = ref("");
+const securityNotice = ref("");
+const securityBusy = ref(false);
+const sameIpPage = ref<AdminSameIpResponse>();
+const sameIpLoading = ref(false);
+const sameIpError = ref("");
+let securityRequestSequence = 0;
+let sameIpRequestSequence = 0;
+let loadedPersonId: number | undefined;
 
 const accountResolved = computed(
   () =>
@@ -272,6 +497,15 @@ const isSelf = computed(() => {
     data.value?.myUser?.local_user_view?.person?.id;
   return currentId === personId;
 });
+const unavailable = computed(() =>
+  t("unavailable", { defaultValue: "Unavailable" }),
+);
+
+function yesNo(value: boolean) {
+  return value
+    ? t("yes", { defaultValue: "Yes" })
+    : t("no", { defaultValue: "No" });
+}
 
 watch(
   () => data.value?.user,
@@ -280,6 +514,147 @@ watch(
   },
   { immediate: true },
 );
+
+async function loadSecurity() {
+  const personId = account.value?.person.id;
+  if (!personId || !isAdmin.value) return;
+  const sequence = ++securityRequestSequence;
+  securityLoading.value = true;
+  securityLoadError.value = "";
+  try {
+    const result = await getAccountSecurity(personId);
+    if (sequence !== securityRequestSequence) return;
+    security.value = result;
+  } catch (cause) {
+    if (sequence !== securityRequestSequence) return;
+    securityLoadError.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", {
+            defaultValue: "Unable to load account security.",
+          });
+  } finally {
+    if (sequence === securityRequestSequence) securityLoading.value = false;
+  }
+}
+
+async function loadSameIpAccounts(cursor?: string) {
+  const personId = account.value?.person.id;
+  if (!personId || !isAdmin.value) return;
+  const sequence = ++sameIpRequestSequence;
+  sameIpLoading.value = true;
+  sameIpError.value = "";
+  try {
+    const result = await listSameIpAccounts(personId, {
+      page_cursor: cursor,
+      limit: 20,
+    });
+    if (sequence !== sameIpRequestSequence) return;
+    sameIpPage.value = result;
+  } catch (cause) {
+    if (sequence !== sameIpRequestSequence) return;
+    sameIpError.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", {
+            defaultValue: "Unable to load accounts sharing this address.",
+          });
+  } finally {
+    if (sequence === sameIpRequestSequence) sameIpLoading.value = false;
+  }
+}
+
+async function revokeSessions() {
+  const user = account.value;
+  if (!user || securityBusy.value) return;
+  const confirmed = await confirmWithVarlet(
+    t("revoke_all_sessions_confirm", {
+      name: user.person.name,
+      defaultValue: `Revoke all sessions for ${user.person.name}?`,
+    }),
+    t("revoke_all_sessions", { defaultValue: "Revoke all sessions" }),
+    t("cancel", { defaultValue: "Cancel" }),
+  );
+  if (!confirmed) return;
+  securityBusy.value = true;
+  securityError.value = "";
+  securityNotice.value = "";
+  try {
+    await revokeAccountSessions(user.person.id);
+    securityNotice.value = t("sessions_revoked", {
+      defaultValue: "All sessions revoked.",
+    });
+    if (isSelf.value) {
+      clearSession();
+      await router.replace("/login");
+      return;
+    }
+    await loadSecurity();
+  } catch (cause) {
+    securityError.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", {
+            defaultValue: "Unable to revoke sessions.",
+          });
+  } finally {
+    securityBusy.value = false;
+  }
+}
+
+async function disableTotp() {
+  const user = account.value;
+  if (!user || securityBusy.value) return;
+  const confirmed = await confirmWithVarlet(
+    t("disable_account_totp_confirm", {
+      name: user.person.name,
+      defaultValue: `Disable two-factor authentication for ${user.person.name}?`,
+    }),
+    t("disable_account_totp", {
+      defaultValue: "Disable two-factor authentication",
+    }),
+    t("cancel", { defaultValue: "Cancel" }),
+  );
+  if (!confirmed) return;
+  securityBusy.value = true;
+  securityError.value = "";
+  securityNotice.value = "";
+  try {
+    await disableAccountTotp(user.person.id);
+    if (security.value) {
+      security.value = { ...security.value, totp_2fa_enabled: false };
+    }
+    securityNotice.value = t("account_totp_disabled", {
+      defaultValue: "Two-factor authentication disabled.",
+    });
+  } catch (cause) {
+    securityError.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", {
+            defaultValue: "Unable to disable two-factor authentication.",
+          });
+  } finally {
+    securityBusy.value = false;
+  }
+}
+
+watch(
+  () => [account.value?.person.id, isAdmin.value, accountResolved.value] as const,
+  ([personId, admin, resolved]) => {
+    if (!personId || !admin || !resolved) return;
+    if (personId === loadedPersonId) return;
+    loadedPersonId = personId;
+    void loadSecurity();
+    void loadSameIpAccounts();
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  securityRequestSequence += 1;
+  sameIpRequestSequence += 1;
+});
 
 async function toggleAdministrator() {
   const user = account.value;
@@ -459,5 +834,38 @@ function backToUsers() {
 .action-form label {
   display: grid;
   gap: 0.35rem;
+}
+.security-section {
+  display: grid;
+  gap: 0.5rem;
+}
+.security-section h3 {
+  margin: 0;
+  font-size: var(--font-size-subtitle);
+}
+.security-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.security-table th,
+.security-table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-outline, #8884);
+  text-align: left;
+  vertical-align: top;
+}
+.wrap-text {
+  overflow-wrap: anywhere;
+}
+.security-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.hint {
+  margin: 0;
+  color: var(--color-on-surface-variant);
 }
 </style>

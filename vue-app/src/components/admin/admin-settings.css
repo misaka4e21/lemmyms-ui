@@ -99,6 +99,66 @@
   display: grid;
   flex: 1;
 }
+.admin-settings .rule-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: end;
+  gap: 0.75rem;
+}
+.admin-settings .rule-form label {
+  display: grid;
+  gap: 0.35rem;
+}
+.admin-settings .rule-list,
+.admin-settings .security-log-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-settings .rule-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--color-outline, #79747e);
+}
+.admin-settings .rule-item div {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+}
+.admin-settings .security-log-item {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--color-outline, #79747e);
+}
+.admin-settings .security-log-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.admin-settings .security-log-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+.admin-settings .security-log-grid div {
+  display: grid;
+  gap: 0.15rem;
+}
+.admin-settings .security-log-grid dt {
+  color: var(--color-on-surface-variant, #625b71);
+  font-size: var(--font-size-caption);
+}
+.admin-settings .security-log-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .admin-settings .error {
   color: var(--color-danger, #b3261e);
 }

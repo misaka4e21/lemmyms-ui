@@ -20,11 +20,25 @@ role and reports backend authorization or validation errors inline.
 - **OAuth providers:** create, edit, enable/disable, or delete providers. The
   edit form never displays the stored client secret; an empty secret leaves
   the current value in place.
-- **Site users:** search and filter the paginated user list, then grant or
-  revoke administrator membership when authorized.
+- **Security:** manage site IP policy, screened IP rules, and the administrator
+  security action log. The policy card sets the per-account IP history limit
+  and the administrator IP allowlist flag. Screened IP rules support block,
+  allow, and administrator-allow actions and show match counts. The security
+  log filters by target account and action kind and pages through entries.
+- **Site users:** search and filter the paginated user list by username, email,
+  login IP, registration IP, and a same-IP target account. Then grant or revoke
+  administrator membership when authorized.
 - **Uploaded media:** browse the paginated site media list and confirm an
   administrator deletion.
 - **Taglines:** page through site taglines and create, edit, or delete entries.
+
+The site user detail view loads the account security summary from
+`GET /api/v4/admin/users/{person_id}/security`. It shows TOTP state, email
+verification, registration application state, registration and last login
+addresses, retained IP history, and recent non-feed sessions. Administrators
+can revoke every session for the account or disable its TOTP after a
+confirmation. The same view lists other accounts sharing the latest login
+address and links to their detail pages or the filtered user list.
 
 Site settings and rate limits use `editSite`. Instance policy uses
 `adminBlockInstance` and `adminAllowInstance`; emoji actions use the custom
@@ -33,6 +47,11 @@ show pending state and surface failed API responses. The route/action inventory
 in `vue3-migration-inventory.md` remains the acceptance list for the complete
 moderation and administration surface.
 
+Screened IP actions use the `/api/v4/admin/screened_ips` endpoints. The
+security log uses `/api/v4/admin/security_logs`. Session revocation and TOTP
+reset use the account security endpoints, and the user list sends the `ip`,
+`registration_ip`, and `same_ip_person_id` filters to `adminListUsers`.
+
 Site user, media, and tagline actions use the typed Lemmy client operations.
 They remain guarded by administrator UI state, and backend authorization
 errors are shown without claiming the mutation succeeded.
@@ -40,8 +59,13 @@ errors are shown without claiming the mutation succeeded.
 ## Focused checks
 
 `vue-app/src/views/AdminSettings.test.ts` checks administrator and non-admin
-rendering, site and rate-limit saves, instance policy removal, emoji editing
-and deletion, OAuth provider editing and deletion, and a rejected site update.
+rendering, site and rate-limit saves, the security tab and IP policy payload,
+instance policy removal, emoji editing and deletion, OAuth provider editing and
+deletion, and a rejected site update. `AdminSecurityPanel.test.ts` covers
+screened IP rule creation, editing, deletion and backend errors, plus security
+log filters and pagination. `AdminUserDetail.test.ts` covers the security
+summary, session revocation, TOTP reset, same-IP accounts, and their failure
+states.
 The focused `SiteUserManagement.test.ts`, `SiteMediaManagement.test.ts`, and
 `SiteTaglineManagement.test.ts` cover the restored administration lists and
 mutations.

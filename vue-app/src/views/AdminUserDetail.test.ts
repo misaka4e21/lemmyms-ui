@@ -4,7 +4,9 @@ import {
   _ButtonComponent as Button,
   _CardComponent as Card,
   _CheckboxComponent as Checkbox,
+  _IconComponent as Icon,
   _InputComponent as Input,
+  _SpaceComponent as Space,
 } from "@varlet/ui";
 import { createMemoryHistory, createRouter } from "vue-router";
 
@@ -13,6 +15,7 @@ vi.mock("../services/session", async () => {
   return {
     currentUser: ref(),
     currentUserStatus: ref("authenticated"),
+    clearSession: vi.fn(),
     updateCurrentUserSettings: vi.fn(),
   };
 });
@@ -28,6 +31,7 @@ import { confirmWithVarlet } from "../services/confirmation";
 import {
   currentUser,
   currentUserStatus,
+  clearSession,
   updateCurrentUserSettings,
 } from "../services/session";
 
@@ -56,6 +60,30 @@ const account = {
   local_user: { id: 11, email: "alice@example.test", admin: false },
   banned: false,
 };
+const accountSecurity = {
+  user: account,
+  totp_2fa_enabled: true,
+  email_verified: true,
+  accepted_application: false,
+  registration_ip: "203.0.113.4",
+  last_ip: "203.0.113.9",
+  ip_history: [
+    {
+      ip_address: "203.0.113.9",
+      first_seen_at: "2026-01-01T00:00:00Z",
+      last_seen_at: "2026-01-02T00:00:00Z",
+    },
+  ],
+  sessions: [
+    {
+      published_at: "2026-01-02T00:00:00Z",
+      ip: "203.0.113.9",
+      user_agent: "Test browser",
+    },
+  ],
+};
+const bob = { person: { id: 12, name: "bob", display_name: "Bob" } } as never;
+const carol = { person: { id: 13, name: "carol" } } as never;
 
 function setSession(status: string, user?: unknown) {
   (currentUserStatus as unknown as { value: string }).value = status;
@@ -75,6 +103,13 @@ describe("admin user detail", () => {
     setSession("authenticated", admin);
     vi.mocked(confirmWithVarlet).mockReset();
     vi.mocked(updateCurrentUserSettings).mockClear();
+    vi.mocked(clearSession).mockClear();
+    vi.spyOn(lemmyApi, "adminGetUserSecurity").mockResolvedValue(
+      success(accountSecurity),
+    );
+    vi.spyOn(lemmyApi, "adminSameIp").mockResolvedValue(
+      success({ users: [], total: 0 }),
+    );
   });
 
   afterEach(() => {
@@ -93,6 +128,7 @@ describe("admin user detail", () => {
           meta: { routeData: { data } },
         },
         { path: "/admin", component: { template: "<div />" } },
+        { path: "/login", component: { template: "<div />" } },
         { path: "/u/:name", component: { template: "<div />" } },
       ],
     });
@@ -104,7 +140,9 @@ describe("admin user detail", () => {
     app.component("var-button", Button);
     app.component("var-card", Card);
     app.component("var-checkbox", Checkbox);
+    app.component("var-icon", Icon);
     app.component("var-input", Input);
+    app.component("var-space", Space);
     app.provide("i18n", await createLocalization("en"));
     app.use(router);
     app.mount(host);
@@ -292,6 +330,292 @@ describe("admin user detail", () => {
 
     expect(host.textContent).toContain("Account status unavailable");
     expect(host.textContent).not.toContain("Not an admin.");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("renders the account security summary", async () => {
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("203.0.113.4"));
+    expect(host.textContent).toContain("203.0.113.4");
+    expect(host.textContent).toContain("203.0.113.9");
+    expect(host.textContent).toContain("Test browser");
+    expect(host.textContent).toContain("Two-factor");
+    expect(host.textContent).toContain("Email verified");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("shows unavailable addresses and empty security lists", async () => {
+    vi.mocked(lemmyApi.adminGetUserSecurity).mockResolvedValue(
+      success({
+        ...accountSecurity,
+        registration_ip: undefined,
+        last_ip: undefined,
+        ip_history: [],
+        sessions: [],
+      }),
+    );
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("No IP history."),
+    );
+    expect(host.textContent).toContain("No sessions.");
+    expect(host.textContent).toContain("Unavailable");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps the account details when the security summary fails", async () => {
+    vi.mocked(lemmyApi.adminGetUserSecurity).mockResolvedValue({
+      state: "failed",
+      err: new Error("Security unavailable"),
+    } as never);
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Security unavailable",
+      ),
+    );
+    expect(host.textContent).toContain("alice@example.test");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("revokes another account's sessions after confirmation", async () => {
+    vi.mocked(confirmWithVarlet).mockResolvedValue(true);
+    const logout = vi
+      .spyOn(lemmyApi, "adminLogoutUser")
+      .mockResolvedValue(success({}));
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Revoke all sessions"),
+    );
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Revoke all sessions"))
+      ?.click();
+    await vi.waitFor(() => expect(logout).toHaveBeenCalledWith(11));
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("All sessions revoked."),
+    );
+    expect(clearSession).not.toHaveBeenCalled();
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("revokes the current account's sessions and signs out", async () => {
+    const selfAdmin = {
+      local_user_view: {
+        person: { id: 11, name: "alice" },
+        local_user: { admin: true },
+      },
+    };
+    const selfAccount = {
+      ...account,
+      local_user: { ...account.local_user, admin: true },
+    };
+    setSession("authenticated", selfAdmin);
+    vi.mocked(confirmWithVarlet).mockResolvedValue(true);
+    vi.spyOn(lemmyApi, "adminLogoutUser").mockResolvedValue(success({}));
+    const { app, host, router } = await mount({
+      myUser: selfAdmin,
+      user: selfAccount,
+    });
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Revoke all sessions"),
+    );
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Revoke all sessions"))
+      ?.click();
+    await vi.waitFor(() => expect(clearSession).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe("/login"),
+    );
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("cancels session revocation without a request", async () => {
+    vi.mocked(confirmWithVarlet).mockResolvedValue(false);
+    const logout = vi.spyOn(lemmyApi, "adminLogoutUser");
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Revoke all sessions"),
+    );
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Revoke all sessions"))
+      ?.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(logout).not.toHaveBeenCalled();
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("shows a session revocation error", async () => {
+    vi.mocked(confirmWithVarlet).mockResolvedValue(true);
+    vi.spyOn(lemmyApi, "adminLogoutUser").mockResolvedValue({
+      state: "failed",
+      err: new Error("Not higher admin"),
+    } as never);
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Revoke all sessions"),
+    );
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Revoke all sessions"))
+      ?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Not higher admin",
+      ),
+    );
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("disables TOTP and hides the action", async () => {
+    vi.mocked(confirmWithVarlet).mockResolvedValue(true);
+    const disable = vi
+      .spyOn(lemmyApi, "adminDisableUserTotp")
+      .mockResolvedValue(success({}));
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Disable two-factor authentication"),
+    );
+    Array.from(host.querySelectorAll("button"))
+      .find(button =>
+        button.textContent?.includes("Disable two-factor authentication"),
+      )
+      ?.click();
+    await vi.waitFor(() => expect(disable).toHaveBeenCalledWith(11));
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Two-factor authentication disabled."),
+    );
+    expect(
+      Array.from(host.querySelectorAll("button")).some(button =>
+        button.textContent?.includes("Disable two-factor authentication"),
+      ),
+    ).toBe(false);
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("hides the TOTP action when TOTP is already disabled", async () => {
+    vi.mocked(lemmyApi.adminGetUserSecurity).mockResolvedValue(
+      success({ ...accountSecurity, totp_2fa_enabled: false }),
+    );
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Account security"),
+    );
+    expect(host.textContent).not.toContain("Disable two-factor authentication");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("shows a TOTP error and keeps the action", async () => {
+    vi.mocked(confirmWithVarlet).mockResolvedValue(true);
+    vi.spyOn(lemmyApi, "adminDisableUserTotp").mockResolvedValue({
+      state: "failed",
+      err: new Error("TOTP reset denied"),
+    } as never);
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Disable two-factor authentication"),
+    );
+    Array.from(host.querySelectorAll("button"))
+      .find(button =>
+        button.textContent?.includes("Disable two-factor authentication"),
+      )
+      ?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "TOTP reset denied",
+      ),
+    );
+    expect(host.textContent).toContain("Disable two-factor authentication");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("lists same-IP accounts and paginates", async () => {
+    const sameIp = vi
+      .spyOn(lemmyApi, "adminSameIp")
+      .mockResolvedValueOnce(
+        success({ users: [bob], total: 2, next_page: "next-page" }),
+      )
+      .mockResolvedValueOnce(
+        success({ users: [carol], total: 2, prev_page: "prev-page" }),
+      );
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("Bob"));
+    expect(host.textContent).toContain("Total accounts: 2");
+    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    await vi.waitFor(() =>
+      expect(sameIp).toHaveBeenLastCalledWith(11, {
+        page_cursor: "next-page",
+        limit: 20,
+      }),
+    );
+    await vi.waitFor(() => expect(host.textContent).toContain("carol"));
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("shows an empty same-IP state and a user list link", async () => {
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain(
+        "No other accounts share this address.",
+      ),
+    );
+    const link = Array.from(host.querySelectorAll("a")).find(anchor =>
+      anchor.textContent?.includes("View in user list"),
+    );
+    expect(link?.getAttribute("href")).toContain("same_ip_person_id=11");
+    expect(link?.getAttribute("href")).toContain("same_ip_name=alice");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps the account details when the same-IP request fails", async () => {
+    vi.mocked(lemmyApi.adminSameIp).mockResolvedValue({
+      state: "failed",
+      err: new Error("Same IP failed"),
+    } as never);
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Same IP failed",
+      ),
+    );
+    expect(host.textContent).toContain("alice@example.test");
 
     app.unmount();
     router.options.history.destroy();

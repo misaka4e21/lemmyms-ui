@@ -32,6 +32,34 @@
           />
         </label>
         <label>
+          {{ t("login_ip_filter", { defaultValue: "Login IP or CIDR" }) }}
+          <var-input
+            v-model="loginIp"
+            class="user-login-ip"
+            :aria-label="
+              t('login_ip_filter', { defaultValue: 'Login IP or CIDR' })
+            "
+            @keydown.enter.prevent="runSearch"
+          />
+        </label>
+        <label>
+          {{
+            t("registration_ip_filter", {
+              defaultValue: "Registration IP or CIDR",
+            })
+          }}
+          <var-input
+            v-model="registrationIp"
+            class="user-registration-ip"
+            :aria-label="
+              t('registration_ip_filter', {
+                defaultValue: 'Registration IP or CIDR',
+              })
+            "
+            @keydown.enter.prevent="runSearch"
+          />
+        </label>
+        <label>
           {{ t("filter", { defaultValue: "User status" }) }}
           <var-select v-model="filter" class="user-status-select">
             <template #selected>{{ t(filter) }}</template>
@@ -73,6 +101,19 @@
           })
         }}
       </p>
+      <div v-if="sameIpPersonId" class="active-filter">
+        <span>
+          {{
+            t("same_ip_filter_active", {
+              name: sameIpName,
+              defaultValue: `Accounts sharing a login address with ${sameIpName}`,
+            })
+          }}
+        </span>
+        <var-button type="default" size="small" @click="clearSameIpFilter">
+          {{ t("clear", { defaultValue: "Clear" }) }}
+        </var-button>
+      </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="notice" role="status">{{ notice }}</p>
       <p v-if="loading && !page" role="status">
@@ -176,25 +217,31 @@ import type {
   PagedResponse,
   PersonView,
 } from "lemmy-js-client";
-import { RouterLink, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 
 import CursorPagination from "./CursorPagination.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { objectPath } from "../services/objectPath";
 import { lemmyApi, requestError } from "../services/api";
+import type { AdminListUsersRequest } from "../services/adminSecurity";
 import { confirmWithVarlet } from "../services/confirmation";
 import { updateCurrentUserSettings, currentUser } from "../services/session";
 
 const props = defineProps<{ initialAdmins: PersonView[] }>();
 const emit = defineEmits<{ adminsUpdated: [admins: PersonView[]] }>();
 const { formatDateTime, t } = useLocalization();
+const route = useRoute();
 const router = useRouter();
 const admins = ref(props.initialAdmins);
 const page = ref<PagedResponse<LocalUserView>>();
 const filter = ref<"all" | "banned">("all");
 const sort = ref<LocalUserSortType>("new");
 const search = ref("");
+const loginIp = ref("");
+const registrationIp = ref("");
+const sameIpPersonId = ref<number>();
+const sameIpName = ref("");
 const loading = ref(false);
 const pendingUserId = ref<number>();
 const leavingAdmin = ref(false);
@@ -233,18 +280,50 @@ function runSearch() {
   void fetchUsers();
 }
 
+function applySameIpQuery() {
+  const value = route.query.same_ip_person_id;
+  const personId = typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(personId) || personId <= 0) {
+    sameIpPersonId.value = undefined;
+    sameIpName.value = "";
+    return;
+  }
+  sameIpPersonId.value = personId;
+  sameIpName.value =
+    typeof route.query.same_ip_name === "string" &&
+    route.query.same_ip_name.trim()
+      ? route.query.same_ip_name
+      : `#${personId}`;
+}
+
+async function clearSameIpFilter() {
+  const query = { ...route.query };
+  delete query.same_ip_person_id;
+  delete query.same_ip_name;
+  delete query.cursor;
+  await router.replace({ path: route.path, query });
+}
+
 async function fetchUsers(pageCursor?: string) {
   const sequence = ++requestSequence;
   loading.value = true;
   error.value = "";
   try {
-    const result = await lemmyApi.adminListUsers({
+    const request: AdminListUsersRequest = {
       search_term: search.value.trim() || undefined,
       banned_only: filter.value === "banned",
+      ...(loginIp.value.trim() ? { ip: loginIp.value.trim() } : {}),
+      ...(registrationIp.value.trim()
+        ? { registration_ip: registrationIp.value.trim() }
+        : {}),
+      ...(sameIpPersonId.value
+        ? { same_ip_person_id: sameIpPersonId.value }
+        : {}),
       sort: sort.value,
       page_cursor: pageCursor,
       limit: 20,
-    });
+    };
+    const result = await lemmyApi.adminListUsers(request);
     if (sequence !== requestSequence) return;
     if (result.state !== "success") throw requestError(result);
     page.value = result.data;
@@ -343,13 +422,24 @@ async function leaveAdminTeam() {
   }
 }
 
-watch(search, scheduleSearch);
+watch([search, loginIp, registrationIp], scheduleSearch);
 watch([filter, sort], () => {
   clearSearchTimer();
   void fetchUsers();
 });
+watch(
+  () => [route.query.same_ip_person_id, route.query.same_ip_name],
+  () => {
+    applySameIpQuery();
+    clearSearchTimer();
+    void fetchUsers();
+  },
+);
 
-onMounted(() => void fetchUsers());
+onMounted(() => {
+  applySameIpQuery();
+  void fetchUsers();
+});
 onBeforeUnmount(() => {
   clearSearchTimer();
   requestSequence += 1;
@@ -379,6 +469,15 @@ onBeforeUnmount(() => {
   margin: 0;
   color: var(--color-on-surface-variant);
   font-size: 0.9rem;
+}
+.active-filter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
 }
 .user-table {
   width: 100%;
