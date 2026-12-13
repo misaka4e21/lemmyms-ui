@@ -2,7 +2,8 @@
 
 This record covers the workflows restored by the `complete-vue-frontend-parity`
 OpenSpec change. It compares the legacy Inferno requests with the Vue calls and
-the pinned `lemmy-js-client` (`1.0.0-low-bandwidth-mode.2`).
+the `lemmy-js-client` submodule (`lemmyms` branch), which carries the
+multisite API types and endpoints used by the Vue app.
 
 ## Operation comparison
 

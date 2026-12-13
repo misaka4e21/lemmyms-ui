@@ -14,6 +14,7 @@ ENV npm_config_target_libc=musl
 
 # Cache deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY lemmy-js-client ./lemmy-js-client
 RUN pnpm i --prefer-offline
 
 # Build

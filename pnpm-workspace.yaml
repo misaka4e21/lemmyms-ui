@@ -1,10 +1,12 @@
+packages:
+  - lemmy-js-client
+
 allowBuilds:
   '@parcel/watcher': true
+  core-js: true
   esbuild: true
   inferno: true
+  protobufjs: true
   sharp: true
 minimumReleaseAgeExclude:
-  - lemmy-js-client
   - inferno-i18next-dess@0.0.3
-patchedDependencies:
-  lemmy-js-client@1.0.0-low-bandwidth-mode.2: patches/lemmy-js-client@1.0.0-low-bandwidth-mode.2.patch

@@ -5,7 +5,7 @@ RUN corepack enable
 WORKDIR /app
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches/ ./patches/
+COPY lemmy-js-client ./lemmy-js-client
 RUN pnpm install --frozen-lockfile
 
 COPY . .

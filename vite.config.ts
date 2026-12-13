@@ -22,9 +22,15 @@ export default defineConfig(({ mode }) => {
         "@": fileURLToPath(new URL("./vue-app/src", import.meta.url)),
       },
     },
+    optimizeDeps: {
+      include: ["lemmy-js-client"],
+    },
     build: {
       outDir: "../dist-vue",
       emptyOutDir: true,
+      commonjsOptions: {
+        include: [/node_modules/, /lemmy-js-client/],
+      },
     },
     server: {
       proxy: {

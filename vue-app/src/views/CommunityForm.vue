@@ -107,10 +107,7 @@ import CommunityPolicyFields from "../components/CommunityPolicyFields.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
-import {
-  defaultCommunityPolicy,
-  type CommunityMutationWithPolicy,
-} from "../services/communityPolicy";
+import { defaultCommunityPolicy } from "../services/communityPolicy";
 
 const router = useRouter();
 const { t } = useLocalization();
@@ -174,7 +171,7 @@ async function submit() {
   error.value = "";
   try {
     if (!createdCommunityId.value) {
-      const request = {
+      const request: CreateCommunity = {
         name: name.value.trim(),
         title: title.value.trim() || undefined,
         summary: summary.value || undefined,
@@ -184,7 +181,7 @@ async function submit() {
         policy: { ...policy },
         discussion_languages: discussionLanguages.value,
         ...voteSettings,
-      } as CommunityMutationWithPolicy<CreateCommunity>;
+      };
       const response = await lemmyApi.createCommunity(request);
       if (response.state !== "success") throw requestError(response);
       createdCommunityId.value = response.data.community_view.community.id;

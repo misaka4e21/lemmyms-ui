@@ -1,4 +1,5 @@
 import { shallowRef } from "vue";
+import type { UnreadCountsResponse } from "lemmy-js-client";
 import { lemmyApi, requestError } from "./api";
 
 export type UnreadCounts = {
@@ -31,13 +32,7 @@ export async function refreshUnreadCounts(): Promise<void> {
   const result = await lemmyApi.getUnreadCounts();
   if (result.state !== "success") throw requestError(result);
   if (current !== requestId) return;
-  const data = result.data as {
-    notification_count: number;
-    community_invitation_count?: number;
-    report_count?: number;
-    registration_application_count?: number;
-    pending_follow_count?: number;
-  };
+  const data: UnreadCountsResponse = result.data;
   unreadCounts.value = {
     notificationCount: data.notification_count ?? 0,
     communityInvitationCount: data.community_invitation_count ?? 0,

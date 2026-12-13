@@ -1,15 +1,19 @@
-import type { Person } from "lemmy-js-client";
+import type {
+  CommunityInvitation,
+  CommunityInvitationActionResponse,
+  CommunityInvitationsResponse,
+  InviteCommunityMember,
+  Person,
+  RespondCommunityInvitation,
+} from "lemmy-js-client";
 import { apiFetch, lemmyApi, requestError } from "./api";
 
-export type CommunityInvitation = {
-  id: number;
-  community_id: number;
-  recipient_id: number;
-  issuer_id?: number;
-  activity_id?: string;
-  status: string;
-  published_at: string;
-  updated_at?: string;
+export type {
+  CommunityInvitation,
+  CommunityInvitationActionResponse,
+  CommunityInvitationsResponse,
+  InviteCommunityMember,
+  RespondCommunityInvitation,
 };
 
 export type CommunityInvitationItem = CommunityInvitation & {
@@ -17,28 +21,8 @@ export type CommunityInvitationItem = CommunityInvitation & {
   issuerName?: string;
 };
 
-export type CommunityInvitationsResponse = {
-  invitations: CommunityInvitation[];
-};
-
-export type CommunityInvitationActionResponse = {
-  invitation: CommunityInvitation | null;
-  added: boolean;
-};
-
-export type InviteCommunityMemberRequest = {
-  community_id: number;
-  person_id: number;
-  add_directly: boolean;
-};
-
-export type RespondCommunityInvitationRequest = {
-  invitation_id: number;
-  accept: boolean;
-};
-
 export async function inviteCommunityMember(
-  request: InviteCommunityMemberRequest,
+  request: InviteCommunityMember,
 ): Promise<CommunityInvitationActionResponse> {
   return apiFetch<CommunityInvitationActionResponse>(
     "/api/v4/community/invitation",
@@ -56,7 +40,7 @@ export async function listCommunityInvitations(): Promise<CommunityInvitationsRe
 }
 
 export async function respondCommunityInvitation(
-  request: RespondCommunityInvitationRequest,
+  request: RespondCommunityInvitation,
 ): Promise<CommunityInvitationActionResponse> {
   return apiFetch<CommunityInvitationActionResponse>(
     "/api/v4/community/invitation/respond",

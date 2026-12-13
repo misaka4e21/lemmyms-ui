@@ -166,7 +166,6 @@ import { lemmyApi, requestError } from "../services/api";
 import {
   communityPolicy,
   defaultCommunityPolicy,
-  type CommunityMutationWithPolicy,
 } from "../services/communityPolicy";
 import { confirmWithVarlet } from "../services/confirmation";
 
@@ -246,7 +245,7 @@ async function save() {
   failed.value = false;
   message.value = "";
   try {
-    const request = {
+    const request: EditCommunity = {
       community_id: community.value.community.id,
       title: title.value,
       summary: summary.value,
@@ -256,7 +255,7 @@ async function save() {
       policy: { ...policy },
       discussion_languages: discussionLanguages.value,
       ...voteSettings.value,
-    } as CommunityMutationWithPolicy<EditCommunity>;
+    };
     const response = await lemmyApi.editCommunity(request);
     if (response.state !== "success") throw requestError(response);
     if (iconRemoved.value) {

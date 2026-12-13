@@ -1,22 +1,10 @@
-import type { CreateCommunity, EditCommunity } from "lemmy-js-client";
+import type { CommunityAccessPolicy, CommunityPolicy } from "lemmy-js-client";
 
-export type CommunityAccessPolicy = "public" | "unlisted" | "private";
-export type CommunityJoinPolicy = "open" | "approval" | "closed";
-
-export type CommunityPolicy = {
-  access_policy: CommunityAccessPolicy;
-  require_login: boolean;
-  federated: boolean;
-  directory_visible: boolean;
-  hide_from_aggregate_feeds: boolean;
-  join_policy: CommunityJoinPolicy;
-};
-
-export type CommunityMutationWithPolicy<
-  T extends CreateCommunity | EditCommunity,
-> = T & {
-  policy: CommunityPolicy;
-};
+export type {
+  CommunityAccessPolicy,
+  CommunityJoinPolicy,
+  CommunityPolicy,
+} from "lemmy-js-client";
 
 export type CommunityPolicyWarning = "community_federation_login_warning";
 
