@@ -39,9 +39,7 @@ withDefaults(defineProps<{ label?: string }>(), {
 
 .context-rail__content :deep(.var-card) {
   --card-padding: var(--space-5);
-  --card-border-radius: var(--radius-md);
-  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
-  box-shadow: 0 4px 20px rgb(0 0 0 / 3%);
+  --card-border-radius: var(--radius-sm);
 }
 
 .context-rail__content :deep(.var-card__title) {
@@ -68,7 +66,6 @@ withDefaults(defineProps<{ label?: string }>(), {
     justify-content: space-between;
     min-height: 44px;
     padding-inline: var(--space-3);
-    border: 1px solid var(--divider);
     border-radius: var(--radius-sm);
     background: var(--surface-panel);
     color: var(--text-primary);

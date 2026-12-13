@@ -165,8 +165,9 @@ function setToggle(key: PolicyToggleKey, value: boolean) {
   display: grid;
   gap: 0.75rem;
   padding: 1rem;
-  border: 1px solid var(--color-outline, #777);
-  border-radius: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
 }
 
 .policy-fields legend {

@@ -504,8 +504,6 @@ function value(key: string, fallback: string) {
 <style scoped>
 .entity-header {
   padding: var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
-  border-radius: var(--radius-md);
   background: linear-gradient(
     120deg,
     color-mix(in srgb, var(--color-primary) 9%, var(--surface-panel)),
@@ -515,7 +513,7 @@ function value(key: string, fallback: string) {
 .entity-banner {
   height: clamp(120px, 20vw, 200px);
   margin: calc(var(--space-5) * -1) calc(var(--space-5) * -1) var(--space-5);
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background-position: center;
   background-size: cover;
 }

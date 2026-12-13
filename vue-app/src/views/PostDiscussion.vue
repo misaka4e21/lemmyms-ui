@@ -1855,7 +1855,6 @@ async function reload() {
   display: flex;
   flex-direction: column;
   background: var(--surface-card);
-  border: 1px solid var(--color-outline-variant, #ddd);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
   box-shadow: 0 -8px 32px #0003;
 }
@@ -1895,8 +1894,7 @@ async function reload() {
 }
 .post-heading {
   padding: clamp(1.5rem, 4vw, 2.5rem);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 15%, var(--divider));
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: linear-gradient(
     120deg,
     color-mix(in srgb, var(--color-primary) 10%, var(--surface-card)),
@@ -1935,11 +1933,9 @@ async function reload() {
 .post-body {
   width: 100%;
   --card-padding: var(--space-5);
-  --card-border-radius: var(--radius-md);
+  --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
   --card-content-margin: 0;
-  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
-  box-shadow: 0 4px 20px rgb(0 0 0 / 3%);
 }
 .post-utilities {
   float: right;

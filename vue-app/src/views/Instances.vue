@@ -175,7 +175,6 @@ function statusType(
 }
 .instance-list {
   overflow: hidden;
-  border: 1px solid var(--divider);
   border-radius: var(--radius-sm);
   background: var(--surface-card);
 }

@@ -170,7 +170,6 @@ function isActive(item: NavigationItem) {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--divider);
   border-radius: var(--radius-sm);
   background: var(--surface-card);
 }

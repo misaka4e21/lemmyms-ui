@@ -248,8 +248,8 @@ async function purge() {
 }
 .action-form {
   padding: 0.75rem;
-  border: 1px solid var(--color-outline, #8884);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
 }
 .action-form label {
   display: grid;

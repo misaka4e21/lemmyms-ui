@@ -836,7 +836,6 @@ async function purgePerson() {
 }
 .profile-management {
   padding: var(--space-3);
-  border: 1px solid var(--divider);
   border-radius: var(--radius-sm);
   background: var(--surface-card);
 }

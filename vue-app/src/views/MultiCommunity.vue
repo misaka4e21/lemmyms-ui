@@ -242,8 +242,6 @@ function value(key: string, fallback: string) {
 <style scoped>
 .entity-header {
   padding: var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
-  border-radius: var(--radius-md);
   background: linear-gradient(
     120deg,
     color-mix(in srgb, var(--color-primary) 9%, var(--surface-panel)),

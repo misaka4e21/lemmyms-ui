@@ -769,16 +769,19 @@ async function changePassword() {
 }
 .file-picker {
   display: inline-flex;
-  min-height: 2.5rem;
+  min-height: var(--button-normal-height, 36px);
   align-items: center;
-  padding: 0 0.9rem;
-  border: 1px solid var(--color-outline);
-  border-radius: 4px;
+  padding: var(--button-normal-padding, 0 16px);
+  border: 0;
+  border-radius: var(--button-border-radius, 4px);
+  background: var(--button-default-color, #f5f5f5);
+  color: var(--button-default-text-color, #555);
   cursor: pointer;
+  font-size: var(--button-normal-font-size, 0.875rem);
 }
 .file-picker:focus-within,
 .file-picker:hover {
-  background: var(--color-surface-container-low);
+  background: var(--color-surface-container-high);
 }
 .file-picker input {
   position: absolute;

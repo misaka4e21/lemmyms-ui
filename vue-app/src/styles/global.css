@@ -252,6 +252,10 @@ main {
   background: var(--surface-panel);
 }
 
+.var-segmented-buttons {
+  --segmented-buttons-border-color: var(--divider);
+}
+
 .filter-panel__content {
   display: flex;
   flex-wrap: wrap;

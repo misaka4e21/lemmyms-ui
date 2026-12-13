@@ -176,15 +176,7 @@ function openPost() {
   --card-content-margin: var(--space-3) 0 0;
   --card-extra-padding: 0;
   --card-extra-margin: var(--space-3) 0 0;
-  --card-border-radius: var(--radius-md);
-  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
-  box-shadow: 0 4px 20px rgb(0 0 0 / 3%);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.post-card:hover {
-  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--divider));
-  box-shadow: 0 8px 26px rgb(0 0 0 / 6%);
+  --card-border-radius: var(--radius-sm);
 }
 
 .post-heading {

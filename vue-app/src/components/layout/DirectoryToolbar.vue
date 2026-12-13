@@ -1,5 +1,10 @@
 <template>
-  <var-paper class="directory-toolbar" variant="standard" :elevation="0">
+  <var-paper
+    class="directory-toolbar"
+    variant="standard"
+    :elevation="1"
+    :radius="4"
+  >
     <div class="directory-toolbar__content">
       <slot />
     </div>
@@ -13,9 +18,6 @@
   z-index: var(--z-feed-toolbar, 20);
   padding: var(--space-2) var(--space-3);
   background: var(--surface-panel);
-  border: 1px solid color-mix(in srgb, var(--divider) 65%, transparent);
-  border-radius: var(--radius-md);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 4%);
 }
 
 .directory-toolbar__content {

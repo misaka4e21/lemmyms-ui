@@ -7,6 +7,7 @@ import {
 } from "@varlet/ui";
 
 import FilterPanel from "./FilterPanel.vue";
+import DirectoryToolbar from "./DirectoryToolbar.vue";
 import PageHeader from "./PageHeader.vue";
 import SocialLayout from "./SocialLayout.vue";
 import ContextRail from "./ContextRail.vue";
@@ -59,6 +60,22 @@ describe("shared layout components", () => {
     expect(paper?.classList.contains("var-elevation--1")).toBe(true);
     expect(paper?.textContent).toContain("Filters");
     expect(paper?.querySelector(".filter-panel__content")).not.toBeNull();
+    app.unmount();
+  });
+
+  it("uses the default elevated paper surface for directory toolbars", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp({
+      render: () =>
+        h(DirectoryToolbar, null, { default: () => h("span", "Filters") }),
+    });
+    app.component("var-paper", Paper);
+    app.mount(host);
+
+    const paper = host.querySelector(".directory-toolbar");
+    expect(paper?.classList.contains("var-paper--outlined")).toBe(false);
+    expect(paper?.classList.contains("var-elevation--1")).toBe(true);
     app.unmount();
   });
 

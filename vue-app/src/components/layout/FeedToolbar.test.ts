@@ -104,6 +104,15 @@ describe("feed toolbar", () => {
     app.unmount();
   });
 
+  it("uses the default elevated paper surface", async () => {
+    const { app, host } = await mountToolbar();
+
+    const paper = host.querySelector(".feed-toolbar");
+    expect(paper?.classList.contains("var-paper--outlined")).toBe(false);
+    expect(paper?.classList.contains("var-elevation--1")).toBe(true);
+    app.unmount();
+  });
+
   it("opens the advanced filters and emits visibility changes", async () => {
     const { app, host, listeners } = await mountToolbar();
 

@@ -286,8 +286,7 @@ function donate() {
   position: relative;
   overflow: hidden;
   padding: clamp(1.5rem, 4vw, 2.5rem);
-  border: 1px solid color-mix(in srgb, var(--color-primary) 15%, var(--divider));
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: linear-gradient(120deg, color-mix(in srgb, var(--color-primary) 12%, var(--surface-card)), var(--surface-card) 75%);
 }
 .feed-welcome::after {

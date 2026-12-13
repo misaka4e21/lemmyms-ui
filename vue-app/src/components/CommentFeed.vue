@@ -144,10 +144,8 @@ function revealBotComment(commentId: number) {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--divider) 60%, transparent);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--surface-card);
-  box-shadow: 0 4px 20px rgb(0 0 0 / 3%);
 }
 .comment-row:hover {
   background: var(--surface-hover);

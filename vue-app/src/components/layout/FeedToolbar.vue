@@ -1,5 +1,5 @@
 <template>
-  <var-paper class="feed-toolbar" variant="standard" :elevation="0">
+  <var-paper class="feed-toolbar" variant="standard" :elevation="1" :radius="4">
     <div class="feed-toolbar__row">
       <var-segmented-buttons
         class="feed-toolbar__segments"
@@ -144,9 +144,6 @@ const filtersOpen = ref(false);
   z-index: var(--z-feed-toolbar, 20);
   padding: var(--space-2) var(--space-3);
   background: var(--surface-panel);
-  border: 1px solid color-mix(in srgb, var(--divider) 65%, transparent);
-  border-radius: var(--radius-md);
-  box-shadow: 0 6px 24px rgb(0 0 0 / 4%);
 }
 
 .feed-toolbar__row {

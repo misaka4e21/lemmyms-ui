@@ -147,8 +147,7 @@ async function created(id: number) {
   display: flex;
   flex-direction: column;
   background: var(--surface-card);
-  border: 1px solid var(--color-outline-variant, #ddd);
-  border-radius: 0.9rem 0.9rem 0 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   box-shadow: 0 -8px 32px #0003;
 }
 .post-composer.minimized {
@@ -184,7 +183,7 @@ async function created(id: number) {
     right: 0;
     width: 100%;
     height: 85dvh;
-    border-radius: 0.75rem 0.75rem 0 0;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
   }
   .post-composer.minimized {
     right: 0.5rem;
