@@ -229,7 +229,7 @@ const rssUrl = computed(() =>
   homeFeedUrl(
     value("listingType", defaultListing.value),
     value("sort", defaultSort.value),
-    data.value?.site.my_feed_token,
+    data.value?.myUser?.my_feed_token,
   ),
 );
 

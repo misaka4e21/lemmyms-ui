@@ -48,12 +48,13 @@ describe("notifications", () => {
       data: {
         items: [item],
         myUser: {
+          my_feed_token: "feed-token",
           local_user_view: {
             local_user: { id: 4 },
             person: { id: 4, name: "alice" },
           },
         },
-        site: { my_feed_token: "feed-token" },
+        site: {},
       },
     };
     const router = createRouter({

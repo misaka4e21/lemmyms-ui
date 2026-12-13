@@ -251,7 +251,7 @@ const reportDraft = ref("");
 const page = computed(() => data.value);
 const notifications = computed(() => page.value?.items ?? []);
 const rssUrl = computed(() =>
-  notificationsFeedUrl(data.value?.site?.my_feed_token),
+  notificationsFeedUrl(data.value?.myUser?.my_feed_token),
 );
 const hasUnread = computed(() =>
   notifications.value.some(item => !isMine(item) && !isRead(item)),

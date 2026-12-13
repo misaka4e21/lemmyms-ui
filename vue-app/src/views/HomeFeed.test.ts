@@ -43,10 +43,10 @@ describe("home site notices", () => {
         active_plugins: [
           { name: "Example plugin", url: "https://example.com" },
         ],
-        my_feed_token: "feed-token",
       },
       myUser: signedIn
         ? {
+            my_feed_token: "feed-token",
             local_user_view: {
               banned,
               ban_expires_at: expires,
