@@ -72,3 +72,9 @@ The client MUST preserve existing adult-content consent, NSFW visibility, block 
 #### Scenario: Block or unblock an account or community
 - **WHEN** a user changes a supported block preference
 - **THEN** the client persists the change and updates affected content views
+
+## REMOVED Requirements
+
+### Requirement: Home displays eligible donation reminders
+**Reason**: The Vue client no longer presents donation prompts or records donation reminder dismissal.
+**Migration**: No replacement. Donation prompts are intentionally absent from the Vue client.
