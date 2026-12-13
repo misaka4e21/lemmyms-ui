@@ -36,6 +36,26 @@
       >
     </form>
     <p v-if="policyError" class="error" role="alert">{{ policyError }}</p>
+    <div class="instance-controls">
+      <var-segmented-buttons
+        :model-value="instanceKind"
+        :options="kindOptions"
+        :checkmark="false"
+        size="small"
+        @update:model-value="onKindChange"
+      />
+      <form class="instance-search" @submit.prevent="searchInstances">
+        <var-input
+          v-model="instanceDomainFilter"
+          :hint="false"
+          :aria-label="t('instance_domain', { defaultValue: 'Filter by domain' })"
+          :placeholder="t('instance_domain', { defaultValue: 'Filter by domain' })"
+        />
+        <var-button native-type="submit" type="primary" :disabled="busy">
+          {{ t("search") }}
+        </var-button>
+      </form>
+    </div>
     <ul class="instance-list">
       <li v-for="item in instances" :key="item.instance.id">
         <a
@@ -68,12 +88,19 @@
         >
       </li>
     </ul>
+    <CursorPagination
+      :previous="instancesPrevPage"
+      :next="instancesNextPage"
+      @change="changeInstancesPage"
+    />
   </SpacedVarCard>
 </template>
 
 <script setup lang="ts">
 import { toRefs } from "vue";
+import { computed } from "vue";
 
+import CursorPagination from "../CursorPagination.vue";
 import SpacedVarCard from "../SpacedVarCard.vue";
 import { useLocalization } from "../../composables/useLocalization";
 import type { AdminSettingsApi, AdminSettingsState } from "./useAdminSettings";
@@ -84,8 +111,12 @@ const props = defineProps<{
 }>();
 const {
   busy,
+  instanceDomainFilter,
   instanceDays,
   instanceDomain,
+  instanceKind,
+  instancesNextPage,
+  instancesPrevPage,
   instanceReason,
   instances,
   notice,
@@ -93,9 +124,39 @@ const {
 } = toRefs(props.settings);
 const {
   allowInstance,
+  changeInstanceKind,
+  changeInstancesPage,
   removeInstanceAllow,
   removeInstanceBlock,
+  searchInstances,
   saveInstancePolicy,
 } = props.api;
 const { t } = useLocalization();
+const kindOptions = computed(() =>
+  ["all", "linked", "allowed", "blocked"].map(value => ({
+    label: t(value, { defaultValue: value }),
+    value,
+  })),
+);
+function onKindChange(value: string | number | Array<string | number>) {
+  if (typeof value === "string") void changeInstanceKind(value as never);
+}
 </script>
+
+<style scoped>
+.instance-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.instance-search {
+  display: flex;
+  flex: 1 1 16rem;
+  align-items: center;
+  gap: var(--space-2);
+}
+.instance-search :deep(.var-input) {
+  flex: 1;
+}
+</style>

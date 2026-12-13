@@ -41,6 +41,23 @@
         }}
       </p>
     </div>
+    <section v-if="presets.length" class="provider-presets">
+      <h3>{{ t("oauth_provider_presets", { defaultValue: "Presets" }) }}</h3>
+      <div class="preset-actions">
+        <var-button
+          v-for="preset in presets"
+          :key="preset.issuer"
+          type="default"
+          size="small"
+          :disabled="
+            busy || providers.some(provider => provider.issuer === preset.issuer)
+          "
+          @click="applyPreset(preset)"
+        >
+          {{ preset.display_name }}
+        </var-button>
+      </div>
+    </section>
     <form class="form-grid provider-form" @submit.prevent="saveProvider">
       <h3 class="wide">
         {{
@@ -163,6 +180,7 @@
 
 <script setup lang="ts">
 import { toRefs } from "vue";
+import type { CreateOAuthProvider } from "lemmy-js-client";
 
 import SpacedVarCard from "../SpacedVarCard.vue";
 import { useLocalization } from "../../composables/useLocalization";
@@ -177,4 +195,76 @@ const { busy, editingProvider, notice, oauthError, oauthForm, providers } =
 const { clearProviderForm, deleteProvider, editProvider, saveProvider } =
   props.api;
 const { t } = useLocalization();
+
+type ProviderPreset = Partial<CreateOAuthProvider> &
+  Pick<CreateOAuthProvider, "display_name" | "issuer">;
+
+const presets: ProviderPreset[] = [
+  {
+    display_name: "Privacy Portal",
+    issuer: "https://api.privacyportal.org/",
+    authorization_endpoint: "https://app.privacyportal.org/oauth/authorize",
+    token_endpoint: "https://api.privacyportal.org/oauth/token",
+    userinfo_endpoint: "https://api.privacyportal.org/oauth/userinfo",
+    id_claim: "sub",
+    scopes: "openid email",
+    auto_verify_email: true,
+    account_linking_enabled: true,
+    enabled: true,
+  },
+  {
+    display_name: "GitHub",
+    issuer: "https://github.com/",
+    authorization_endpoint: "https://github.com/login/oauth/authorize",
+    token_endpoint: "https://github.com/login/oauth/access_token",
+    userinfo_endpoint: "https://api.github.com/user",
+    id_claim: "id",
+    scopes: "user:email",
+    auto_verify_email: true,
+    account_linking_enabled: true,
+    enabled: true,
+  },
+  {
+    display_name: "Reddit",
+    issuer: "https://reddit.com/",
+    authorization_endpoint: "https://www.reddit.com/api/v1/authorize",
+    token_endpoint: "https://www.reddit.com/api/v1/access_token",
+    userinfo_endpoint: "https://oauth.reddit.com/api/v1/me",
+    id_claim: "id",
+    scopes: "identity",
+    auto_verify_email: true,
+    account_linking_enabled: true,
+    enabled: true,
+  },
+];
+
+function applyPreset(preset: ProviderPreset) {
+  editingProvider.value = undefined;
+  Object.assign(oauthForm.value, preset, {
+    client_id: "",
+    client_secret: "",
+    username_claim: "",
+  });
+  oauthError.value = "";
+}
 </script>
+
+<style scoped>
+.provider-presets {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--divider);
+}
+.provider-presets h3 {
+  margin: 0;
+  font-size: var(--font-size-subtitle);
+  line-height: var(--line-height-subtitle);
+}
+.preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+</style>

@@ -409,7 +409,7 @@ export async function loadAdminSettings() {
   const [site, myUser, instances, emojis] = await Promise.all([
     dataOf(lemmyApi.getSite()),
     loadCurrentUser().catch(() => undefined),
-    dataOf(lemmyApi.getFederatedInstances({ kind: "all", limit: 50 })).catch(
+    dataOf(lemmyApi.getFederatedInstances({ kind: "all", limit: 20 })).catch(
       () => undefined,
     ),
     dataOf(lemmyApi.listCustomEmojis({})).catch(() => undefined),
@@ -716,7 +716,7 @@ export async function loadAccountSettings() {
 }
 
 export async function loadNotifications(route: RouteLocationNormalized) {
-  const [notifications, myUser] = await Promise.all([
+  const [notifications, myUser, site] = await Promise.all([
     dataOf(
       lemmyApi.listNotifications({
         type_: queryString(route, "type", "all") as
@@ -732,8 +732,9 @@ export async function loadNotifications(route: RouteLocationNormalized) {
       }),
     ),
     dataOf(lemmyApi.getMyUser()),
+    dataOf(lemmyApi.getSite()).catch(() => undefined),
   ]);
-  return { ...notifications, myUser };
+  return { ...notifications, myUser, site };
 }
 
 export async function loadPrivateMessageRecipient(

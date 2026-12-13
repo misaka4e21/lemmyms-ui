@@ -11,6 +11,8 @@ const data = {
       instance: {
         id: 2,
         domain: "lemmy.example",
+        software: "lemmy",
+        version: "0.19.12",
         updated_at: "2026-01-01T00:00:00Z",
       },
       site: { name: "Example instance" },
@@ -56,6 +58,8 @@ describe("instance directory", () => {
     expect(host.textContent).toContain("lemmy.example");
     expect(host.textContent).toContain("Example instance");
     expect(host.textContent).toContain("Allowed");
+    expect(host.textContent).toContain("lemmy");
+    expect(host.textContent).toContain("0.19.12");
     expect(
       host.querySelector('a[href="https://lemmy.example"]'),
     ).not.toBeNull();

@@ -14,7 +14,7 @@
   <template v-else>
     <slot />
     <nav
-      v-if="previous || next"
+      v-if="previous || next || showFirstPage"
       class="pagination"
       :aria-label="t('pagination', { defaultValue: 'Pagination' })"
     >
@@ -39,6 +39,15 @@
         >
           <var-icon aria-hidden="true" name="chevron-right" />
         </var-button>
+        <var-button
+          v-if="showFirstPage"
+          type="default"
+          text
+          :aria-label="t('back_to_first_page')"
+          @click="navigate(undefined)"
+        >
+          {{ t("back_to_first_page") }}
+        </var-button>
       </var-space>
     </nav>
   </template>
@@ -46,6 +55,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 import type { PaginationCursor } from "lemmy-js-client";
 import { useLocalization } from "../composables/useLocalization";
 import { navigationPending } from "../router";
@@ -56,6 +66,7 @@ const props = defineProps<{
   next?: PaginationCursor;
 }>();
 const emit = defineEmits<{ change: [cursor?: string] }>();
+const route = useRoute();
 const { t } = useLocalization();
 const loading = ref(false);
 const infiniteScroll = computed(
@@ -63,6 +74,10 @@ const infiniteScroll = computed(
     currentUser.value?.local_user_view.local_user.infinite_scroll_enabled ===
     true,
 );
+const showFirstPage = computed(() => {
+  const current = route?.query?.cursor;
+  return !props.previous && !props.next && typeof current === "string";
+});
 watch(navigationPending, pending => {
   if (!pending) loading.value = false;
 });
@@ -70,7 +85,7 @@ watch(infiniteScroll, enabled => {
   if (!enabled) loading.value = false;
 });
 function navigate(cursor?: PaginationCursor) {
-  if (cursor) emit("change", cursor);
+  emit("change", cursor);
 }
 
 function loadNext() {

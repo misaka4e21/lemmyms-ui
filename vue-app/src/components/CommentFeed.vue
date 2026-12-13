@@ -27,6 +27,10 @@
             <RouterLink :to="objectPath('person', item.creator)">{{
               personIdentity(item.creator)
             }}</RouterLink>
+            <CakeDayBadge
+              :published-at="item.creator.published_at"
+              :name="personIdentity(item.creator)"
+            />
             <span>·</span>
             <RouterLink :to="objectPath('community', item.community)">{{
               item.community.title
@@ -99,6 +103,7 @@ import MarkdownContent from "./MarkdownContent.vue";
 import FeedItemActions from "./FeedItemActions.vue";
 import VoteCounts from "./VoteCounts.vue";
 import UserAvatar from "./UserAvatar.vue";
+import CakeDayBadge from "./CakeDayBadge.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { personIdentity } from "../services/person";

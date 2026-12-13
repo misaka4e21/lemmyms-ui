@@ -7,22 +7,24 @@
       >{{ label }}</var-button
     >
     <span v-if="error" class="error" role="status">{{ error }}</span>
+    <RemoteFollowDialog
+      v-model="remoteFollowOpen"
+      :ap-id="community.community.ap_id"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { CommunityView } from "lemmy-js-client";
-import { useRoute, useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi, requestError } from "../services/api";
 import { communityPolicy } from "../services/communityPolicy";
-import { validateSession } from "../services/session";
+import { currentUser } from "../services/session";
+import RemoteFollowDialog from "./RemoteFollowDialog.vue";
 
 const props = defineProps<{ community: CommunityView }>();
 const { t } = useLocalization();
-const route = useRoute();
-const router = useRouter();
 const state = ref(props.community.community_actions?.follow_state);
 const policy = computed(() => communityPolicy(props.community.community));
 const activeMembership = computed(() =>
@@ -33,6 +35,7 @@ const joiningClosed = computed(
 );
 const busy = ref(false);
 const error = ref("");
+const remoteFollowOpen = ref(false);
 watch(
   () => props.community.community_actions?.follow_state,
   value => {
@@ -49,13 +52,13 @@ const label = computed(() => {
 
 async function toggle() {
   if (busy.value || joiningClosed.value) return;
+  if (!currentUser.value) {
+    remoteFollowOpen.value = true;
+    return;
+  }
   busy.value = true;
   error.value = "";
   try {
-    if (!(await validateSession())) {
-      await router.push({ name: "login", query: { prev: route.fullPath } });
-      return;
-    }
     const response = await lemmyApi.followCommunity({
       community_id: props.community.community.id,
       follow: state.value !== "accepted",

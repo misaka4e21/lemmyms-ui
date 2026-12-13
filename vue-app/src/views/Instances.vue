@@ -55,6 +55,10 @@
               }}</span>
             </div>
             <div class="instance-row__meta">
+              <span v-if="item.instance.software || item.instance.version">
+                {{ item.instance.software || "Lemmy" }}
+                {{ item.instance.version }}
+              </span>
               <time :datetime="item.instance.updated_at">{{
                 formatDateTime(item.instance.updated_at)
               }}</time>

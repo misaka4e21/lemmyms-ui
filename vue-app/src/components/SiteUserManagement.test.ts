@@ -15,7 +15,15 @@ import type { LocalUserView } from "lemmy-js-client";
 import SiteUserManagement from "./SiteUserManagement.vue";
 import { createLocalization } from "../services/localization";
 import { lemmyApi } from "../services/api";
-import { clearSession } from "../services/session";
+import {
+  clearSession,
+  loadCurrentUser,
+  validateSession,
+} from "../services/session";
+
+vi.mock("../services/confirmation", () => ({
+  confirmWithVarlet: vi.fn().mockResolvedValue(true),
+}));
 
 const success = <T>(data: T) => ({ state: "success", data }) as never;
 const alice = {
@@ -330,6 +338,45 @@ describe("site user management", () => {
       ),
     );
     expect(host.textContent).not.toContain("Saved");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("lets the current administrator leave the administrator team", async () => {
+    vi.spyOn(lemmyApi, "adminListUsers").mockResolvedValue(
+      success({ items: [alice] }),
+    );
+    const addAdmin = vi
+      .spyOn(lemmyApi, "addAdmin")
+      .mockResolvedValue(success({ admins: [] }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("{}", { status: 200 })),
+    );
+    await validateSession();
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue(
+      success({
+        local_user_view: {
+          person: { id: 99, name: "admin" },
+          local_user: { admin: true },
+        },
+        moderates: [],
+      }),
+    );
+    await loadCurrentUser();
+    const { app, host, router } = await mount();
+
+    const leave = () =>
+      Array.from(host.querySelectorAll("button")).find(button =>
+        button.textContent?.includes("Leave the admin team"),
+      );
+    await vi.waitFor(() => expect(leave()).toBeDefined());
+    leave()?.click();
+    await vi.waitFor(() =>
+      expect(addAdmin).toHaveBeenCalledWith({ person_id: 99, added: false }),
+    );
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/"));
 
     app.unmount();
     router.options.history.destroy();

@@ -7,7 +7,7 @@ This capability defines how the Lemmy client loads and navigates as a static sin
 ## ADDED Requirements
 
 ### Requirement: The Vue frontend preserves legacy functionality
-The Vue frontend MUST provide every user-facing function of the legacy frontend, including routes, actions, permission-dependent behavior, preferences, navigation, and frontend resources. Its visual styling MAY differ from the legacy frontend.
+The Vue frontend MUST provide every user-facing function of the legacy frontend, including routes, actions, permission-dependent behavior, preferences, navigation, and frontend resources, except for donation prompts and the Resources navigation group. Its visual styling MAY differ from the legacy frontend.
 
 #### Scenario: Use a legacy frontend function
 - **WHEN** a user performs a supported legacy frontend action under the same applicable conditions
@@ -16,6 +16,17 @@ The Vue frontend MUST provide every user-facing function of the legacy frontend,
 #### Scenario: Open a legacy route
 - **WHEN** a user opens a supported legacy route with its parameters
 - **THEN** the Vue frontend presents the corresponding function and preserves its route state
+
+### Requirement: The client omits donation prompts and the Resources navigation group
+The Vue client MUST NOT render a Resources navigation group, donation reminder, donation link, or donation dismissal control. It MUST NOT call the backend donation-dialog operation.
+
+#### Scenario: Open the application shell
+- **WHEN** a user opens any client page
+- **THEN** no Resources navigation group or donation entry is presented
+
+#### Scenario: Open the home feed
+- **WHEN** a signed-in user opens the home feed
+- **THEN** no donation reminder or donation action is rendered
 
 ### Requirement: The client supports direct navigation to its routes
 The frontend MUST render its client routes when opened directly or refreshed, preserve path and query parameters, and provide browser history navigation without requiring server-side rendering.

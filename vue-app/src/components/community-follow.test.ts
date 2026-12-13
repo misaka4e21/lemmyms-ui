@@ -6,6 +6,11 @@ import { _ButtonComponent as Button } from "@varlet/ui";
 import CommunityFollowButton from "./CommunityFollowButton.vue";
 import { createLocalization } from "../services/localization";
 import { lemmyApi } from "../services/api";
+import {
+  clearSession,
+  loadCurrentUser,
+  validateSession,
+} from "../services/session";
 
 const mountedApps: Array<ReturnType<typeof createApp>> = [];
 const routers: ReturnType<typeof createRouter>[] = [];
@@ -16,10 +21,15 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  clearSession();
 });
 
 async function mountFollowButton(
-  options: { join_policy?: string; follow_state?: string } = {},
+  options: {
+    join_policy?: string;
+    follow_state?: string;
+    signedOut?: boolean;
+  } = {},
 ) {
   const localization = await createLocalization("en");
   const router = createRouter({
@@ -35,6 +45,24 @@ async function mountFollowButton(
 
   const host = document.createElement("div");
   document.body.append(host);
+  if (!options.signedOut) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(new Response("{}", { status: 200 })),
+    );
+    await validateSession();
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "success",
+      data: {
+        local_user_view: {
+          person: { id: 1, name: "alice" },
+          local_user: { admin: false },
+        },
+        moderates: [],
+      },
+    } as never);
+    await loadCurrentUser();
+  }
   const app = createApp(CommunityFollowButton, {
     community: {
       community: { id: 42, join_policy: options.join_policy },
@@ -72,19 +100,15 @@ describe("community follow permissions", () => {
     expect(host.textContent).toContain("Unsubscribe");
   });
 
-  it("keeps the community URL as the login return path for signed-out users", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue(new Response("", { status: 401 })),
-    );
+  it("offers remote follow to signed-out visitors", async () => {
+    clearSession();
     const follow = vi.spyOn(lemmyApi, "followCommunity");
-    const { host, router } = await mountFollowButton();
+    const { host } = await mountFollowButton({ signedOut: true });
 
     host.querySelector("button")?.click();
     await vi.waitFor(() =>
-      expect(router.currentRoute.value.name).toBe("login"),
+      expect(document.body.textContent).toContain("remote instance"),
     );
-    expect(router.currentRoute.value.query.prev).toBe("/c/example?sort=new");
     expect(follow).not.toHaveBeenCalled();
   });
 

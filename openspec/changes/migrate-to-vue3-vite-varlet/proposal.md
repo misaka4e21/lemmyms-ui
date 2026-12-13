@@ -15,6 +15,7 @@ The current client is built from Inferno TSX components and webpack, while the p
 - Replace or relocate UI server handlers that currently provide RSS redirects, post embeds, theme assets, manifests, service worker, and related resources so their user-visible behavior remains available in the target deployment.
 - Keep frontend authentication compatible with the backend's cookie and OAuth flows. Verify frontend behavior with local fixtures and mocked responses; live backend acceptance is outside this change.
 - Compare every legacy frontend feature with the Vue implementation, record evidence, and fix missing behavior. Visual styling may differ from the legacy frontend.
+- Remove the additional Resources navigation group and all donation reminders, donation links, donation dismissal calls, and related donation documentation from the Vue client. Donation prompts are explicitly excluded from the intended Vue feature surface.
 
 ## Capabilities
 

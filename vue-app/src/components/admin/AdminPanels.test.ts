@@ -7,6 +7,7 @@ import {
   _ImageComponent as Image,
   _ImagePreviewComponent as ImagePreview,
   _InputComponent as Input,
+  _SegmentedButtonsComponent as SegmentedButtons,
   _UploaderComponent as Uploader,
 } from "@varlet/ui";
 
@@ -33,6 +34,7 @@ async function mount(
   app.component("var-image", Image);
   app.component("var-image-preview", ImagePreview);
   app.component("var-input", Input);
+  app.component("var-segmented-buttons", SegmentedButtons);
   app.component("var-uploader", Uploader);
   app.provide("i18n", await createLocalization("en"));
   app.mount(host);
@@ -71,12 +73,18 @@ describe("admin settings panels", () => {
 
   it("submits instance policy through the panel action", async () => {
     const saveInstancePolicy = vi.fn();
+    const changeInstanceKind = vi.fn();
+    const searchInstances = vi.fn();
     const { app, host } = await mount(
       AdminInstancesPanel,
       {
         busy: false,
         notice: "",
         policyError: "",
+        instanceKind: "all",
+        instanceDomainFilter: "",
+        instancesPrevPage: undefined,
+        instancesNextPage: undefined,
         instanceDomain: "",
         instanceReason: "",
         instanceDays: "",
@@ -92,11 +100,39 @@ describe("admin settings panels", () => {
         allowInstance: vi.fn(),
         removeInstanceAllow: vi.fn(),
         removeInstanceBlock: vi.fn(),
+        changeInstanceKind,
+        changeInstancesPage: vi.fn(),
+        searchInstances,
         saveInstancePolicy,
       },
     );
 
     expect(host.textContent).toContain("example.org");
+    const segmented = host.querySelector(
+      ".instance-controls .var-segmented-buttons",
+    ) as
+      | (HTMLElement & {
+          __vueParentComponent?: {
+            emit: (event: string, value: unknown) => void;
+          };
+        })
+      | null;
+    segmented?.__vueParentComponent?.emit("update:modelValue", "blocked");
+    await vi.waitFor(() =>
+      expect(changeInstanceKind).toHaveBeenCalledWith("blocked"),
+    );
+    const searchInput = host.querySelector(".instance-search .var-input") as
+      | (HTMLElement & {
+          __vueParentComponent?: {
+            emit: (event: string, value: unknown) => void;
+          };
+        })
+      | null;
+    searchInput?.__vueParentComponent?.emit("update:modelValue", "example");
+    host
+      .querySelector(".instance-search")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(searchInstances).toHaveBeenCalledOnce());
     host
       .querySelector("form")
       ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -209,6 +245,52 @@ describe("admin settings panels", () => {
       .querySelector("form")
       ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(saveProvider).toHaveBeenCalledOnce());
+
+    app.unmount();
+  });
+
+  it("fills the OAuth form from a provider preset", async () => {
+    const settings = {
+      busy: false,
+      notice: "",
+      oauthError: "",
+      editingProvider: undefined,
+      oauthForm: {
+        display_name: "",
+        issuer: "",
+        authorization_endpoint: "",
+        token_endpoint: "",
+        userinfo_endpoint: "",
+        id_claim: "sub",
+        client_id: "",
+        client_secret: "",
+        scopes: "openid email",
+        auto_verify_email: false,
+        account_linking_enabled: false,
+        use_pkce: true,
+        enabled: true,
+        username_claim: "",
+      },
+      providers: [],
+    };
+    const { app, host } = await mount(AdminAuthenticationPanel, settings, {
+      clearProviderForm: vi.fn(),
+      deleteProvider: vi.fn(),
+      editProvider: vi.fn(),
+      saveProvider: vi.fn(),
+    });
+
+    const github = Array.from(host.querySelectorAll("button")).find(button =>
+      button.textContent?.includes("GitHub"),
+    );
+    expect(github).toBeDefined();
+    github?.click();
+    await vi.waitFor(() =>
+      expect(settings.oauthForm.issuer).toBe("https://github.com/"),
+    );
+    expect(settings.oauthForm.token_endpoint).toBe(
+      "https://github.com/login/oauth/access_token",
+    );
 
     app.unmount();
   });

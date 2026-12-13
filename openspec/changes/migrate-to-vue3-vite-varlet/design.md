@@ -40,7 +40,7 @@ Initialize controls for existing site and community configuration from the backe
 
 ### Application layout
 
-Use the companion LemmyMultisite frontend as a reference for the application shell and navigation hierarchy. The shell may use a top app bar, a permanent navigation drawer on wide screens, a modal drawer on narrow screens, and grouped account, notification, and management links. Include the current profile or login entry, unread notification indicator, language selector, and accessible menu controls where the user's role and site state allow them. Adapt these patterns to this application's routes and feature set rather than copying the reference markup or visual details.
+Use the companion LemmyMultisite frontend as a reference for the application shell and navigation hierarchy. The shell may use a top app bar, a permanent navigation drawer on wide screens, a modal drawer on narrow screens, and grouped account, notification, and management links. Include the current profile or login entry, unread notification indicator, language selector, and accessible menu controls where the user's role and site state allow them. Do not render a Resources navigation group, a donation reminder, a donation link, or a donation dismissal control. Adapt these patterns to this application's routes and feature set rather than copying the reference markup or visual details.
 
 ### MD2 main content area
 

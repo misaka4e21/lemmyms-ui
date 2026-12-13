@@ -71,6 +71,14 @@
                           @click="actionsMenu?.close()"
                           >{{ t("settings") }}</RouterLink
                         >
+                        <a
+                          v-if="rssUrl"
+                          :href="rssUrl"
+                          title="RSS"
+                          rel="alternate"
+                          @click="actionsMenu?.close()"
+                          >RSS</a
+                        >
                       </div>
                       <CommunityActions
                         :community="community"
@@ -85,6 +93,23 @@
         </var-paper>
         <p v-if="community.community_actions?.received_ban_at" role="alert">
           {{ t("banned_from_community_blurb").replace(/<\/?\d+>/g, "") }}
+        </p>
+        <p
+          v-if="canView && community.community.posting_restricted_to_mods"
+          class="policy-warning"
+          role="alert"
+        >
+          {{ t("community_locked_message").replace(/<\/?\d+>/g, "") }}
+        </p>
+        <p v-if="canView && !data?.myUser" class="community-guest-note" role="status">
+          {{
+            t("community_not_logged_in_alert", {
+              community: community.community.name,
+              instance: communityHost,
+              defaultValue:
+                "You are not signed in. Sign in to follow, post, or join the discussion.",
+            })
+          }}
         </p>
         <form v-if="canView" @submit.prevent="searchCommunity">
           <FilterPanel>
@@ -379,6 +404,7 @@ import type {
 import { RouterLink, useRouter } from "vue-router";
 import { objectPath } from "../services/objectPath";
 import { openPostComposer } from "../services/postComposer";
+import { communityFeedUrl } from "../services/feeds";
 import CursorPagination from "../components/CursorPagination.vue";
 import CommunityFollowButton from "../components/CommunityFollowButton.vue";
 import CommunityActions from "../components/CommunityActions.vue";
@@ -484,6 +510,23 @@ const defaultShowRead = computed(() =>
 const defaultHideMedia = computed(() =>
   (localUser.value?.hide_posts_with_media ?? false) ? "true" : "false",
 );
+const rssUrl = computed(() => {
+  const view = community.value;
+  if (!view || !canView.value || !isPostFeed.value) return undefined;
+  return communityFeedUrl(
+    view.community,
+    value("sort", defaultSort.value),
+  );
+});
+const communityHost = computed(() => {
+  const apId = community.value?.community.ap_id;
+  if (!apId) return "";
+  try {
+    return new URL(apId).host;
+  } catch {
+    return "";
+  }
+});
 const sorts: PostSortType[] = [
   "active",
   "hot",
@@ -603,6 +646,14 @@ function value(key: string, fallback: string) {
 }
 .policy-warning {
   color: var(--color-danger, #b00020);
+}
+.community-guest-note {
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
 }
 .private-community-message {
   --card-padding: var(--space-4);

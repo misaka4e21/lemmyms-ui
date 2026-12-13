@@ -7,6 +7,7 @@ import type {
   EditOAuthProvider,
   EditSite,
   FederatedInstanceView,
+  GetFederatedInstancesKind,
 } from "lemmy-js-client";
 
 import type { ImageUploadFile } from "../image-upload";
@@ -41,6 +42,12 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     instanceDomain: "",
     instanceReason: "",
     instanceDays: "",
+    instanceKind: "all" as GetFederatedInstancesKind,
+    instanceDomainFilter: "",
+    instancesCursor: undefined as string | undefined,
+    instancesPrevPage: undefined as string | undefined,
+    instancesNextPage: undefined as string | undefined,
+    instancesLoading: false,
     instances: [] as FederatedInstanceView[],
     emojis: [] as CustomEmojiView[],
     providers: [] as AdminOAuthProvider[],
@@ -233,6 +240,8 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
         .map(item => item.url)
         .join("\n");
       state.instances = value.instances?.items ?? [];
+      state.instancesPrevPage = value.instances?.prev_page;
+      state.instancesNextPage = value.instances?.next_page;
       state.emojis = value.emojis?.custom_emojis ?? [];
       state.providers = value.site.admin_oauth_providers ?? [];
       state.rateLimits.splice(
@@ -491,13 +500,41 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     state.emojiImageFiles = [];
   }
 
-  async function refreshInstances() {
+  async function refreshInstances(cursor = state.instancesCursor) {
+    state.instancesLoading = true;
     const result = await lemmyApi.getFederatedInstances({
-      kind: "all",
-      limit: 100,
+      kind: state.instanceKind,
+      domain_filter: state.instanceDomainFilter.trim() || undefined,
+      page_cursor: cursor,
+      limit: 20,
     });
-    if (result.state !== "success") throw requestError(result);
+    state.instancesLoading = false;
+    if (result.state !== "success") {
+      state.policyError = requestError(result).message;
+      return;
+    }
     state.instances = result.data.items;
+    state.instancesCursor = cursor;
+    state.instancesPrevPage = result.data.prev_page;
+    state.instancesNextPage = result.data.next_page;
+  }
+
+  async function changeInstanceKind(kind: GetFederatedInstancesKind) {
+    state.instanceKind = kind;
+    state.instancesCursor = undefined;
+    state.policyError = "";
+    await refreshInstances(undefined);
+  }
+
+  async function searchInstances() {
+    state.instancesCursor = undefined;
+    state.policyError = "";
+    await refreshInstances(undefined);
+  }
+
+  async function changeInstancesPage(cursor?: string) {
+    state.policyError = "";
+    await refreshInstances(cursor);
   }
 
   async function refreshEmojis() {
@@ -654,6 +691,9 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     saveRateLimits,
     saveInstancePolicy,
     allowInstance,
+    changeInstanceKind,
+    searchInstances,
+    changeInstancesPage,
     removeInstanceBlock,
     removeInstanceAllow,
     editEmoji,

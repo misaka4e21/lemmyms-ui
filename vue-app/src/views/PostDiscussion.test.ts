@@ -146,6 +146,48 @@ describe("post discussion", () => {
     router.options.history.destroy();
   });
 
+  it("shows the post source and copies Markdown and embed links", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
+    const { app, host, router } = await mount();
+    const findButton = (label: string) =>
+      Array.from(document.body.querySelectorAll("button")).find(button =>
+        button.textContent?.trim().includes(label),
+      );
+
+    findButton("More")?.click();
+    await nextTick();
+    findButton("View source")?.click();
+    await nextTick();
+    expect(host.querySelector(".post-source")?.textContent).toContain(
+      "Post body",
+    );
+
+    findButton("More")?.click();
+    await nextTick();
+    findButton("Copy Markdown link")?.click();
+    await vi.waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringContaining("[Example post]("),
+      ),
+    );
+
+    findButton("More")?.click();
+    await nextTick();
+    findButton("Copy embed link")?.click();
+    await vi.waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringContaining("/embed/post/11"),
+      ),
+    );
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("hides other users' deleted leaf comments while retaining the author's own", async () => {
     const data = structuredClone(discussion) as any;
     data.comments.items[0].comment.deleted = true;
@@ -348,7 +390,7 @@ describe("post discussion", () => {
     const { app, host, router } = await mount(branchDiscussion);
     const loadReplies = () =>
       Array.from(host.querySelectorAll("button")).find(button =>
-        button.textContent?.includes("Load replies"),
+        /more repl/.test(button.textContent ?? ""),
       );
     loadReplies()?.click();
     await vi.waitFor(() =>
@@ -382,7 +424,7 @@ describe("post discussion", () => {
     const { app, host, router } = await mount(data);
     const load = () =>
       Array.from(host.querySelectorAll("button")).find(button =>
-        button.textContent?.includes("Load replies"),
+        /more repl/.test(button.textContent ?? ""),
       );
     load()!.click();
     await vi.waitFor(() =>

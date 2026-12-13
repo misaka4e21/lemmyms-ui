@@ -1,5 +1,7 @@
 # Vue frontend parity audit
 
+> Final status: the reconciliation is complete. The implemented fixes and final verification results are recorded in [vue3-final-parity-report.md](vue3-final-parity-report.md). This audit is retained as the detailed route, component, and API index used during the review.
+
 This is a work in progress. A route mapping shows where to inspect a feature;
 it does not establish that its actions and states are equivalent. The audit
 uses the legacy source and local fixtures, without live backend acceptance.
@@ -241,7 +243,6 @@ This source index identifies candidate call sites for review. A matching operati
 | `lockPost` | `src/shared/components/community/community.tsx`, `src/shared/components/home/home.tsx`, `src/shared/components/multi-community/multi-community.tsx`, `src/shared/components/person/profile.tsx`, `src/shared/components/post/post.tsx` | `vue-app/src/components/FeedItemActions.vue`, `vue-app/src/views/PostDiscussion.vue` |
 | `login` | `src/shared/components/home/authenticate/login.tsx` | `vue-app/src/views/Login.vue` and `vue-app/src/services/session.ts` use the cookie login adapter. |
 | `markAllNotificationsAsRead` | `src/shared/components/person/notifications.tsx` | `vue-app/src/views/Notifications.vue` |
-| `markDonationDialogShown` | `src/shared/components/home/home.tsx` | `vue-app/src/services/donation.ts` |
 | `markManyPostsAsRead` | `src/shared/components/community/community.tsx`, `src/shared/components/home/home.tsx`, `src/shared/components/multi-community/multi-community.tsx` | `vue-app/src/components/PostFeed.vue` |
 | `markNotificationAsRead` | `src/shared/components/person/notifications.tsx` | `vue-app/src/views/Notifications.vue` |
 | `markPostAsRead` | `src/shared/components/community/community.tsx`, `src/shared/components/home/home.tsx`, `src/shared/components/multi-community/multi-community.tsx`, `src/shared/components/person/profile.tsx`, `src/shared/components/post/post.tsx` | `vue-app/src/components/PostFeed.vue` |

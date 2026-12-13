@@ -53,6 +53,7 @@ describe("notifications", () => {
             person: { id: 4, name: "alice" },
           },
         },
+        site: { my_feed_token: "feed-token" },
       },
     };
     const router = createRouter({
@@ -81,6 +82,9 @@ describe("notifications", () => {
     app.use(router);
     app.mount(host);
 
+    expect(host.querySelector("a.rss-link")?.getAttribute("href")).toBe(
+      "/feeds/notifications/feed-token.xml",
+    );
     const markButton = () =>
       Array.from(host.querySelectorAll("button")).find(button =>
         button.textContent?.includes("Mark as read"),

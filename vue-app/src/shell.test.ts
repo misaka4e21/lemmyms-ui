@@ -58,7 +58,7 @@ describe("responsive navigation shell", () => {
         local_user_view: {
           person: { name: "alice" },
           local_user: {
-            admin: false,
+            admin: true,
             interface_language: "zh-TW",
             theme: "dark",
           },
@@ -69,7 +69,13 @@ describe("responsive navigation shell", () => {
     } as never);
     vi.spyOn(lemmyApi, "getUnreadCounts").mockResolvedValue({
       state: "success",
-      data: { notification_count: 3, community_invitation_count: 2 },
+      data: {
+        notification_count: 3,
+        community_invitation_count: 2,
+        report_count: 4,
+        registration_application_count: 5,
+        pending_follow_count: 6,
+      },
     } as never);
     const localization = await createLocalization("en");
     const router = createAppRouter();
@@ -113,6 +119,18 @@ describe("responsive navigation shell", () => {
           ?.textContent,
       ).toBe("2"),
     );
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('a[href="/reports"] .var-badge')?.textContent,
+      ).toBe("4"),
+    );
+    expect(
+      host.querySelector('a[href="/registration_applications"] .var-badge')
+        ?.textContent,
+    ).toBe("5");
+    expect(
+      host.querySelector('a[href="/pending_follows"] .var-badge')?.textContent,
+    ).toBe("6");
     clearUnreadCounts();
     await vi.waitFor(() =>
       expect(

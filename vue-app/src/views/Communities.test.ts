@@ -14,6 +14,10 @@ const data = {
           name: "news",
           title: "News",
           subscribers: 12,
+          users_active_month: 20,
+          posts: 5,
+          comments: 7,
+          visibility: "public",
           summary: "News summary",
           icon: "https://example.test/icon.png",
         },
@@ -75,6 +79,8 @@ describe("community directory", () => {
     expect(host.querySelector(".directory-toolbar")).not.toBeNull();
     expect(host.querySelector(".directory-grid")).not.toBeNull();
     expect(host.textContent).toContain("News");
+    expect(host.textContent).toContain("20");
+    expect(host.textContent).toContain("Public");
     expect(host.querySelector('a[href="/c/news"]')).not.toBeNull();
     expect(host.textContent).toContain("Create community");
 

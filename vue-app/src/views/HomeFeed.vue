@@ -7,41 +7,19 @@
             class="feed-header"
             :eyebrow="siteName"
             :title="t('home', { defaultValue: 'Home' })"
-          />
+          >
+            <template v-if="rssUrl" #actions>
+              <a class="rss-link" :href="rssUrl" title="RSS" rel="alternate"
+                >RSS</a
+              >
+            </template>
+          </PageHeader>
           <MarkdownContent
             v-if="data?.site.tagline?.content"
             class="feed-welcome__tagline"
             :source="data.site.tagline.content"
           />
         </div>
-        <SpacedVarCard
-          v-if="showDonationReminder"
-          class="donation-reminder"
-          role="status"
-        >
-          <template #title>{{
-            t("donation_dialog_title", { defaultValue: "Support Lemmy" })
-          }}</template>
-          <MarkdownContent
-            :source="
-              t('donation_dialog_message', {
-                defaultValue:
-                  'If you enjoy Lemmy, consider supporting its development.',
-              })
-            "
-          />
-          <p v-if="donationError" class="error" role="alert">
-            {{ donationError }}
-          </p>
-          <div class="donation-actions">
-            <var-button type="primary" @click="donate">{{
-              t("donation_dialog_button_donate", { defaultValue: "Donate" })
-            }}</var-button>
-            <var-button type="default" @click="dismissDonation">{{
-              t("donation_dialog_button_hide", { defaultValue: "Dismiss" })
-            }}</var-button>
-          </div>
-        </SpacedVarCard>
         <SpacedVarCard v-if="data?.myUser?.local_user_view.banned" role="alert">
           <template #title>{{ banTitle }}</template>
           <p>{{ t("banned_dialog_body") }}</p>
@@ -138,7 +116,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import type {
   CommentView,
   GetSiteResponse,
@@ -160,13 +138,9 @@ import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { usePostListingMode } from "../composables/usePostListingMode";
-import {
-  donationReminderEligible,
-  recordDonationReminderDismissal,
-} from "../services/donation";
 import { formatRelativeDate } from "../services/date";
+import { homeFeedUrl } from "../services/feeds";
 import { objectPath } from "../services/objectPath";
-const donateLemmyUrl = "https://join-lemmy.org/donate";
 
 type HomeData = {
   site: GetSiteResponse;
@@ -178,8 +152,6 @@ type HomeData = {
 const { route, data, updateQuery, updateCursor } = useRouteData<HomeData>();
 const { t } = useLocalization();
 const { mode, setMode: setListingMode } = usePostListingMode();
-const donationDismissed = ref(false);
-const donationError = ref("");
 const page = computed(() => data.value?.posts ?? data.value?.comments);
 const posts = computed(() => data.value?.posts?.items ?? []);
 const comments = computed(() => data.value?.comments?.items ?? []);
@@ -196,11 +168,6 @@ const banTitle = computed(() => {
         expires: formatRelativeDate(expires),
       })
     : t("banned_dialog_title_permanent");
-});
-const showDonationReminder = computed(() => {
-  const user = data.value?.myUser?.local_user_view.local_user;
-  if (!user || donationDismissed.value) return false;
-  return donationReminderEligible(user.last_donation_notification_at);
 });
 const defaultListing = computed(
   () =>
@@ -246,9 +213,25 @@ const sorts = [
 const options = (values: string[]) =>
   values.map(item => ({ value: item, label: t(item, { defaultValue: item }) }));
 const modeOptions = options(["list", "card", "small_card"]);
-const listingOptions = options(["local", "all", "subscribed"]);
+const listingOptions = computed(() => {
+  const values = ["local", "all", "subscribed"];
+  if (data.value?.site.site_view.local_site.suggested_multi_community_id) {
+    values.push("suggested");
+  }
+  if ((data.value?.myUser?.moderates?.length ?? 0) > 0) {
+    values.push("moderator_view");
+  }
+  return options(values);
+});
 const contentOptions = options(["post", "comment"]);
 const sortOptions = options(sorts);
+const rssUrl = computed(() =>
+  homeFeedUrl(
+    value("listingType", defaultListing.value),
+    value("sort", defaultSort.value),
+    data.value?.site.my_feed_token,
+  ),
+);
 
 function value(key: string, fallback: string) {
   const current = route.query[key];
@@ -259,22 +242,6 @@ function setFilter(key: string, value?: string) {
 }
 function setMode(nextMode: string) {
   setListingMode(nextMode);
-}
-async function dismissDonation() {
-  donationError.value = "";
-  try {
-    await recordDonationReminderDismissal();
-    donationDismissed.value = true;
-  } catch (cause) {
-    donationError.value =
-      cause instanceof Error
-        ? cause.message
-        : "Unable to save reminder dismissal.";
-  }
-}
-function donate() {
-  window.open(donateLemmyUrl, "_blank", "noopener,noreferrer");
-  void dismissDonation();
 }
 </script>
 
@@ -312,6 +279,22 @@ function donate() {
   font-weight: 700;
   letter-spacing: -0.04em;
   line-height: 1.15;
+}
+.rss-link {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  font-weight: var(--weight-emphasis);
+  text-decoration: none;
+}
+.rss-link:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 .feed-welcome__tagline {
   position: relative;

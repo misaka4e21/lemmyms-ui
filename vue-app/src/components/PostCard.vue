@@ -40,6 +40,10 @@
             <RouterLink :to="objectPath('person', item.creator)">{{
               personIdentity(item.creator)
             }}</RouterLink>
+            <CakeDayBadge
+              :published-at="item.creator.published_at"
+              :name="personIdentity(item.creator)"
+            />
             <time :datetime="item.post.published_at">{{
               formatDateTime(item.post.published_at)
             }}</time>
@@ -125,6 +129,7 @@ import FeedItemActions from "./FeedItemActions.vue";
 import VarletImage from "./VarletImage.vue";
 import VoteCounts from "./VoteCounts.vue";
 import UserAvatar from "./UserAvatar.vue";
+import CakeDayBadge from "./CakeDayBadge.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { objectPath } from "../services/objectPath";

@@ -34,6 +34,14 @@
                 /><RouterLink v-if="isOwner" :to="`${route.path}/settings`">{{
                   t("settings")
                 }}</RouterLink>
+                <a
+                  v-if="rssUrl"
+                  class="rss-link"
+                  :href="rssUrl"
+                  title="RSS"
+                  rel="alternate"
+                  >RSS</a
+                >
               </div>
             </template>
           </PageHeader>
@@ -175,6 +183,7 @@
 
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
+import { multiCommunityFeedUrl } from "../services/feeds";
 import { computed } from "vue";
 import type {
   GetMultiCommunityResponse,
@@ -222,6 +231,12 @@ const isOwner = computed(
     data.value?.myUser?.local_user_view.person.id ===
     multiCommunity.value?.multi_community_view.owner.id,
 );
+const rssUrl = computed(() => {
+  const multi = multiCommunity.value?.multi_community_view.multi;
+  return multi
+    ? multiCommunityFeedUrl(multi, value("sort", defaultSort.value))
+    : undefined;
+});
 const sorts = [
   "active",
   "hot",
@@ -253,6 +268,22 @@ function value(key: string, fallback: string) {
   flex-wrap: wrap;
   gap: var(--space-4);
   align-items: center;
+}
+.rss-link {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  font-weight: var(--weight-emphasis);
+  text-decoration: none;
+}
+.rss-link:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 .filter-panel__content label {
   display: grid;

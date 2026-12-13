@@ -148,6 +148,15 @@
       <template #title>
         {{ t("admins", { defaultValue: "Administrators" }) }}
       </template>
+      <div v-if="isCurrentAdmin" class="leave-admin">
+        <var-button
+          type="danger"
+          :disabled="leavingAdmin"
+          @click="leaveAdminTeam"
+        >
+          {{ t("leave_admin_team", { defaultValue: "Leave admin team" }) }}
+        </var-button>
+      </div>
       <ul class="admin-list">
         <li v-for="admin in admins" :key="admin.person.id">
           <RouterLink :to="objectPath('person', admin.person)">
@@ -167,18 +176,20 @@ import type {
   PagedResponse,
   PersonView,
 } from "lemmy-js-client";
-import { RouterLink } from "vue-router";
+import { RouterLink, useRouter } from "vue-router";
 
 import CursorPagination from "./CursorPagination.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { objectPath } from "../services/objectPath";
 import { lemmyApi, requestError } from "../services/api";
+import { confirmWithVarlet } from "../services/confirmation";
 import { updateCurrentUserSettings, currentUser } from "../services/session";
 
 const props = defineProps<{ initialAdmins: PersonView[] }>();
 const emit = defineEmits<{ adminsUpdated: [admins: PersonView[]] }>();
 const { formatDateTime, t } = useLocalization();
+const router = useRouter();
 const admins = ref(props.initialAdmins);
 const page = ref<PagedResponse<LocalUserView>>();
 const filter = ref<"all" | "banned">("all");
@@ -186,6 +197,7 @@ const sort = ref<LocalUserSortType>("new");
 const search = ref("");
 const loading = ref(false);
 const pendingUserId = ref<number>();
+const leavingAdmin = ref(false);
 const error = ref("");
 const notice = ref("");
 const showEmails = ref(false);
@@ -193,6 +205,9 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 let requestSequence = 0;
 
 const users = computed(() => page.value?.items ?? []);
+const isCurrentAdmin = computed(
+  () => currentUser.value?.local_user_view.local_user.admin === true,
+);
 const sortLabel = computed(() =>
   sort.value === "old"
     ? t("oldest", { defaultValue: "Oldest" })
@@ -292,6 +307,42 @@ async function setAdministrator(user: LocalUserView) {
   }
 }
 
+async function leaveAdminTeam() {
+  const personId = currentUser.value?.local_user_view.person.id;
+  if (!personId || leavingAdmin.value) return;
+  const confirmed = await confirmWithVarlet(
+    t("leave_admin_team_confirmation", {
+      defaultValue: "Leave the site administrator team?",
+    }),
+    t("leave_admin_team", { defaultValue: "Leave admin team" }),
+    t("cancel"),
+  );
+  if (!confirmed) return;
+  leavingAdmin.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    const result = await lemmyApi.addAdmin({ person_id: personId, added: false });
+    if (result.state !== "success") throw requestError(result);
+    updateCurrentUserSettings({ admin: false });
+    admins.value = result.data.admins;
+    emit("adminsUpdated", admins.value);
+    notice.value = t("left_admin_team", {
+      defaultValue: "You left the administrator team.",
+    });
+    await router.replace("/");
+  } catch (cause) {
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", {
+            defaultValue: "Unable to leave the administrator team.",
+          });
+  } finally {
+    leavingAdmin.value = false;
+  }
+}
+
 watch(search, scheduleSearch);
 watch([filter, sort], () => {
   clearSearchTimer();
@@ -355,5 +406,9 @@ onBeforeUnmount(() => {
   gap: 0.5rem 1.5rem;
   margin: 0;
   padding-left: 1.25rem;
+}
+.leave-admin {
+  display: flex;
+  justify-content: flex-end;
 }
 </style>

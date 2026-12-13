@@ -67,6 +67,12 @@
             {{ item.community.name }} · {{ item.community.subscribers }}
             {{ t("subscribers", { defaultValue: "subscribers" }) }}
           </template>
+          <p class="entity-stats">
+            {{ item.community.users_active_month }} {{ t("users") }} ·
+            {{ item.community.posts }} {{ t("posts") }} ·
+            {{ item.community.comments }} {{ t("comments") }} ·
+            {{ t("community_visibility_" + item.community.visibility) }}
+          </p>
           <MarkdownContent
             class="markdown entity-summary"
             :source="item.community.summary || item.community.sidebar || ''"
@@ -253,6 +259,13 @@ function submitSearch() {
   object-fit: cover;
 }
 .entity-summary {
+  overflow-wrap: anywhere;
+}
+.entity-stats {
+  margin: 0 0 var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
   overflow-wrap: anywhere;
 }
 .card-actions {

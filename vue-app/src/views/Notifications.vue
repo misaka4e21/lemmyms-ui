@@ -6,6 +6,14 @@
         :title="t('notifications')"
       >
         <template #actions>
+          <a
+            v-if="rssUrl"
+            class="rss-link"
+            :href="rssUrl"
+            title="RSS"
+            rel="alternate"
+            >RSS</a
+          >
           <var-button
             v-if="hasUnread"
             type="default"
@@ -205,6 +213,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from "vue";
 import type {
+  GetSiteResponse,
   MyUserInfo,
   NotificationView,
   NotificationTypeFilter,
@@ -218,12 +227,14 @@ import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
 import { objectPath } from "../services/objectPath";
+import { notificationsFeedUrl } from "../services/feeds";
 
 type NotificationsPage = {
   items: NotificationView[];
   prev_page?: string;
   next_page?: string;
   myUser: MyUserInfo;
+  site?: GetSiteResponse;
 };
 const { data, route, updateQuery, updateCursor } =
   useRouteData<NotificationsPage>();
@@ -239,6 +250,9 @@ const reportId = ref<number>();
 const reportDraft = ref("");
 const page = computed(() => data.value);
 const notifications = computed(() => page.value?.items ?? []);
+const rssUrl = computed(() =>
+  notificationsFeedUrl(data.value?.site?.my_feed_token),
+);
 const hasUnread = computed(() =>
   notifications.value.some(item => !isMine(item) && !isRead(item)),
 );
@@ -510,6 +524,22 @@ async function reportMessage(item: NotificationView) {
 .notifications-page {
   display: grid;
   gap: var(--space-5);
+}
+.rss-link {
+  display: inline-flex;
+  min-height: 2.25rem;
+  align-items: center;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-size: var(--font-size-body-2);
+  font-weight: var(--weight-emphasis);
+  text-decoration: none;
+}
+.rss-link:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 .unread-filter {
   display: flex;

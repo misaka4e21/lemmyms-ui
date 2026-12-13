@@ -32,6 +32,8 @@ describe("home site notices", () => {
             community_creation_admin_only: true,
             local_users: 35,
             local_posts: 8,
+            suggested_multi_community_id: 12,
+            default_post_sort_type: "new",
           },
         },
         tagline: { content: "Welcome **everyone**" },
@@ -41,6 +43,7 @@ describe("home site notices", () => {
         active_plugins: [
           { name: "Example plugin", url: "https://example.com" },
         ],
+        my_feed_token: "feed-token",
       },
       myUser: signedIn
         ? {
@@ -60,6 +63,7 @@ describe("home site notices", () => {
                 },
               },
             ],
+            moderates: [{ community: { id: 12 } }],
             multi_community_follows: [
               { multi: { id: 9, name: "topics", local: true } },
             ],
@@ -102,6 +106,17 @@ describe("home site notices", () => {
     expect(host.querySelector(".site-information")).toBeNull();
     expect(host.querySelector('[role="alert"]')?.textContent).toContain(
       "banned",
+    );
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("offers the suggested and moderator listings plus the feed RSS link", async () => {
+    const { app, host, router } = await mount(false);
+    expect(host.textContent).toMatch(/suggested/i);
+    expect(host.textContent).toMatch(/moderator view/i);
+    expect(host.querySelector("a.rss-link")?.getAttribute("href")).toBe(
+      "/feeds/local.xml?sort=new",
     );
     app.unmount();
     router.options.history.destroy();

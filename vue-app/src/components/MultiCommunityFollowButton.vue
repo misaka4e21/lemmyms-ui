@@ -4,24 +4,27 @@
       label
     }}</var-button>
     <span v-if="error" class="error" role="status">{{ error }}</span>
+    <RemoteFollowDialog
+      v-model="remoteFollowOpen"
+      :ap-id="multiCommunity.multi.ap_id"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { MultiCommunityView } from "lemmy-js-client";
-import { useRoute, useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi, requestError } from "../services/api";
-import { validateSession } from "../services/session";
+import { currentUser } from "../services/session";
+import RemoteFollowDialog from "./RemoteFollowDialog.vue";
 
 const props = defineProps<{ multiCommunity: MultiCommunityView }>();
 const { t } = useLocalization();
-const route = useRoute();
-const router = useRouter();
 const state = ref(props.multiCommunity.follow_state);
 const busy = ref(false);
 const error = ref("");
+const remoteFollowOpen = ref(false);
 watch(
   () => props.multiCommunity.follow_state,
   value => {
@@ -38,13 +41,13 @@ const label = computed(() =>
 
 async function toggle() {
   if (busy.value) return;
+  if (!currentUser.value) {
+    remoteFollowOpen.value = true;
+    return;
+  }
   busy.value = true;
   error.value = "";
   try {
-    if (!(await validateSession())) {
-      await router.push({ name: "login", query: { prev: route.fullPath } });
-      return;
-    }
     const response = await lemmyApi.followMultiCommunity({
       multi_community_id: props.multiCommunity.multi.id,
       follow: state.value !== "accepted",

@@ -142,8 +142,11 @@ import { applyTheme } from "./services/theme";
 import {
   clearUnreadCounts,
   refreshUnreadCounts,
+  startUnreadPolling,
+  stopUnreadPolling,
   unreadCounts,
 } from "./services/unread";
+import { clearMarkdownDrafts } from "./services/drafts";
 
 const route = useRoute();
 const router = useRouter();
@@ -234,6 +237,13 @@ const unreadCount = computed(() => unreadCounts.value.notificationCount);
 const invitationCount = computed(
   () => unreadCounts.value.communityInvitationCount,
 );
+const reportCount = computed(() => unreadCounts.value.reportCount);
+const applicationCount = computed(
+  () => unreadCounts.value.registrationApplicationCount,
+);
+const pendingFollowCount = computed(
+  () => unreadCounts.value.pendingFollowCount,
+);
 const languageOptions = computed(() =>
   supportedLanguages.map(language => ({
     label: language.name,
@@ -294,6 +304,11 @@ const navigationGroups = computed<NavigationGroup[]>(() => {
           label: t("instances"),
           to: "/instances",
           icon: "wifi",
+        },
+        {
+          label: t("modlog"),
+          to: "/modlog",
+          icon: "history",
         },
         {
           label: t("site_information", { defaultValue: "Site information" }),
@@ -366,16 +381,13 @@ const navigationGroups = computed<NavigationGroup[]>(() => {
           label: t("pending_follows", { defaultValue: "Pending follows" }),
           to: "/pending_follows",
           icon: "account-circle",
-        },
-        {
-          label: t("modlog"),
-          to: "/modlog",
-          icon: "history",
+          badge: pendingFollowCount.value || undefined,
         },
         {
           label: t("reports"),
           to: "/reports",
           icon: "alert-outline",
+          badge: reportCount.value || undefined,
         },
       ],
     });
@@ -396,6 +408,7 @@ const navigationGroups = computed<NavigationGroup[]>(() => {
           }),
           to: "/registration_applications",
           icon: "card-account-details-outline",
+          badge: applicationCount.value || undefined,
         },
       ],
     });
@@ -521,6 +534,7 @@ async function loadShellData() {
         localUser.theme === "browser" ? "system" : localUser.theme;
       if (savedTheme) applyTheme(savedTheme);
       await refreshUnreadCounts().catch(() => undefined);
+      startUnreadPolling();
     } else clearUnreadCounts();
   } catch {
     /* Keep the previous counts when the account lookup fails. */
@@ -537,6 +551,7 @@ async function changeLanguage(value: string | number | Array<string | number>) {
 async function signOut() {
   await logout();
   postComposer.value = undefined;
+  clearMarkdownDrafts();
   clearUnreadCounts();
   await router.push("/");
 }
@@ -569,9 +584,10 @@ onMounted(() => {
   navigationMedia.addEventListener("change", updateNavigationMode);
 });
 
-onUnmounted(() =>
-  navigationMedia?.removeEventListener("change", updateNavigationMode),
-);
+onUnmounted(() => {
+  navigationMedia?.removeEventListener("change", updateNavigationMode);
+  stopUnreadPolling();
+});
 
 onErrorCaptured(error => {
   setRouteLoadError(

@@ -103,8 +103,9 @@
                 >{{ postView.post.url }}</a
               >
             </p>
+            <pre v-if="viewSource && postView.post.body" class="post-source">{{ postView.post.body }}</pre>
             <MarkdownContent
-              v-if="postView.post.body"
+              v-else-if="postView.post.body"
               class="markdown"
               :source="postView.post.body"
               :sensitive="postView.post.nsfw || postView.community.nsfw"
@@ -239,6 +240,54 @@
                 @click="reportTarget = reportTarget ? '' : 'post'"
                 >{{ t("report") }}</var-button
               >
+              <var-menu trigger="click" placement="bottom-end" :offset-y="6">
+                <var-button type="default">{{ t("more") }}</var-button>
+                <template #menu>
+                  <div class="post-more-menu">
+                    <a
+                      v-if="postView.post.url"
+                      :href="postView.post.url"
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      >{{ t("link", { defaultValue: "Original link" }) }}</a
+                    >
+                    <a
+                      :href="postView.post.ap_id"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ t("fedilink", { defaultValue: "Federated link" }) }}</a
+                    >
+                    <var-button
+                      type="default"
+                      text
+                      :aria-pressed="viewSource"
+                      @click="viewSource = !viewSource"
+                      >{{ t("view_source", { defaultValue: "View source" }) }}</var-button
+                    >
+                    <var-button
+                      v-if="canShare"
+                      type="default"
+                      text
+                      @click="sharePost"
+                      >{{ t("share_post", { defaultValue: "Share post" }) }}</var-button
+                    >
+                    <var-button type="default" text @click="copyMarkdownLink"
+                      >{{
+                        t("copy_markdown_link", {
+                          defaultValue: "Copy Markdown link",
+                        })
+                      }}</var-button
+                    >
+                    <var-button type="default" text @click="copyEmbedLink"
+                      >{{
+                        t("copy_embed_link", {
+                          defaultValue: "Copy embed link",
+                        })
+                      }}</var-button
+                    >
+                  </div>
+                </template>
+              </var-menu>
             </template>
             <RouterLink v-else to="/login">{{
               t("login", { defaultValue: "Log in" })
@@ -592,6 +641,10 @@
                 <RouterLink :to="objectPath('person', item.creator)">{{
                   personIdentity(item.creator)
                 }}</RouterLink>
+                <CakeDayBadge
+                  :published-at="item.creator.published_at"
+                  :name="personIdentity(item.creator)"
+                />
                 <span v-if="effectiveUserPreferences.show_scores">
                   · {{ item.comment.score }}
                   {{ t("points", { defaultValue: "points" }) }}
@@ -637,7 +690,11 @@
                   >{{
                     loadingReplies.has(item.comment.id)
                       ? t("loading")
-                      : t("load_replies", { defaultValue: "Load replies" })
+                      : t("x_more_replies", {
+                          count: remainingReplies(item),
+                          formattedCount: String(remainingReplies(item)),
+                          defaultValue: "Load replies",
+                        })
                   }}</var-button
                 >
                 <RouterLink
@@ -977,6 +1034,9 @@
             >
           </CursorPagination>
         </section>
+        <p v-if="notice" role="status" class="notice-banner">
+          {{ notice }}
+        </p>
         <p v-if="error" role="alert" class="error-banner">{{ error }}</p>
       </div>
       <template #rail>
@@ -1158,6 +1218,11 @@ function voteDisabled(item: PostView | CommentView) {
   );
 }
 const error = ref("");
+const notice = ref("");
+const viewSource = ref(false);
+const canShare = computed(
+  () => typeof navigator !== "undefined" && typeof navigator.share === "function",
+);
 const showSensitive = ref(false);
 const editingPost = ref(false);
 const postName = ref("");
@@ -1315,10 +1380,13 @@ function selectEditedCommentLanguage(
 }
 function hasMoreReplies(item: CommentView) {
   if (exhaustedReplyBranches.value.has(item.comment.id)) return false;
+  return remainingReplies(item) > 0;
+}
+function remainingReplies(item: CommentView) {
   const current = comments.value.filter(comment =>
     comment.comment.path.startsWith(`${item.comment.path}.`),
   ).length;
-  return (item.comment.child_count ?? 0) > current;
+  return Math.max(0, (item.comment.child_count ?? 0) - current);
 }
 async function loadReplies(item: CommentView) {
   const loading = new Set(loadingReplies.value).add(item.comment.id);
@@ -1369,6 +1437,68 @@ async function loadReplies(item: CommentView) {
     next.delete(item.comment.id);
     loadingReplies.value = next;
   }
+}
+function postPermalink() {
+  const id = postView.value?.post.id;
+  return id ? `${window.location.origin}/post/${id}` : "";
+}
+async function copyText(value: string, success: string) {
+  notice.value = "";
+  error.value = "";
+  try {
+    if (!navigator.clipboard) throw new Error("Clipboard unavailable");
+    await navigator.clipboard.writeText(value);
+    notice.value = success;
+  } catch (cause) {
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", { defaultValue: "Unable to copy." });
+  }
+}
+function copyMarkdownLink() {
+  const post = postView.value?.post;
+  if (!post) return;
+  void copyText(
+    `[${post.name}](${postPermalink()})`,
+    t("markdown_link_copied", {
+      defaultValue: "Markdown link copied.",
+    }),
+  );
+}
+function copyEmbedLink() {
+  const post = postView.value?.post;
+  if (!post) return;
+  const embed = `<iframe src="${window.location.origin}/embed/post/${post.id}" style="border: none; width: 100%; max-width: 640px;" height="400" loading="lazy"></iframe>`;
+  void copyText(
+    embed,
+    t("embed_link_copied", { defaultValue: "Embed link copied." }),
+  );
+}
+async function sharePost() {
+  const post = postView.value?.post;
+  if (!post) return;
+  try {
+    if (canShare.value) {
+      await navigator.share({
+        title: post.name,
+        text: post.body ?? undefined,
+        url: postPermalink(),
+      });
+      return;
+    }
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") return;
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", { defaultValue: "Unable to share." });
+    return;
+  }
+  await copyText(
+    postPermalink(),
+    t("copied_to_clipboard", { defaultValue: "Link copied." }),
+  );
 }
 function selectPostLanguage(value: string | number | Array<string | number>) {
   if (typeof value === "string" || typeof value === "number")
@@ -2064,6 +2194,36 @@ async function reload() {
 }
 .error-banner {
   color: var(--color-danger);
+}
+.notice-banner {
+  color: var(--color-success, #1b5e20);
+}
+.post-more-menu {
+  display: grid;
+  min-width: 13rem;
+  gap: var(--space-1);
+  padding: var(--space-2);
+}
+.post-more-menu a {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.post-more-menu a:hover {
+  background: var(--surface-hover);
+}
+.post-more-menu :deep(.var-button) {
+  justify-content: flex-start;
+}
+.post-source {
+  margin: 0;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 40rem) {
   .comment-row {

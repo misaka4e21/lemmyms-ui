@@ -41,7 +41,16 @@
             "
           >
             <template #meta>
-              <p class="meta">{{ profile.person_view.person.ap_id }}</p>
+              <p class="meta">
+                {{ profile.person_view.person.ap_id }}
+                <CakeDayBadge
+                  :published-at="profile.person_view.person.published_at"
+                  :name="
+                    profile.person_view.person.display_name ||
+                    profile.person_view.person.name
+                  "
+                />
+              </p>
             </template>
             <template #actions>
               <div class="profile-actions">

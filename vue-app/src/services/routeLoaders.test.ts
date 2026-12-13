@@ -601,7 +601,7 @@ describe("route data loaders", () => {
       .mockResolvedValue(success({ custom_emojis: [] }));
     const result = await loadAdminSettings();
     expect(site).toHaveBeenCalledOnce();
-    expect(instances).toHaveBeenCalledWith({ kind: "all", limit: 50 });
+    expect(instances).toHaveBeenCalledWith({ kind: "all", limit: 20 });
     expect(emojis).toHaveBeenCalledWith({});
     expect(result.emojis).toEqual({ custom_emojis: [] });
   });
