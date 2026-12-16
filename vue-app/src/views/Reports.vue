@@ -61,7 +61,12 @@
         <p class="reason">{{ reportReason(item) }}</p>
         <p class="content">{{ reportContent(item) }}</p>
         <p v-if="reportResolved(item)" class="resolved">
-          {{ t("resolved_by", { defaultValue: "Resolved by" }) }}
+          {{
+            t("resolved_by", { defaultValue: "Resolved by" }).replace(
+              /<\/?\d+>/g,
+              "",
+            )
+          }}
           {{
             reportResolver(item) || t("unknown", { defaultValue: "unknown" })
           }}

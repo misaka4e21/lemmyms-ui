@@ -108,7 +108,7 @@
               instance: communityHost,
               defaultValue:
                 "You are not signed in. Sign in to follow, post, or join the discussion.",
-            })
+            }).replace(/<\/?\d+>/g, "")
           }}
         </p>
         <form v-if="canView" @submit.prevent="searchCommunity">
