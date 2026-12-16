@@ -358,4 +358,82 @@ describe("responsive navigation shell", () => {
     app.unmount();
     router.options.history.destroy();
   });
+
+  it("returns to the current route after signing in from the shell", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: "not_logged_in" }), {
+          status: 401,
+        }),
+      ),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+      err: new ApiError("not_logged_in", 401),
+    } as never);
+    const list = vi
+      .spyOn(lemmyApi, "listCommunities")
+      .mockResolvedValue({ state: "success", data: { items: [] } } as never);
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    await router.push("/communities?listingType=subscribed");
+    await router.isReady();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-input", Input);
+    app.component("var-select", Select);
+    app.component("var-option", Option);
+    app.component("var-checkbox", Checkbox);
+    app.component("var-uploader", Uploader);
+    app.component("var-app-bar", AppBar);
+    app.component("var-overlay", Overlay);
+    app.component("var-menu", Menu);
+    app.component("var-badge", Badge);
+    app.component("var-icon", Icon);
+    app.component("var-loading", Loading);
+    app.component("var-list", List);
+    app.component("var-cell", Cell);
+    app.component("var-avatar", Avatar);
+    app.component("var-segmented-buttons", SegmentedButtons);
+    app.component("var-popup", Popup);
+    app.component("var-paper", Paper);
+    app.component("var-tooltip", Tooltip);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+
+    await vi.waitFor(() =>
+      expect(host.querySelector("button.login-button")).not.toBeNull(),
+    );
+    host.querySelector<HTMLButtonElement>("button.login-button")?.click();
+
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe("login"),
+    );
+    expect(router.currentRoute.value.query.prev).toBe(
+      "/communities?listingType=subscribed",
+    );
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({ type_: "subscribed" }),
+    );
+
+    app.unmount();
+    router.options.history.destroy();
+  });
 });

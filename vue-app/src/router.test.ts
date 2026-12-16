@@ -176,6 +176,86 @@ describe("Vue route table", () => {
     }
   });
 
+  it("reloads subscribed communities when login returns to the directory", async () => {
+    let authenticated = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => {
+        if (!authenticated)
+          return new Response(JSON.stringify({ error: "not_logged_in" }), {
+            status: 401,
+          });
+        return new Response(JSON.stringify({ success: true }), {
+          status: 200,
+        });
+      }),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.spyOn(lemmyApi, "getMyUser").mockImplementation(async () => {
+      if (!authenticated) {
+        return {
+          state: "failed",
+          err: new Error("not_logged_in"),
+        } as never;
+      }
+      return {
+        state: "success",
+        data: {
+          local_user_view: {
+            person: { id: 4, name: "alice" },
+            local_user: { id: 4 },
+          },
+        },
+      } as never;
+    });
+    const list = vi
+      .spyOn(lemmyApi, "listCommunities")
+      .mockImplementation(async () =>
+        authenticated
+          ? ({
+              state: "success",
+              data: { items: [{ community: { id: 7, name: "subscribed" } }] },
+            } as never)
+          : ({ state: "success", data: { items: [] } } as never),
+      );
+    const router = createAppRouter(createWebHistory());
+    try {
+      await router.push("/communities?listingType=subscribed");
+      expect(list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type_: "subscribed" }),
+      );
+      expect(currentRouteState.value).toMatchObject({
+        fullPath: "/communities?listingType=subscribed",
+        data: { communities: { items: [] } },
+      });
+
+      await router.push({
+        name: "login",
+        query: { prev: "/communities?listingType=subscribed" },
+      });
+      authenticated = true;
+      await router.replace("/communities?listingType=subscribed");
+
+      expect(list).toHaveBeenCalledTimes(2);
+      expect(list).toHaveBeenLastCalledWith(
+        expect.objectContaining({ type_: "subscribed" }),
+      );
+      expect(currentRouteState.value).toMatchObject({
+        fullPath: "/communities?listingType=subscribed",
+        data: {
+          communities: {
+            items: [{ community: { id: 7, name: "subscribed" } }],
+          },
+        },
+      });
+    } finally {
+      router.options.history.destroy();
+    }
+  });
+
   it("keeps the successful data when repeated post navigation is interrupted", async () => {
     const post = routeRecords.find(route => route.name === "post")!;
     const originalMeta = post.meta;

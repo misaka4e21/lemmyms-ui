@@ -297,7 +297,7 @@
                 </template>
               </var-menu>
             </template>
-            <RouterLink v-else to="/login">{{
+            <RouterLink v-else :to="loginLocation">{{
               t("login", { defaultValue: "Log in" })
             }}</RouterLink>
           </div>
@@ -606,7 +606,7 @@
             </form>
           </div>
           <SpacedVarCard v-if="!myUser"
-            ><RouterLink to="/login">{{
+            ><RouterLink :to="loginLocation">{{
               t("login_to_comment", {
                 defaultValue: "Log in to join the discussion",
               })
@@ -1143,6 +1143,10 @@ watch(data, () => {
   refreshed.value = undefined;
 });
 const postView = computed(() => discussion.value?.post.post_view);
+const loginLocation = computed(() => ({
+  name: "login",
+  query: { prev: route.fullPath },
+}));
 const videoSource = computed(() => {
   const post = postView.value?.post;
   if (!post) return undefined;

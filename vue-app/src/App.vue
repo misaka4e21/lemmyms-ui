@@ -22,7 +22,7 @@
       @menu="toggleNavigation"
       @search="submitSearch"
       @create="openComposer"
-      @login="router.push('/login')"
+      @login="openLogin"
       @logout="signOut"
       @change-language="changeLanguage"
       @brand-icon-error="brandIconFailed = true"
@@ -62,7 +62,7 @@
           :drawer="isMobile"
           :collapsed="!isMobile && !desktopNavigationOpen"
           @navigate="onDestination"
-          @login="router.push('/login')"
+          @login="openLogin"
           @toggle="closeNavigation(true)"
         />
       </aside>
@@ -510,6 +510,14 @@ function focusMain() {
 
 function submitSearch(query: string) {
   void router.push({ name: "search", query: query ? { q: query } : {} });
+}
+
+function openLogin() {
+  const current = router.currentRoute.value;
+  void router.push({
+    name: "login",
+    query: current.name === "login" ? {} : { prev: current.fullPath },
+  });
 }
 
 function openComposer() {

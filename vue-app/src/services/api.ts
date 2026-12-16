@@ -12,7 +12,7 @@ export class ApiError extends Error {
 }
 
 const sameOriginFetch: typeof fetch = (input, init) =>
-  fetch(input, { ...init, credentials: "same-origin" });
+  fetch(input, { ...init, credentials: "same-origin", cache: "no-store" });
 
 // A relative base ensures the browser keeps tenant selection and session
 // cookies on the public host serving this SPA.
