@@ -100,7 +100,7 @@
 
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type { MyUserInfo, RegistrationApplicationView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
@@ -108,7 +108,9 @@ import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
+import { refreshUnreadCounts } from "../services/unread";
 
 type ApplicationsPage = {
   items: RegistrationApplicationView[];
@@ -117,12 +119,15 @@ type ApplicationsPage = {
   myUser?: MyUserInfo;
   view: string;
 };
-const { route, data, updateQuery, updateCursor } =
+const { route, router, data, updateQuery, updateCursor } =
   useRouteData<ApplicationsPage>();
 const { t, formatDateTime } = useLocalization();
 const error = ref("");
 const busy = reactive(new Set<number>());
 const removed = reactive(new Set<number>());
+watch(data, () => {
+  removed.clear();
+});
 const denyReasons = reactive<Record<number, string>>({});
 const isAdmin = computed(
   () => data.value?.myUser?.local_user_view.local_user.admin ?? false,
@@ -168,6 +173,8 @@ async function decide(
     });
     if (result.state !== "success") throw requestError(result);
     removed.add(id);
+    void reloadCurrentRoute(router);
+    void refreshUnreadCounts().catch(() => undefined);
   } catch (cause) {
     error.value =
       cause instanceof Error

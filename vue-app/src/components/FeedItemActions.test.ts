@@ -43,7 +43,7 @@ describe("feed item actions", () => {
     session.user = null;
   });
 
-  async function mount(item = post) {
+  async function mount(item = post, load?: () => Promise<unknown>) {
     session.user = {
       local_user_view: {
         person: { id: 1 },
@@ -53,7 +53,11 @@ describe("feed item actions", () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: "/", component: { template: "<div />" } },
+        {
+          path: "/",
+          component: { template: "<div />" },
+          ...(load ? { meta: { load } } : {}),
+        },
         { path: "/u/:name", component: { template: "<div />" } },
       ],
     });
@@ -178,6 +182,18 @@ describe("feed item actions", () => {
       }),
     );
     expect(router.currentRoute.value.path).toBe("/");
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("reloads the current page data after a successful item mutation", async () => {
+    const load = vi.fn().mockResolvedValue({});
+    vi.spyOn(lemmyApi, "savePost").mockResolvedValue(success({}));
+    const { app, host, router } = await mount(post, load);
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Save"))
+      ?.click();
+    await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
     app.unmount();
     router.options.history.destroy();
   });

@@ -74,7 +74,11 @@
                   :id="postView.post.id"
                   :initial-mode="postView.post_actions?.notifications"
                 />
-                <VoteDetails kind="post" :id="postView.post.id" />
+                <VoteDetails
+                  kind="post"
+                  :id="postView.post.id"
+                  :revision="`${postView.post.score}:${postView.post.upvotes}:${postView.post.downvotes}`"
+                />
               </div>
             </template>
           </var-menu>
@@ -103,7 +107,9 @@
                 >{{ postView.post.url }}</a
               >
             </p>
-            <pre v-if="viewSource && postView.post.body" class="post-source">{{ postView.post.body }}</pre>
+            <pre v-if="viewSource && postView.post.body" class="post-source">{{
+              postView.post.body
+            }}</pre>
             <MarkdownContent
               v-else-if="postView.post.body"
               class="markdown"
@@ -255,36 +261,38 @@
                       :href="postView.post.ap_id"
                       target="_blank"
                       rel="noopener noreferrer"
-                      >{{ t("fedilink", { defaultValue: "Federated link" }) }}</a
+                      >{{
+                        t("fedilink", { defaultValue: "Federated link" })
+                      }}</a
                     >
                     <var-button
                       type="default"
                       text
                       :aria-pressed="viewSource"
                       @click="viewSource = !viewSource"
-                      >{{ t("view_source", { defaultValue: "View source" }) }}</var-button
+                      >{{
+                        t("view_source", { defaultValue: "View source" })
+                      }}</var-button
                     >
                     <var-button
                       v-if="canShare"
                       type="default"
                       text
                       @click="sharePost"
-                      >{{ t("share_post", { defaultValue: "Share post" }) }}</var-button
-                    >
-                    <var-button type="default" text @click="copyMarkdownLink"
                       >{{
-                        t("copy_markdown_link", {
-                          defaultValue: "Copy Markdown link",
-                        })
+                        t("share_post", { defaultValue: "Share post" })
                       }}</var-button
                     >
-                    <var-button type="default" text @click="copyEmbedLink"
-                      >{{
-                        t("copy_embed_link", {
-                          defaultValue: "Copy embed link",
-                        })
-                      }}</var-button
-                    >
+                    <var-button type="default" text @click="copyMarkdownLink">{{
+                      t("copy_markdown_link", {
+                        defaultValue: "Copy Markdown link",
+                      })
+                    }}</var-button>
+                    <var-button type="default" text @click="copyEmbedLink">{{
+                      t("copy_embed_link", {
+                        defaultValue: "Copy embed link",
+                      })
+                    }}</var-button>
                   </div>
                 </template>
               </var-menu>
@@ -738,7 +746,11 @@
                 :source="item.comment.content"
               />
               <div class="actions comment-actions" v-if="myUser">
-                <VoteDetails kind="comment" :id="item.comment.id" />
+                <VoteDetails
+                  kind="comment"
+                  :id="item.comment.id"
+                  :revision="`${item.comment.score}:${item.comment.upvotes}:${item.comment.downvotes}`"
+                />
                 <var-button
                   v-if="voteEnabled(item.community, myUser, 'comment', true)"
                   type="default"
@@ -1111,6 +1123,7 @@ import {
 import { adultConsentRequired } from "../services/consent";
 import { isAudio, isVideo } from "../services/media";
 import { confirmWithVarlet } from "../services/confirmation";
+import { refreshUnreadCounts } from "../services/unread";
 
 type DiscussionData = {
   post: GetPostResponse;
@@ -1126,6 +1139,9 @@ const router = useRouter();
 const { formatDateTime, t } = useLocalization();
 const refreshed = ref<DiscussionData>();
 const discussion = computed(() => refreshed.value ?? data.value);
+watch(data, () => {
+  refreshed.value = undefined;
+});
 const postView = computed(() => discussion.value?.post.post_view);
 const videoSource = computed(() => {
   const post = postView.value?.post;
@@ -1221,7 +1237,8 @@ const error = ref("");
 const notice = ref("");
 const viewSource = ref(false);
 const canShare = computed(
-  () => typeof navigator !== "undefined" && typeof navigator.share === "function",
+  () =>
+    typeof navigator !== "undefined" && typeof navigator.share === "function",
 );
 const showSensitive = ref(false);
 const editingPost = ref(false);
@@ -1805,6 +1822,7 @@ async function reportPost() {
     );
     reportTarget.value = "";
     reportReason.value = "";
+    void refreshUnreadCounts().catch(() => undefined);
   });
 }
 async function createComment(parentId?: number) {
@@ -1966,6 +1984,7 @@ async function reportComment(item: CommentView) {
     );
     reportTarget.value = "";
     reportReason.value = "";
+    void refreshUnreadCounts().catch(() => undefined);
   });
 }
 async function reload() {

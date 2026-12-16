@@ -2,6 +2,7 @@ import { computed, shallowRef } from "vue";
 import type { MyUserInfo } from "lemmy-js-client";
 
 import { sharedSiteSettings } from "./site";
+import { clearUnreadCounts } from "./unread";
 import {
   ApiError,
   apiFetch,
@@ -83,32 +84,81 @@ export function updateCurrentUserSettings(
   };
 }
 
-export async function loadCurrentUser(): Promise<MyUserInfo | undefined> {
-  if (userStatus.value === "authenticated") return user.value;
-  if (userStatus.value === "anonymous") return undefined;
+export function updateCurrentUserPerson(
+  profile: Partial<MyUserInfo["local_user_view"]["person"]>,
+) {
+  if (!user.value) return;
+  user.value = {
+    ...user.value,
+    local_user_view: {
+      ...user.value.local_user_view,
+      person: {
+        ...user.value.local_user_view.person,
+        ...profile,
+      },
+    },
+  };
+}
+
+export function updateCurrentUserCollections(
+  collections: Partial<
+    Pick<MyUserInfo, "discussion_languages" | "keyword_blocks">
+  >,
+) {
+  if (!user.value) return;
+  user.value = {
+    ...user.value,
+    ...collections,
+  };
+}
+
+function applyCurrentUser(value: MyUserInfo) {
+  user.value = value;
+  userStatus.value = "authenticated";
+  state.value = "authenticated";
+}
+
+function applyAnonymousSession() {
+  state.value = "anonymous";
+  user.value = undefined;
+  userStatus.value = "anonymous";
+  clearUnreadCounts();
+}
+
+function fetchCurrentUser(preserveOnError: boolean) {
   if (userRequest) return userRequest;
 
-  userStatus.value = "loading";
+  const previousUser = user.value;
+  const previousStatus = userStatus.value;
+  const previousState = state.value;
+  if (previousStatus !== "authenticated" && previousStatus !== "anonymous")
+    userStatus.value = "loading";
+
   userRequest = (async () => {
     try {
       const result = await lemmyApi.getMyUser();
       if (result.state !== "success") {
         const error = requestError(result) as Error & { status?: number };
         if (error?.status === 401 || error?.status === 403) {
-          user.value = undefined;
-          userStatus.value = "anonymous";
-          state.value = "anonymous";
+          applyAnonymousSession();
           return undefined;
         }
         throw requestError(result);
       }
-      user.value = result.data;
-      userStatus.value = "authenticated";
-      state.value = "authenticated";
+      applyCurrentUser(result.data);
       return result.data;
     } catch (error) {
-      user.value = undefined;
-      userStatus.value = "error";
+      if (
+        preserveOnError &&
+        (previousStatus === "authenticated" || previousStatus === "anonymous")
+      ) {
+        user.value = previousUser;
+        userStatus.value = previousStatus;
+        state.value = previousState;
+      } else {
+        user.value = undefined;
+        userStatus.value = "error";
+      }
       throw error;
     } finally {
       userRequest = undefined;
@@ -116,6 +166,23 @@ export async function loadCurrentUser(): Promise<MyUserInfo | undefined> {
   })();
 
   return userRequest;
+}
+
+export async function loadCurrentUser(
+  options: {
+    refresh?: boolean;
+  } = {},
+): Promise<MyUserInfo | undefined> {
+  if (!options.refresh) {
+    if (userStatus.value === "authenticated") return user.value;
+    if (userStatus.value === "anonymous") return undefined;
+  }
+  return fetchCurrentUser(options.refresh === true);
+}
+
+/** Re-reads the cookie-backed session even when a cached account exists. */
+export async function refreshCurrentUser(): Promise<MyUserInfo | undefined> {
+  return fetchCurrentUser(true);
 }
 
 export async function validateSession(): Promise<boolean> {
@@ -126,9 +193,7 @@ export async function validateSession(): Promise<boolean> {
   } catch (error) {
     if (error instanceof ApiError) {
       if (error.status === 401 || error.status === 403) {
-        state.value = "anonymous";
-        user.value = undefined;
-        userStatus.value = "anonymous";
+        applyAnonymousSession();
         return false;
       }
     }
@@ -139,9 +204,7 @@ export async function validateSession(): Promise<boolean> {
 }
 
 export function clearSession() {
-  state.value = "anonymous";
-  user.value = undefined;
-  userStatus.value = "anonymous";
+  applyAnonymousSession();
 }
 
 export function setInfiniteScrollEnabled(enabled: boolean) {

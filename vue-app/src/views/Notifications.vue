@@ -211,7 +211,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type {
   GetSiteResponse,
   MyUserInfo,
@@ -228,6 +228,7 @@ import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
 import { objectPath } from "../services/objectPath";
 import { notificationsFeedUrl } from "../services/feeds";
+import { refreshUnreadCounts } from "../services/unread";
 
 type NotificationsPage = {
   items: NotificationView[];
@@ -250,6 +251,13 @@ const reportId = ref<number>();
 const reportDraft = ref("");
 const page = computed(() => data.value);
 const notifications = computed(() => page.value?.items ?? []);
+watch(data, () => {
+  readOverrides.clear();
+  editingId.value = undefined;
+  editDraft.value = "";
+  reportId.value = undefined;
+  reportDraft.value = "";
+});
 const rssUrl = computed(() =>
   notificationsFeedUrl(data.value?.myUser?.my_feed_token),
 );
@@ -412,6 +420,7 @@ async function markRead(item: NotificationView) {
     if (result.state !== "success") throw requestError(result);
     readOverrides.set(item.notification.id, true);
     await refresh();
+    void refreshUnreadCounts().catch(() => undefined);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -433,6 +442,7 @@ async function markAllRead() {
       readOverrides.set(item.notification.id, true),
     );
     await refresh();
+    void refreshUnreadCounts().catch(() => undefined);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -509,6 +519,7 @@ async function reportMessage(item: NotificationView) {
     reportId.value = undefined;
     reportDraft.value = "";
     notice.value = t("report_created", { defaultValue: "Report submitted." });
+    void refreshUnreadCounts().catch(() => undefined);
   } catch (cause) {
     error.value =
       cause instanceof Error

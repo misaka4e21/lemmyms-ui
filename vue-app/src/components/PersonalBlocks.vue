@@ -220,6 +220,7 @@ import { RouterLink } from "vue-router";
 import LocalizedSelect from "./LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi, requestError } from "../services/api";
+import { refreshCurrentUser } from "../services/session";
 import { objectPath } from "../services/objectPath";
 
 const props = defineProps<{ user: MyUserInfo }>();
@@ -312,6 +313,7 @@ async function togglePerson(id: number, block: boolean) {
       ? [...people.value, result.data.person_view.person]
       : people.value.filter(item => item.id !== id);
     personSelection.value = "";
+    void refreshCurrentUser().catch(() => undefined);
   });
 }
 async function toggleCommunity(id: number, block: boolean) {
@@ -322,6 +324,7 @@ async function toggleCommunity(id: number, block: boolean) {
       ? [...communities.value, result.data.community_view.community]
       : communities.value.filter(item => item.id !== id);
     communitySelection.value = "";
+    void refreshCurrentUser().catch(() => undefined);
   });
 }
 async function toggleInstance(
@@ -353,6 +356,7 @@ async function toggleInstance(
         : personInstances.value.filter(item => item.id !== id);
     if (target === "communities") instanceCommunitySelection.value = "";
     else instancePersonSelection.value = "";
+    void refreshCurrentUser().catch(() => undefined);
   });
 }
 async function run(action: () => Promise<void>) {

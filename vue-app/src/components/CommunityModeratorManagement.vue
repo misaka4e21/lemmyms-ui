@@ -83,6 +83,7 @@ import type {
 import { RouterLink, useRouter } from "vue-router";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
+import { reloadCurrentRoute } from "../router";
 import { currentUser } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
 import { confirmWithVarlet } from "../services/confirmation";
@@ -160,8 +161,9 @@ async function run(
     notice.value = message;
     if (leave)
       await router.replace(
-        objectPath('community', props.community.community_view.community),
+        objectPath("community", props.community.community_view.community),
       );
+    else void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : "Unable to update moderators.";

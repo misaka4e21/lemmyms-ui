@@ -26,7 +26,7 @@ import {
 import App from "./App.vue";
 import { createLocalization } from "./services/localization";
 import { createAppRouter } from "./router";
-import { lemmyApi } from "./services/api";
+import { ApiError, lemmyApi } from "./services/api";
 import { clearSession } from "./services/session";
 import { clearUnreadCounts } from "./services/unread";
 
@@ -245,6 +245,115 @@ describe("responsive navigation shell", () => {
     await nextTick();
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(menu);
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("revalidates the account when the tab regains focus and switches accounts", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { site: { name: "Example" }, local_site: {} } },
+    } as never);
+    const getMyUser = vi
+      .spyOn(lemmyApi, "getMyUser")
+      .mockResolvedValueOnce({
+        state: "success",
+        data: {
+          local_user_view: {
+            person: { name: "alice" },
+            local_user: { interface_language: "en", theme: "light" },
+          },
+          moderates: [],
+        },
+      } as never)
+      .mockResolvedValue({
+        state: "success",
+        data: {
+          local_user_view: {
+            person: { name: "bob" },
+            local_user: { interface_language: "en", theme: "light" },
+          },
+          moderates: [],
+        },
+      } as never);
+    vi.spyOn(lemmyApi, "getUnreadCounts")
+      .mockResolvedValueOnce({
+        state: "success",
+        data: { notification_count: 1 },
+      } as never)
+      .mockResolvedValue({
+        state: "success",
+        data: { notification_count: 2 },
+      } as never);
+
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    await router.push("/search");
+    await router.isReady();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-input", Input);
+    app.component("var-select", Select);
+    app.component("var-option", Option);
+    app.component("var-checkbox", Checkbox);
+    app.component("var-uploader", Uploader);
+    app.component("var-app-bar", AppBar);
+    app.component("var-overlay", Overlay);
+    app.component("var-menu", Menu);
+    app.component("var-badge", Badge);
+    app.component("var-icon", Icon);
+    app.component("var-loading", Loading);
+    app.component("var-list", List);
+    app.component("var-cell", Cell);
+    app.component("var-avatar", Avatar);
+    app.component("var-segmented-buttons", SegmentedButtons);
+    app.component("var-popup", Popup);
+    app.component("var-paper", Paper);
+    app.component("var-tooltip", Tooltip);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('a[href="/u/alice"]')).not.toBeNull(),
+    );
+    await vi.waitFor(() =>
+      expect(host.querySelector(".unread-count")?.textContent).toBe("1"),
+    );
+
+    window.dispatchEvent(new Event("focus"));
+
+    await vi.waitFor(() =>
+      expect(host.querySelector('a[href="/u/bob"]')).not.toBeNull(),
+    );
+    await vi.waitFor(() =>
+      expect(host.querySelector(".unread-count")?.textContent).toBe("2"),
+    );
+
+    getMyUser.mockResolvedValue({
+      state: "failed",
+      err: new ApiError("not_logged_in", 401),
+    } as never);
+    const pageShow = new Event("pageshow") as PageTransitionEvent;
+    Object.defineProperty(pageShow, "persisted", { value: true });
+    window.dispatchEvent(pageShow);
+
+    await vi.waitFor(() =>
+      expect(host.querySelector("button.login-button")).not.toBeNull(),
+    );
+    expect(host.querySelector(".unread-count")).toBeNull();
 
     app.unmount();
     router.options.history.destroy();

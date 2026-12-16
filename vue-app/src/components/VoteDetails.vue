@@ -33,7 +33,7 @@
 
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { PagedResponse, VoteView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "./CursorPagination.vue";
@@ -41,7 +41,11 @@ import { useLocalization } from "../composables/useLocalization";
 import { currentUser } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
 
-const props = defineProps<{ kind: "post" | "comment"; id: number }>();
+const props = defineProps<{
+  kind: "post" | "comment";
+  id: number;
+  revision?: string | number;
+}>();
 const { t } = useLocalization();
 const isAdmin = computed(
   () => currentUser.value?.local_user_view.local_user.admin === true,
@@ -79,6 +83,13 @@ function toggle() {
   open.value = !open.value;
   if (open.value) void load();
 }
+
+watch(
+  () => props.revision,
+  () => {
+    if (open.value) void load();
+  },
+);
 </script>
 
 <style scoped>

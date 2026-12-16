@@ -108,6 +108,7 @@ import NotificationSettings from "./NotificationSettings.vue";
 import { currentUser } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
 import { confirmWithVarlet } from "../services/confirmation";
+import { refreshUnreadCounts } from "../services/unread";
 
 const props = defineProps<{ community: CommunityView }>();
 const emit = defineEmits<{ updated: [community: CommunityView] }>();
@@ -194,6 +195,7 @@ async function report() {
     notice.value = t("report_created", {
       defaultValue: "Community report submitted.",
     });
+    void refreshUnreadCounts().catch(() => undefined);
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : "Unable to report community.";

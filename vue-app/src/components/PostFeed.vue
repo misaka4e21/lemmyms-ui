@@ -34,9 +34,11 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import type { PostView } from "lemmy-js-client";
+import { useRouter } from "vue-router";
 import PostCard from "./PostCard.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
+import { reloadCurrentRoute } from "../router";
 import { currentUser, effectiveUserPreferences } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
 
@@ -50,6 +52,7 @@ const props = withDefaults(
 );
 
 const { t } = useLocalization();
+const router = useRouter();
 const visiblePosts = computed(() =>
   effectiveUserPreferences.value.show_bot_accounts
     ? props.posts
@@ -81,6 +84,7 @@ async function toggleRead(item: PostView) {
     const result = await lemmyApi.markPostAsRead({ post_id: id, read });
     if (result.state !== "success") throw requestError(result);
     readOverrides.value = { ...readOverrides.value, [id]: read };
+    void reloadCurrentRoute(router);
   } catch (cause) {
     readError.value =
       cause instanceof Error ? cause.message : "Unable to update read state.";
@@ -106,6 +110,7 @@ async function markPageRead() {
       ...readOverrides.value,
       ...Object.fromEntries(postIds.map(id => [id, true])),
     };
+    void reloadCurrentRoute(router);
   } catch (cause) {
     readError.value =
       cause instanceof Error ? cause.message : "Unable to mark posts as read.";

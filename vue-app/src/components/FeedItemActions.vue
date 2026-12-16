@@ -253,11 +253,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { CommentView, PostView } from "lemmy-js-client";
+import { useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
+import { reloadCurrentRoute } from "../router";
 import { currentUser, effectiveUserPreferences } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
+import { refreshUnreadCounts } from "../services/unread";
 import { voteEnabled } from "../services/voting";
 
 const props = withDefaults(
@@ -265,6 +268,7 @@ const props = withDefaults(
   { compact: false },
 );
 const { t } = useLocalization();
+const router = useRouter();
 const isPost = computed(() => !("comment" in props.item));
 const canUpvote = computed(() =>
   voteEnabled(
@@ -351,6 +355,31 @@ const distinguished = ref(
 const blockedPerson = ref(Boolean(props.item.person_actions?.blocked_at));
 const blockedCommunity = ref(Boolean(props.item.community_actions?.blocked_at));
 
+watch(
+  () => props.item,
+  item => {
+    const actions =
+      "comment" in item ? item.comment_actions : item.post_actions;
+    saved.value = Boolean(actions?.saved_at);
+    voteState.value = {
+      voted: Boolean(actions?.voted_at),
+      up: actions?.vote_is_upvote,
+    };
+    hidden.value = Boolean(
+      "post_actions" in item && item.post_actions?.hidden_at,
+    );
+    locked.value = "comment" in item ? item.comment.locked : item.post.locked;
+    removed.value =
+      "comment" in item ? item.comment.removed : item.post.removed;
+    featured.value = Boolean("post" in item && item.post.featured_community);
+    distinguished.value = Boolean(
+      "comment" in item && item.comment.distinguished,
+    );
+    blockedPerson.value = Boolean(item.person_actions?.blocked_at);
+    blockedCommunity.value = Boolean(item.community_actions?.blocked_at);
+  },
+);
+
 async function run(action: () => Promise<unknown>, onSuccess?: () => void) {
   busy.value = true;
   error.value = "";
@@ -358,6 +387,7 @@ async function run(action: () => Promise<unknown>, onSuccess?: () => void) {
     const result = (await action()) as { state?: string };
     if (result.state !== "success") throw requestError(result as never);
     onSuccess?.();
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -432,6 +462,7 @@ async function report() {
       () => {
         reportOpen.value = false;
         reportReason.value = "";
+        void refreshUnreadCounts().catch(() => undefined);
       },
     );
   } else {
@@ -445,6 +476,7 @@ async function report() {
       () => {
         reportOpen.value = false;
         reportReason.value = "";
+        void refreshUnreadCounts().catch(() => undefined);
       },
     );
   }

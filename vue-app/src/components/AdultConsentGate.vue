@@ -51,7 +51,6 @@ const contentWarning = computed(
 
 function continueToSite() {
   acceptAdultConsent();
-  window.location.reload();
 }
 
 function trapFocus(event: KeyboardEvent) {

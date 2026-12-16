@@ -1,20 +1,31 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDefaultOptions } from "date-fns";
 
-import { apiFetch, apiSend, lemmyApi, loginWithCookie } from "./api";
+import { ApiError, apiFetch, apiSend, lemmyApi, loginWithCookie } from "./api";
 import { createLocalization, getSiteLanguageName } from "./localization";
 import { renderMarkdown, renderMarkdownWithoutImages } from "./markdown";
 import { getPreference, setPreference } from "./preferences";
 import {
   clearSession,
+  currentUser,
   currentUserStatus,
   effectiveUserPreferences,
   loadCurrentUser,
   login,
   logout,
+  refreshCurrentUser,
+  updateCurrentUserCollections,
+  updateCurrentUserPerson,
   validateSession,
 } from "./session";
-import { setSharedSiteSettings } from "./site";
+import {
+  setSharedSite,
+  setSharedSiteSettings,
+  setSharedSiteView,
+  sharedSiteIdentity,
+  sharedSiteSettings,
+} from "./site";
+import { unreadCounts } from "./unread";
 
 describe("Vue service adapters", () => {
   afterEach(() => {
@@ -154,6 +165,113 @@ describe("Vue service adapters", () => {
     await loadCurrentUser();
     expect(effectiveUserPreferences.value.show_avatars).toBe(true);
     expect(effectiveUserPreferences.value.show_nsfw).toBe(false);
+  });
+
+  it("force refreshes a cached account and clears account state when the session expires", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ success: true }), { status: 200 }),
+        ),
+    );
+    await validateSession();
+    const getMyUser = vi
+      .spyOn(lemmyApi, "getMyUser")
+      .mockResolvedValueOnce({
+        state: "success",
+        data: {
+          local_user_view: {
+            person: { id: 1, name: "alice" },
+            local_user: { show_avatars: true },
+          },
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        state: "success",
+        data: {
+          local_user_view: {
+            person: { id: 2, name: "bob" },
+            local_user: { show_avatars: false },
+          },
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        state: "failed",
+        err: new ApiError("not_logged_in", 401),
+      } as never);
+
+    await loadCurrentUser();
+    expect(currentUser.value?.local_user_view.person.id).toBe(1);
+    await refreshCurrentUser();
+    expect(currentUser.value?.local_user_view.person.id).toBe(2);
+    expect(effectiveUserPreferences.value.show_avatars).toBe(false);
+    expect(getMyUser).toHaveBeenCalledTimes(2);
+
+    unreadCounts.value = {
+      notificationCount: 3,
+      communityInvitationCount: 2,
+      reportCount: 1,
+      registrationApplicationCount: 1,
+      pendingFollowCount: 1,
+    };
+    await expect(refreshCurrentUser()).resolves.toBeUndefined();
+    expect(currentUser.value).toBeUndefined();
+    expect(currentUserStatus.value).toBe("anonymous");
+    expect(unreadCounts.value.notificationCount).toBe(0);
+    expect(getMyUser).toHaveBeenCalledTimes(3);
+  });
+
+  it("updates the shared profile, collections, and site identity without a reload", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ success: true }), { status: 200 }),
+        ),
+    );
+    await validateSession();
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "success",
+      data: {
+        local_user_view: {
+          person: { id: 4, name: "alice", avatar: undefined },
+          local_user: { id: 4 },
+        },
+        discussion_languages: [1],
+        keyword_blocks: ["old"],
+      },
+    } as never);
+    await loadCurrentUser();
+    updateCurrentUserPerson({ avatar: "https://example.test/avatar.png" });
+    updateCurrentUserCollections({
+      discussion_languages: [1, 2],
+      keyword_blocks: ["new"],
+    });
+    expect(currentUser.value?.local_user_view.person.avatar).toBe(
+      "https://example.test/avatar.png",
+    );
+    expect(currentUser.value?.discussion_languages).toEqual([1, 2]);
+    expect(currentUser.value?.keyword_blocks).toEqual(["new"]);
+
+    setSharedSite({
+      site_view: {
+        site: { name: "Before", icon: "https://example.test/old.png" },
+        local_site: { content_warning: "Warning" },
+      },
+    } as never);
+    setSharedSiteView({
+      site: {
+        name: "After",
+        icon: "https://example.test/new.png",
+        content_warning: "",
+      },
+      local_site: {},
+    } as never);
+    expect(sharedSiteIdentity.value?.name).toBe("After");
+    expect(sharedSiteSettings.value?.content_warning).toBe("");
   });
 
   it("uses the cookie-setting login compatibility route without exposing a token", async () => {

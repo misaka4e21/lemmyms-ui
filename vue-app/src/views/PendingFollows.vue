@@ -86,21 +86,26 @@
 
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import type { PagedResponse, PendingFollowerView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
 import CursorPagination from "../components/CursorPagination.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
+import { refreshUnreadCounts } from "../services/unread";
 
-const { route, data, updateQuery, updateCursor } =
+const { route, router, data, updateQuery, updateCursor } =
   useRouteData<PagedResponse<PendingFollowerView>>();
 const { t } = useLocalization();
 const busyKey = ref("");
 const error = ref("");
 const localStates = ref<Record<string, string>>({});
+watch(data, () => {
+  localStates.value = {};
+});
 const viewState = computed(() => value("viewState", "unread"));
 const visibleItems = computed(() =>
   (data.value?.items ?? []).filter(item => {
@@ -133,6 +138,8 @@ async function decide(item: PendingFollowerView, approve: boolean) {
       ...localStates.value,
       [keyFor(item)]: approve ? "accepted" : "denied",
     };
+    void reloadCurrentRoute(router);
+    void refreshUnreadCounts().catch(() => undefined);
   } catch (cause) {
     error.value =
       cause instanceof Error

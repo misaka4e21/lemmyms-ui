@@ -202,7 +202,7 @@ import VarletImage from "../components/VarletImage.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { apiSend, lemmyApi, requestError } from "../services/api";
-import { login } from "../services/session";
+import { login, refreshCurrentUser } from "../services/session";
 
 type SetupData = {
   site: GetSiteResponse;
@@ -310,8 +310,8 @@ async function register() {
       username_or_email: username.value.trim(),
       password: password.value,
     });
+    await refreshCurrentUser();
     await router.replace({ path: "/setup", query: { step: "site" } });
-    window.location.reload();
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -331,7 +331,6 @@ async function createSite() {
     const result = await lemmyApi.createSite(siteForm);
     if (result.state !== "success") throw requestError(result);
     await router.replace("/");
-    window.location.reload();
   } catch (cause) {
     error.value =
       cause instanceof Error

@@ -78,12 +78,13 @@
 
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import type { NotificationView } from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
 import TopbarIconButton from "./layout/TopbarIconButton.vue";
 import { lemmyApi, requestError } from "../services/api";
+import { currentUser } from "../services/session";
 
 defineProps<{ unreadCount: number }>();
 
@@ -93,6 +94,14 @@ const menu = ref<{ close: () => void }>();
 const notifications = ref<NotificationView[]>([]);
 const loading = ref(false);
 const error = ref("");
+
+watch(
+  () => currentUser.value?.local_user_view.person.id,
+  () => {
+    notifications.value = [];
+    error.value = "";
+  },
+);
 
 async function loadPreview() {
   loading.value = true;

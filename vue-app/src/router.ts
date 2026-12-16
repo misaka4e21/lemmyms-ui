@@ -9,6 +9,7 @@ import {
 } from "vue-router";
 import { shallowRef } from "vue";
 import { lemmyApi } from "./services/api";
+import { setSharedSite } from "./services/site";
 import {
   currentUser,
   currentUserStatus,
@@ -445,6 +446,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       if (!to.meta.embed) {
         const site = await lemmyApi.getSite().catch(() => undefined);
         if (site?.state === "success") {
+          setSharedSite(site.data);
           const localSite = site.data.site_view.local_site;
           if (to.name !== "setup" && localSite.site_setup === false)
             return { name: "setup" };
@@ -527,6 +529,41 @@ export function setRouteLoadError(fullPath: string, loadError: string) {
       : { fullPath, params: {}, query: {} }),
     loadError,
   };
+}
+
+/**
+ * Re-runs the current route loader without changing the URL. This keeps the
+ * page's route data aligned after mutations or when the active account changes
+ * in another tab.
+ */
+export async function reloadCurrentRoute(
+  appRouter: Router = router,
+): Promise<boolean> {
+  const route = appRouter.currentRoute.value;
+  const load = route.meta.load;
+  if (!load) return false;
+
+  const operation = ++pendingOperation;
+  navigationPending.value = true;
+  const routeInput = { params: { ...route.params }, query: { ...route.query } };
+  try {
+    const data = await load(route as RouteLocationNormalized);
+    if (
+      operation !== pendingOperation ||
+      appRouter.currentRoute.value.fullPath !== route.fullPath
+    )
+      return false;
+    currentRouteState.value = {
+      ...routeInput,
+      fullPath: route.fullPath,
+      data,
+    };
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (operation === pendingOperation) navigationPending.value = false;
+  }
 }
 
 export const router = createAppRouter();

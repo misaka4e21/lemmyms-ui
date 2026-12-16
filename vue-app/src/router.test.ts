@@ -6,6 +6,7 @@ import {
   currentRouteState,
   loadCursorPage,
   navigationPending,
+  reloadCurrentRoute,
   routeRecords,
 } from "./router";
 import { lemmyApi } from "./services/api";
@@ -147,6 +148,32 @@ describe("Vue route table", () => {
     });
     homeRoute.meta = { ...homeRoute.meta, load: originalLoader };
     router.options.history.destroy();
+  });
+
+  it("reloads the current route data without changing the URL", async () => {
+    const homeRoute = routeRecords.find(route => route.name === "home");
+    if (!homeRoute) throw new Error("Home route is missing");
+    const originalLoader = homeRoute.meta?.load;
+    const loader = vi
+      .fn()
+      .mockResolvedValueOnce({ posts: ["first"] })
+      .mockResolvedValueOnce({ posts: ["refreshed"] });
+    homeRoute.meta = { ...homeRoute.meta, load: loader };
+    const router = createAppRouter(createWebHistory());
+    try {
+      await router.push("/?sort=new");
+      const fullPath = router.currentRoute.value.fullPath;
+      await reloadCurrentRoute(router);
+      expect(router.currentRoute.value.fullPath).toBe(fullPath);
+      expect(loader).toHaveBeenCalledTimes(2);
+      expect(currentRouteState.value).toMatchObject({
+        fullPath,
+        data: { posts: ["refreshed"] },
+      });
+    } finally {
+      homeRoute.meta = { ...homeRoute.meta, load: originalLoader };
+      router.options.history.destroy();
+    }
   });
 
   it("keeps the successful data when repeated post navigation is interrupted", async () => {

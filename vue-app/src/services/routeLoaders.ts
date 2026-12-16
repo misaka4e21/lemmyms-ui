@@ -408,7 +408,7 @@ export async function loadRegistrationApplications(
 export async function loadAdminSettings() {
   const [site, myUser, instances, emojis] = await Promise.all([
     dataOf(lemmyApi.getSite()),
-    loadCurrentUser().catch(() => undefined),
+    loadCurrentUser({ refresh: true }).catch(() => undefined),
     dataOf(lemmyApi.getFederatedInstances({ kind: "all", limit: 20 })).catch(
       () => undefined,
     ),
@@ -421,7 +421,7 @@ export async function loadAdminUser(route: RouteLocationNormalized) {
   const personId = Number(route.params.person_id);
   if (!Number.isFinite(personId)) throw new Error("Invalid account id.");
 
-  const myUser = await loadCurrentUser();
+  const myUser = await loadCurrentUser({ refresh: true });
   if (!myUser?.local_user_view.local_user.admin) {
     return { myUser, user: undefined };
   }

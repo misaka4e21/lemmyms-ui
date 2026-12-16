@@ -143,7 +143,12 @@ import type { MyUserInfo, UserSettingsBackup } from "lemmy-js-client";
 import { useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
 import { apiSend, lemmyApi, requestError } from "../services/api";
-import { clearSession } from "../services/session";
+import { reloadCurrentRoute } from "../router";
+import {
+  clearSession,
+  refreshCurrentUser,
+  updateCurrentUserSettings,
+} from "../services/session";
 
 const props = defineProps<{ user: MyUserInfo }>();
 const { t } = useLocalization();
@@ -185,6 +190,7 @@ async function saveTotp() {
     });
     if (result.state !== "success") throw requestError(result);
     totpEnabled.value = result.data.enabled;
+    updateCurrentUserSettings({ totp_2fa_enabled: result.data.enabled });
     totpUrl.value = "";
     totpCode.value = "";
     notice.value = t("saved", { defaultValue: "Security settings updated." });
@@ -231,9 +237,9 @@ async function importBackup(files: Array<{ file?: File }>) {
     const backup = JSON.parse(await file.text()) as UserSettingsBackup;
     const result = await lemmyApi.importUserSettings(backup);
     if (result.state !== "success") throw requestError(result);
-    notice.value = t("imported", {
-      defaultValue: "Backup imported. Reload to see restored settings.",
-    });
+    await refreshCurrentUser().catch(() => undefined);
+    await reloadCurrentRoute(router);
+    notice.value = t("imported", { defaultValue: "Backup imported." });
   } catch (cause) {
     error.value =
       cause instanceof Error

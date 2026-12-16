@@ -25,6 +25,9 @@ describe("notifications", () => {
     const markRead = vi
       .spyOn(lemmyApi, "markNotificationAsRead")
       .mockResolvedValue(success({ success: true }));
+    const unread = vi
+      .spyOn(lemmyApi, "getUnreadCounts")
+      .mockResolvedValue(success({ notification_count: 0 }));
     const item = {
       notification: {
         id: 31,
@@ -101,6 +104,7 @@ describe("notifications", () => {
     await vi.waitFor(() =>
       expect(router.currentRoute.value.query.refresh).toBeDefined(),
     );
+    await vi.waitFor(() => expect(unread).toHaveBeenCalled());
 
     app.unmount();
     router.options.history.destroy();

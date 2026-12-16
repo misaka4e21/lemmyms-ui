@@ -466,6 +466,7 @@ import VarletImage from "../components/VarletImage.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { pictrsThumbnail } from "../services/markdown";
 import { confirmWithVarlet } from "../services/confirmation";
@@ -631,6 +632,7 @@ async function toggleBlock() {
     });
     if (result.state !== "success") throw requestError(result);
     blocked.value = Boolean(result.data.person_view.person_actions?.blocked_at);
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -656,6 +658,7 @@ async function savePersonNote() {
     adminNotice.value = t("user_note_saved", {
       defaultValue: "User note saved.",
     });
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : "Unable to save user note.";
@@ -678,6 +681,7 @@ async function toggleAdministrator() {
     adminNotice.value = t("admin_membership_updated", {
       defaultValue: "Administrator membership updated.",
     });
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -721,6 +725,7 @@ async function updateBan() {
     banReason.value = "";
     banDays.value = "";
     removeBanContent.value = false;
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error

@@ -14,6 +14,11 @@ import type { ImageUploadFile } from "../image-upload";
 import { useLocalization } from "../../composables/useLocalization";
 import { lemmyApi, requestError } from "../../services/api";
 import { uploadImage } from "../../services/media";
+import {
+  setSharedSiteView,
+  updateSharedSiteIdentity,
+  updateSharedSiteSettings,
+} from "../../services/site";
 import type { AdminData, AdminSiteForm } from "./types";
 
 export const postSorts = [
@@ -288,6 +293,7 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     try {
       const result = await lemmyApi.editSite(payload);
       if (result.state !== "success") throw requestError(result);
+      if (result.data?.site_view) setSharedSiteView(result.data.site_view);
       state.notice = t("saved", { defaultValue: "Settings saved." });
     } catch (cause) {
       state.error =
@@ -341,6 +347,21 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
           .filter(Boolean),
       });
       if (result.state !== "success") throw requestError(result);
+      if (result.data?.site_view) {
+        setSharedSiteView(result.data.site_view);
+      } else {
+        updateSharedSiteSettings({
+          community_creation_admin_only:
+            state.form.community_creation_admin_only,
+          default_post_listing_type: state.form.default_post_listing_type,
+          default_post_listing_mode: state.form.default_post_listing_mode,
+          content_warning: state.form.content_warning || null,
+        });
+        updateSharedSiteIdentity({
+          name: state.form.name,
+          icon: state.siteIconUrl ?? null,
+        });
+      }
       state.notice = t("saved", { defaultValue: "Settings saved." });
     } catch (cause) {
       state.error =

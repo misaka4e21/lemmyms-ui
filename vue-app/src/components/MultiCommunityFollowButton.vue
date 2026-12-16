@@ -14,13 +14,16 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import type { MultiCommunityView } from "lemmy-js-client";
+import { useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
+import { reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { currentUser } from "../services/session";
 import RemoteFollowDialog from "./RemoteFollowDialog.vue";
 
 const props = defineProps<{ multiCommunity: MultiCommunityView }>();
 const { t } = useLocalization();
+const router = useRouter();
 const state = ref(props.multiCommunity.follow_state);
 const busy = ref(false);
 const error = ref("");
@@ -54,6 +57,7 @@ async function toggle() {
     });
     if (response.state !== "success") throw requestError(response);
     state.value = response.data.multi_community_view.follow_state;
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error

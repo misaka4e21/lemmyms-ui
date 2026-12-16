@@ -25,10 +25,12 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { useRouter } from "vue-router";
 import LocalizedButton from "./LocalizedButton.vue";
 import LocalizedTextField from "./LocalizedTextField.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
+import { reloadCurrentRoute } from "../router";
 import {
   inviteCommunityMember,
   resolvePersonByUsername,
@@ -36,6 +38,7 @@ import {
 
 const props = defineProps<{ communityId: number }>();
 const { t } = useLocalization();
+const router = useRouter();
 const username = ref("");
 const direct = ref(false);
 const busy = ref(false);
@@ -59,6 +62,7 @@ async function submit() {
     );
     username.value = "";
     direct.value = false;
+    await reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : t("community_invitation_failed");

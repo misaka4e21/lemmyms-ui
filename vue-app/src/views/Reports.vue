@@ -159,7 +159,7 @@
 
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import type { ReportCombinedView } from "lemmy-js-client";
 import type { MyUserInfo } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
@@ -169,7 +169,9 @@ import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
+import { refreshUnreadCounts } from "../services/unread";
 
 type ReportPage = {
   items: ReportCombinedView[];
@@ -190,6 +192,12 @@ const reasons = reactive<Record<string, string>>({});
 const banDays = reactive<Record<string, string>>({});
 const reports = computed(() => data.value?.items ?? []);
 const myUser = computed(() => data.value?.myUser);
+watch(data, () => {
+  resolutionOverrides.clear();
+  removalOverrides.clear();
+  communityBanOverrides.clear();
+  siteBanOverrides.clear();
+});
 const reportTypes = [
   ["all", "all"],
   ["posts", "posts"],
@@ -398,6 +406,8 @@ async function toggleResolution(item: ReportCombinedView) {
     }
     if (result.state !== "success") throw requestError(result);
     resolutionOverrides.set(key, resolved);
+    void reloadCurrentRoute(router);
+    void refreshUnreadCounts().catch(() => undefined);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -430,6 +440,7 @@ async function toggleRemoval(
           });
     if (result.state !== "success") throw requestError(result);
     removalOverrides.set(key, removed);
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -458,6 +469,7 @@ async function toggleCommunityRemoval(
     });
     if (result.state !== "success") throw requestError(result);
     removalOverrides.set(key, removed);
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -496,6 +508,7 @@ async function toggleCommunityBan(
     });
     if (result.state !== "success") throw requestError(result);
     communityBanOverrides.set(key, ban);
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error
@@ -530,6 +543,7 @@ async function toggleSiteBan(item: ReportCombinedView) {
     });
     if (result.state !== "success") throw requestError(result);
     siteBanOverrides.set(key, ban);
+    void reloadCurrentRoute(router);
   } catch (cause) {
     error.value =
       cause instanceof Error

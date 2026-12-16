@@ -351,6 +351,7 @@ import VarletImage from "../components/VarletImage.vue";
 import { useRouter } from "vue-router";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { reloadCurrentRoute } from "../router";
 import { apiSend, lemmyApi, requestError } from "../services/api";
 import { supportedLanguages } from "../services/localization";
 import { setPreference } from "../services/preferences";
@@ -358,6 +359,8 @@ import { durationSeconds } from "../services/timeRange";
 import {
   clearSession,
   setInfiniteScrollEnabled,
+  updateCurrentUserCollections,
+  updateCurrentUserPerson,
   updateCurrentUserSettings,
 } from "../services/session";
 import { applyTheme, legacyThemeNames } from "../services/theme";
@@ -568,13 +571,35 @@ async function save() {
       .filter(Boolean);
     const result = await lemmyApi.saveUserSettings(form);
     if (result.state !== "success") throw requestError(result);
-    updateCurrentUserSettings(form);
+    const {
+      display_name,
+      bio,
+      matrix_user_id,
+      bot_account,
+      discussion_languages,
+      blocking_keywords,
+      ...localSettings
+    } = form;
+    updateCurrentUserSettings(localSettings);
+    updateCurrentUserPerson({
+      display_name: display_name ?? undefined,
+      bio: bio ?? undefined,
+      matrix_user_id: matrix_user_id ?? undefined,
+      bot_account: Boolean(bot_account),
+    });
+    updateCurrentUserCollections({
+      ...(discussion_languages
+        ? { discussion_languages: [...discussion_languages] }
+        : {}),
+      ...(blocking_keywords ? { keyword_blocks: [...blocking_keywords] } : {}),
+    });
     setInfiniteScrollEnabled(Boolean(form.infinite_scroll_enabled));
     if (form.theme) applyTheme(String(form.theme));
     if (form.interface_language) {
       await localization.changeLanguage(form.interface_language);
       setPreference("interfaceLanguage", form.interface_language);
     }
+    void reloadCurrentRoute(router);
     notice.value = t("saved", { defaultValue: "Settings saved." });
   } catch (cause) {
     error.value =
@@ -595,6 +620,7 @@ async function uploadAvatar(files: Array<{ file?: File }>) {
     const result = await lemmyApi.uploadUserAvatar({ image: file });
     if (result.state !== "success") throw requestError(result);
     avatarPreview.value = result.data.image_url;
+    updateCurrentUserPerson({ avatar: result.data.image_url });
     notice.value = t("saved", { defaultValue: "Avatar updated." });
   } catch (cause) {
     error.value =
@@ -613,6 +639,7 @@ async function removeAvatar() {
     const result = await lemmyApi.deleteUserAvatar();
     if (result.state !== "success") throw requestError(result);
     avatarPreview.value = "";
+    updateCurrentUserPerson({ avatar: undefined });
     notice.value = t("saved", { defaultValue: "Avatar removed." });
   } catch (cause) {
     error.value =
@@ -633,6 +660,7 @@ async function uploadBanner(files: Array<{ file?: File }>) {
     const result = await lemmyApi.uploadUserBanner({ image: file });
     if (result.state !== "success") throw requestError(result);
     bannerPreview.value = result.data.image_url;
+    updateCurrentUserPerson({ banner: result.data.image_url });
     notice.value = t("saved", { defaultValue: "Banner updated." });
   } catch (cause) {
     error.value =
@@ -650,6 +678,7 @@ async function removeBanner() {
     const result = await lemmyApi.deleteUserBanner();
     if (result.state !== "success") throw requestError(result);
     bannerPreview.value = "";
+    updateCurrentUserPerson({ banner: undefined });
     notice.value = t("saved", { defaultValue: "Banner removed." });
   } catch (cause) {
     error.value =

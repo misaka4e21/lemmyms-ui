@@ -114,7 +114,9 @@
         <p v-if="securityLoading" role="status">
           {{ t("loading", { defaultValue: "Loading security details…" }) }}
         </p>
-        <p v-else-if="securityLoadError" role="alert">{{ securityLoadError }}</p>
+        <p v-else-if="securityLoadError" role="alert">
+          {{ securityLoadError }}
+        </p>
         <template v-else-if="security">
           <dl class="detail-grid">
             <div>
@@ -214,7 +216,9 @@
                 >
                   <td>{{ formatDateTime(session.published_at) }}</td>
                   <td>{{ session.ip || unavailable }}</td>
-                  <td class="wrap-text">{{ session.user_agent || unavailable }}</td>
+                  <td class="wrap-text">
+                    {{ session.user_agent || unavailable }}
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -301,7 +305,11 @@
               },
             }"
           >
-            {{ t("view_same_ip_in_user_list", { defaultValue: "View in user list" }) }}
+            {{
+              t("view_same_ip_in_user_list", {
+                defaultValue: "View in user list",
+              })
+            }}
           </RouterLink>
           <CursorPagination
             :previous="sameIpPage?.prev_page"
@@ -423,7 +431,11 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import type { AdminSameIpResponse, LocalUserView, MyUserInfo } from "lemmy-js-client";
+import type {
+  AdminSameIpResponse,
+  LocalUserView,
+  MyUserInfo,
+} from "lemmy-js-client";
 import { RouterLink, useRouter } from "vue-router";
 
 import PageHeader from "../components/layout/PageHeader.vue";
@@ -431,6 +443,7 @@ import CursorPagination from "../components/CursorPagination.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { reloadCurrentRoute } from "../router";
 import { objectPath } from "../services/objectPath";
 import { lemmyApi, requestError } from "../services/api";
 import {
@@ -640,7 +653,8 @@ async function disableTotp() {
 }
 
 watch(
-  () => [account.value?.person.id, isAdmin.value, accountResolved.value] as const,
+  () =>
+    [account.value?.person.id, isAdmin.value, accountResolved.value] as const,
   ([personId, admin, resolved]) => {
     if (!personId || !admin || !resolved) return;
     if (personId === loadedPersonId) return;
@@ -674,6 +688,7 @@ async function toggleAdministrator() {
       local_user: { ...user.local_user, admin: added },
     };
     if (isSelf.value) updateCurrentUserSettings({ admin: added });
+    void reloadCurrentRoute(router);
     notice.value = t("admin_membership_updated", {
       defaultValue: "Administrator membership updated.",
     });

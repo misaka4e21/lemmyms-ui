@@ -123,6 +123,7 @@ import { openPostComposer, postComposer } from "./services/postComposer";
 import {
   currentRouteState,
   navigationPending,
+  reloadCurrentRoute,
   setRouteLoadError,
 } from "./router";
 import { lemmyApi } from "./services/api";
@@ -133,12 +134,18 @@ import {
 import {
   currentUser,
   currentUserStatus,
-  loadCurrentUser,
   logout,
+  refreshCurrentUser,
+  updateCurrentUserSettings,
 } from "./services/session";
-import { setSharedSiteSettings, sharedSiteSettings } from "./services/site";
+import {
+  refreshSharedSite,
+  sharedSiteIdentity,
+  sharedSiteSettings,
+} from "./services/site";
 import { adultConsentRequired } from "./services/consent";
 import { applyTheme } from "./services/theme";
+import { setPreference } from "./services/preferences";
 import {
   clearUnreadCounts,
   refreshUnreadCounts,
@@ -157,19 +164,22 @@ const routeLoadError = computed(() =>
 );
 const { t, localization, language } = useLocalization();
 const myUser = currentUser;
+const accountRevision = ref(0);
 const routeViewKey = computed(() => {
   if (
     currentUser.value?.local_user_view.local_user.infinite_scroll_enabled !==
     true
   ) {
-    return route.fullPath;
+    return `${accountRevision.value}:${route.fullPath}`;
   }
   const query = { ...route.query };
   delete query.cursor;
-  return router.resolve({ path: route.path, query, hash: route.hash }).fullPath;
+  return `${accountRevision.value}:${
+    router.resolve({ path: route.path, query, hash: route.hash }).fullPath
+  }`;
 });
 const localSite = sharedSiteSettings;
-const siteIdentity = ref<{ name?: string | null; icon?: string | null }>();
+const siteIdentity = sharedSiteIdentity;
 const brandIconFailed = ref(false);
 const brandName = computed(() => siteIdentity.value?.name?.trim() || "LemmyMS");
 const brandIcon = computed(() => {
@@ -191,6 +201,12 @@ watch(
       : "image/png";
   },
   { immediate: true },
+);
+watch(
+  () => siteIdentity.value?.icon,
+  () => {
+    brandIconFailed.value = false;
+  },
 );
 const routeTitle = computed(() => {
   const state = currentRouteState.value;
@@ -510,29 +526,15 @@ function openComposer() {
 
 async function loadShellData() {
   try {
-    const site = await lemmyApi.getSite();
-    if (site.state === "success") {
-      setSharedSiteSettings({
-        ...site.data.site_view.local_site,
-        content_warning: site.data.site_view.site.content_warning,
-      });
-      siteIdentity.value = site.data.site_view.site;
-      brandIconFailed.value = false;
-    }
+    await refreshSharedSite();
+    brandIconFailed.value = false;
   } catch {
     /* Navigation remains available when the API is offline. */
   }
   try {
-    const user = await loadCurrentUser();
+    const user = await refreshCurrentUser();
     if (user) {
-      const localUser = user.local_user_view.local_user;
-      const savedLanguage = localUser.interface_language;
-      if (savedLanguage && savedLanguage !== language.value) {
-        await changeLocalizationLanguage(localization, savedLanguage);
-      }
-      const savedTheme =
-        localUser.theme === "browser" ? "system" : localUser.theme;
-      if (savedTheme) applyTheme(savedTheme);
+      await applyCurrentUserPreferences();
       await refreshUnreadCounts().catch(() => undefined);
       startUnreadPolling();
     } else clearUnreadCounts();
@@ -541,19 +543,105 @@ async function loadShellData() {
   }
 }
 
+async function applyCurrentUserPreferences() {
+  const localUser = myUser.value?.local_user_view.local_user;
+  if (!localUser) return;
+  const savedLanguage = localUser.interface_language;
+  if (savedLanguage && savedLanguage !== language.value) {
+    await changeLocalizationLanguage(localization, savedLanguage);
+  }
+  const savedTheme = localUser.theme === "browser" ? "system" : localUser.theme;
+  if (savedTheme) applyTheme(savedTheme);
+}
+
 async function changeLanguage(value: string | number | Array<string | number>) {
   if (typeof value !== "string") return;
   await changeLocalizationLanguage(localization, value);
-  if (myUser.value)
-    await lemmyApi.saveUserSettings({ interface_language: value });
+  if (!myUser.value) return;
+  const result = await lemmyApi.saveUserSettings({ interface_language: value });
+  if (result.state === "success") {
+    updateCurrentUserSettings({ interface_language: value });
+    setPreference("interfaceLanguage", value);
+  }
 }
 
 async function signOut() {
+  const wasHome = router.currentRoute.value.fullPath === "/";
   await logout();
   postComposer.value = undefined;
   clearMarkdownDrafts();
   clearUnreadCounts();
   await router.push("/");
+  if (wasHome) await reloadCurrentRoute(router);
+}
+
+let shellRevalidation: Promise<void> | undefined;
+let lastRevalidation = 0;
+
+async function revalidateShell(options: { reloadRoute?: boolean } = {}) {
+  if (shellRevalidation) return shellRevalidation;
+  const task = (async () => {
+    const previousUserId = myUser.value?.local_user_view.person.id;
+    const wasAuthenticated = Boolean(myUser.value);
+    await Promise.allSettled([refreshSharedSite(), refreshCurrentUser()]);
+    const user = myUser.value;
+    const nextUserId = user?.local_user_view.person.id;
+    const authChanged = wasAuthenticated !== Boolean(user);
+    const accountChanged = previousUserId !== nextUserId;
+
+    if (user) {
+      await applyCurrentUserPreferences().catch(() => undefined);
+      await refreshUnreadCounts().catch(() => undefined);
+      startUnreadPolling();
+    } else {
+      clearUnreadCounts();
+    }
+    if (authChanged || accountChanged) postComposer.value = undefined;
+
+    const current = router.currentRoute.value;
+    if (wasAuthenticated && !user && current.meta.requiresAuth) {
+      await router.replace({
+        name: "login",
+        query: { prev: current.fullPath },
+      });
+      return;
+    }
+    if (user && current.meta.anonymousOnly) {
+      await router.replace("/");
+      return;
+    }
+    if (options.reloadRoute || authChanged || accountChanged) {
+      await reloadCurrentRoute(router);
+      accountRevision.value += 1;
+    }
+  })();
+  shellRevalidation = task;
+  try {
+    await task;
+  } catch {
+    /* Background revalidation keeps the last usable shell state. */
+  } finally {
+    if (shellRevalidation === task) shellRevalidation = undefined;
+  }
+}
+
+function revalidateOnResume(reloadRoute = false) {
+  const now = Date.now();
+  if (!reloadRoute && now - lastRevalidation < 1_000) return;
+  lastRevalidation = now;
+  void revalidateShell({ reloadRoute });
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === "visible") revalidateOnResume();
+}
+
+function handleWindowFocus() {
+  revalidateOnResume();
+}
+
+function handlePageShow(event: PageTransitionEvent) {
+  if (event.persisted) revalidateOnResume(true);
 }
 
 watch(routeViewKey, async () => {
@@ -570,6 +658,13 @@ watch(
 );
 
 watch(
+  () => myUser.value,
+  user => {
+    if (user) void applyCurrentUserPreferences();
+  },
+);
+
+watch(
   [() => route.fullPath, routeTitle, brandName],
   ([, pageName, siteName]) => {
     document.title = pageName ? pageName + " - " + siteName : siteName;
@@ -579,12 +674,18 @@ watch(
 
 onMounted(() => {
   void loadShellData();
+  window.addEventListener("focus", handleWindowFocus);
+  window.addEventListener("pageshow", handlePageShow);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
   navigationMedia = window.matchMedia("(max-width: 47.999rem)");
   updateNavigationMode();
   navigationMedia.addEventListener("change", updateNavigationMode);
 });
 
 onUnmounted(() => {
+  window.removeEventListener("focus", handleWindowFocus);
+  window.removeEventListener("pageshow", handlePageShow);
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
   navigationMedia?.removeEventListener("change", updateNavigationMode);
   stopUnreadPolling();
 });
