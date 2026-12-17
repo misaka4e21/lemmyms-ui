@@ -324,6 +324,12 @@ main {
   outline-offset: 3px;
 }
 
+/* MD2 filled text fields show focus with the bottom active indicator. The
+   generic focus ring is clipped by the decorator into a stray top line. */
+.app-shell .var-input__input:focus-visible {
+  outline: none;
+}
+
 .app-shell main:focus-visible {
   outline: none;
 }
