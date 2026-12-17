@@ -65,34 +65,62 @@
           t("cancel")
         }}</var-button>
       </form>
-      <var-button
-        type="danger"
-        :aria-label="t('purge_community', { defaultValue: 'Purge community' })"
-        @click="purgeOpen = !purgeOpen"
-      >
-        {{ t("purge_community", { defaultValue: "Purge community" }) }}
-      </var-button>
-      <form v-if="purgeOpen" class="action-form" @submit.prevent="purge">
-        <label
-          >{{ t("reason", { defaultValue: "Reason" }) }}
-          <var-input
-            v-model="purgeReason"
-            :aria-label="
-              t('community_purge_reason', { defaultValue: 'Purge reason' })
-            "
-          />
-        </label>
+      <template v-if="isOwned">
         <var-button
           type="danger"
-          native-type="submit"
-          :disabled="busy || !purgeReason.trim()"
+          :aria-label="
+            t('purge_community', { defaultValue: 'Purge community' })
+          "
+          @click="purgeOpen = !purgeOpen"
         >
-          {{ t("purge", { defaultValue: "Purge" }) }}
+          {{ t("purge_community", { defaultValue: "Purge community" }) }}
         </var-button>
-        <var-button @click="purgeOpen = false">{{
-          t("cancel", { defaultValue: "Cancel" })
-        }}</var-button>
-      </form>
+        <form v-if="purgeOpen" class="action-form" @submit.prevent="purge">
+          <label
+            >{{ t("reason", { defaultValue: "Reason" }) }}
+            <var-input
+              v-model="purgeReason"
+              :aria-label="
+                t('community_purge_reason', { defaultValue: 'Purge reason' })
+              "
+            />
+          </label>
+          <var-button
+            type="danger"
+            native-type="submit"
+            :disabled="busy || !purgeReason.trim()"
+          >
+            {{ t("purge", { defaultValue: "Purge" }) }}
+          </var-button>
+          <var-button @click="purgeOpen = false">{{
+            t("cancel", { defaultValue: "Cancel" })
+          }}</var-button>
+        </form>
+      </template>
+      <template v-if="isNonOwned">
+        <var-button type="danger" @click="banOpen = !banOpen">
+          {{ t("ban_community", { defaultValue: "Ban community" }) }}
+        </var-button>
+        <form v-if="banOpen" class="action-form" @submit.prevent="banCommunity">
+          <label
+            >{{ t("reason", { defaultValue: "Reason" }) }}
+            <var-input
+              v-model="banReason"
+              :aria-label="t('reason', { defaultValue: 'Reason' })"
+            />
+          </label>
+          <var-button
+            type="danger"
+            native-type="submit"
+            :disabled="busy || !banReason.trim()"
+          >
+            {{ t("ban_community", { defaultValue: "Ban community" }) }}
+          </var-button>
+          <var-button native-type="button" @click="banOpen = false">{{
+            t("cancel", { defaultValue: "Cancel" })
+          }}</var-button>
+        </form>
+      </template>
     </template>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
@@ -109,17 +137,37 @@ import { currentUser } from "../services/session";
 import { lemmyApi, requestError } from "../services/api";
 import { confirmWithVarlet } from "../services/confirmation";
 import { refreshUnreadCounts } from "../services/unread";
+import {
+  communityOriginLocalSiteId,
+  setCommunityBan,
+} from "../services/adminCommunities";
 
-const props = defineProps<{ community: CommunityView }>();
+const props = defineProps<{ community: CommunityView; localSiteId?: number }>();
 const emit = defineEmits<{ updated: [community: CommunityView] }>();
 const { t } = useLocalization();
 const router = useRouter();
 const isAdmin = computed(
   () => currentUser.value?.local_user_view.local_user.admin === true,
 );
+const originSiteId = computed(() =>
+  communityOriginLocalSiteId(props.community.community),
+);
+const isOwned = computed(
+  () =>
+    props.localSiteId !== undefined &&
+    originSiteId.value !== undefined &&
+    originSiteId.value === props.localSiteId,
+);
+const isNonOwned = computed(() => {
+  if (props.localSiteId === undefined) return false;
+  if (originSiteId.value !== undefined)
+    return originSiteId.value !== props.localSiteId;
+  return props.community.community.local === false;
+});
 const reportOpen = ref(false);
 const purgeOpen = ref(false);
 const removeOpen = ref(false);
+const banOpen = ref(false);
 const removeReason = ref("");
 const removed = ref(props.community.community.removed);
 const blocked = ref(Boolean(props.community.community_actions?.blocked_at));
@@ -132,6 +180,7 @@ watch(
 );
 const reportReason = ref("");
 const purgeReason = ref("");
+const banReason = ref("");
 const busy = ref(false);
 const error = ref("");
 const notice = ref("");
@@ -205,7 +254,7 @@ async function report() {
 }
 
 async function purge() {
-  if (!isAdmin.value || !purgeReason.value.trim()) return;
+  if (!isAdmin.value || !isOwned.value || !purgeReason.value.trim()) return;
   const confirmed = await confirmWithVarlet(
     t("purge_community_are_you_sure", {
       defaultValue: `Permanently purge ${props.community.community.name} and its content?`,
@@ -228,6 +277,34 @@ async function purge() {
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : "Unable to purge community.";
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function banCommunity() {
+  const reason = banReason.value.trim();
+  if (!isAdmin.value || !isNonOwned.value || !reason) return;
+  busy.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    await setCommunityBan({
+      community_id: props.community.community.id,
+      banned: true,
+      reason,
+    });
+    banOpen.value = false;
+    banReason.value = "";
+    await router.replace({
+      path: "/admin",
+      query: { tab: "communities", view: "banned" },
+    });
+  } catch (cause) {
+    error.value =
+      cause instanceof Error
+        ? cause.message
+        : t("action_failed", { defaultValue: "Unable to ban community." });
   } finally {
     busy.value = false;
   }

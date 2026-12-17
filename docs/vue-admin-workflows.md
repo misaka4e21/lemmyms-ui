@@ -28,6 +28,12 @@ role and reports backend authorization or validation errors inline.
 - **Site users:** search and filter the paginated user list by username, email,
   login IP, registration IP, and a same-IP target account. Then grant or revoke
   administrator membership when authorized.
+- **Communities:** list every community owned by the current site in the Local
+  scope, including directory-hidden, private, removed, deleted, and unfollowed
+  communities, with state labels and links to the community and settings pages.
+  The Banned scope lists communities banned on the current site and provides a
+  reason-backed unban action. Search and cursor pagination use
+  `GET /api/v4/admin/communities` with `view=local` or `view=banned`.
 - **Uploaded media:** browse the paginated site media list and confirm an
   administrator deletion.
 - **Taglines:** page through site taglines and create, edit, or delete entries.
@@ -52,6 +58,13 @@ security log uses `/api/v4/admin/security_logs`. Session revocation and TOTP
 reset use the account security endpoints, and the user list sends the `ip`,
 `registration_ip`, and `same_ip_person_id` filters to `adminListUsers`.
 
+The administrator community list uses
+`GET /api/v4/admin/communities?view=local|banned`, and community review and
+site-local ban actions use `POST /api/v4/admin/communities/ban` with
+`community_id`, `banned`, and a required `reason`. The Banned scope removes an
+entry after a successful unban and keeps it in place when the backend rejects
+the request.
+
 Site user, media, and tagline actions use the typed Lemmy client operations.
 They remain guarded by administrator UI state, and backend authorization
 errors are shown without claiming the mutation succeeded.
@@ -61,7 +74,10 @@ errors are shown without claiming the mutation succeeded.
 `vue-app/src/views/AdminSettings.test.ts` checks administrator and non-admin
 rendering, site and rate-limit saves, the security tab and IP policy payload,
 instance policy removal, emoji editing and deletion, OAuth provider editing and
-deletion, and a rejected site update. `AdminSecurityPanel.test.ts` covers
+deletion, the Communities tab query state, and a rejected site update.
+`AdminCommunitiesPanel.test.ts` covers Local and Banned scopes, state labels and
+links, search and pagination resets, stale responses, list failures, unban
+payloads, unban errors, and loading and empty states. `AdminSecurityPanel.test.ts` covers
 screened IP rule creation, editing, deletion and backend errors, plus security
 log filters and pagination. `AdminUserDetail.test.ts` covers the security
 summary, session revocation, TOTP reset, same-IP accounts, and their failure

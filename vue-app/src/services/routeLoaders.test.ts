@@ -537,6 +537,19 @@ describe("route data loaders", () => {
     });
   });
 
+  it("forwards the community ban action filter to the modlog request", async () => {
+    const getModlog = vi
+      .spyOn(lemmyApi, "getModlog")
+      .mockResolvedValue(success({ items: [] }));
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+    } as never);
+    await loadModlog(route("/modlog?actionType=admin_ban_community"));
+    expect(getModlog).toHaveBeenCalledWith(
+      expect.objectContaining({ type_: "admin_ban_community" }),
+    );
+  });
+
   it("loads community followers only for authorized community managers", async () => {
     vi.spyOn(lemmyApi, "getCommunity").mockResolvedValue(
       success({ community_view: { community: { id: 8 }, can_mod: true } }),

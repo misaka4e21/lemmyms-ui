@@ -47,6 +47,9 @@
         <var-tab name="users">{{
           t("users", { defaultValue: "Users" })
         }}</var-tab>
+        <var-tab name="communities">{{
+          t("communities", { defaultValue: "Communities" })
+        }}</var-tab>
         <var-tab name="media">{{
           t("uploads", { defaultValue: "Media" })
         }}</var-tab>
@@ -79,6 +82,10 @@
           :initial-admins="admins"
           @admins-updated="admins = $event"
         />
+      </div>
+
+      <div v-show="activeTab === 'communities'" class="settings-tab-panel">
+        <AdminCommunitiesPanel />
       </div>
 
       <div v-show="activeTab === 'media'" class="settings-tab-panel">
@@ -120,6 +127,7 @@ import SpacedVarCard from "../components/SpacedVarCard.vue";
 import SiteMediaManagement from "../components/SiteMediaManagement.vue";
 import SiteTaglineManagement from "../components/SiteTaglineManagement.vue";
 import SiteUserManagement from "../components/SiteUserManagement.vue";
+import AdminCommunitiesPanel from "../components/admin/AdminCommunitiesPanel.vue";
 import AdminAuthenticationPanel from "../components/admin/AdminAuthenticationPanel.vue";
 import AdminEmojisPanel from "../components/admin/AdminEmojisPanel.vue";
 import AdminInstancesPanel from "../components/admin/AdminInstancesPanel.vue";
@@ -153,6 +161,7 @@ const isAdmin = computed(() => {
 const adminTabs = new Set([
   "site",
   "users",
+  "communities",
   "media",
   "taglines",
   "rate-limits",

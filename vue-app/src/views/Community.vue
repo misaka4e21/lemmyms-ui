@@ -82,6 +82,7 @@
                       </div>
                       <CommunityActions
                         :community="community"
+                        :local-site-id="data?.site?.site_view.local_site.id"
                         @updated="updatedCommunity = $event"
                       />
                     </section>
@@ -101,7 +102,11 @@
         >
           {{ t("community_locked_message").replace(/<\/?\d+>/g, "") }}
         </p>
-        <p v-if="canView && !data?.myUser" class="community-guest-note" role="status">
+        <p
+          v-if="canView && !data?.myUser"
+          class="community-guest-note"
+          role="status"
+        >
           {{
             t("community_not_logged_in_alert", {
               community: community.community.name,
@@ -513,10 +518,7 @@ const defaultHideMedia = computed(() =>
 const rssUrl = computed(() => {
   const view = community.value;
   if (!view || !canView.value || !isPostFeed.value) return undefined;
-  return communityFeedUrl(
-    view.community,
-    value("sort", defaultSort.value),
-  );
+  return communityFeedUrl(view.community, value("sort", defaultSort.value));
 });
 const communityHost = computed(() => {
   const apId = community.value?.community.ap_id;

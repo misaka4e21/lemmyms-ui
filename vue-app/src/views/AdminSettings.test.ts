@@ -7,6 +7,7 @@ import {
   _InputComponent as Input,
   _IconComponent as Icon,
   _OptionComponent as Option,
+  _SegmentedButtonsComponent as SegmentedButtons,
   _SelectComponent as Select,
   _SpaceComponent as Space,
   _UploaderComponent as Uploader,
@@ -16,6 +17,17 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import AdminSettings from "./AdminSettings.vue";
 import { createLocalization } from "../services/localization";
 import { lemmyApi } from "../services/api";
+import { listAdminCommunities } from "../services/adminCommunities";
+
+vi.mock("../services/adminCommunities", async importOriginal => {
+  const actual =
+    await importOriginal<typeof import("../services/adminCommunities")>();
+  return {
+    ...actual,
+    listAdminCommunities: vi.fn().mockResolvedValue({ items: [] }),
+    setCommunityBan: vi.fn(),
+  };
+});
 
 vi.mock("../services/adminSecurity", async importOriginal => {
   const actual =
@@ -33,6 +45,9 @@ describe("site administration settings", () => {
   afterEach(() => {
     document.body.innerHTML = "";
     vi.restoreAllMocks();
+    vi.mocked(listAdminCommunities)
+      .mockReset()
+      .mockResolvedValue({ items: [] });
   });
 
   it("updates site configuration and rate limits through editSite", async () => {
@@ -254,6 +269,7 @@ describe("site administration settings", () => {
     app.component("var-uploader", Uploader);
     app.component("var-icon", Icon);
     app.component("var-option", Option);
+    app.component("var-segmented-buttons", SegmentedButtons);
     app.component("var-select", Select);
     app.component("var-space", Space);
     app.provide("i18n", localization);
@@ -383,6 +399,7 @@ describe("site administration settings", () => {
   });
 
   it("does not render administrative controls for a non-admin account", async () => {
+    vi.mocked(listAdminCommunities).mockClear();
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -425,6 +442,8 @@ describe("site administration settings", () => {
     );
     expect(host.querySelector("#site-settings")).toBeNull();
     expect(host.querySelector("#oauth-providers")).toBeNull();
+    expect(host.querySelector("#admin-communities")).toBeNull();
+    expect(listAdminCommunities).not.toHaveBeenCalled();
     app.unmount();
     router.options.history.destroy();
   });
@@ -475,6 +494,7 @@ describe("site administration settings", () => {
     app.component("var-icon", Icon);
     app.component("var-input", Input);
     app.component("var-option", Option);
+    app.component("var-segmented-buttons", SegmentedButtons);
     app.component("var-select", Select);
     app.component("var-space", Space);
     app.component("var-uploader", Uploader);
@@ -496,6 +516,98 @@ describe("site administration settings", () => {
         ?.closest(".settings-tab-panel")
         ?.getAttribute("style") ?? "",
     ).not.toContain("display: none");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("opens the communities tab from the query string and requests the banned scope", async () => {
+    vi.mocked(listAdminCommunities).mockResolvedValueOnce({
+      items: [
+        {
+          community: {
+            id: 9,
+            name: "remote",
+            title: "Remote Community",
+            deleted: false,
+            removed: false,
+            access_policy: "public",
+            require_login: false,
+            directory_visible: true,
+          },
+          banned: true,
+        },
+      ],
+    } as never);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/admin",
+          component: AdminSettings,
+          meta: {
+            routeData: {
+              params: {},
+              query: {},
+              data: {
+                site: {
+                  site_view: {
+                    site: {},
+                    local_site: {},
+                    local_site_rate_limit: {},
+                  },
+                  admin_oauth_providers: [],
+                  blocked_urls: [],
+                  admins: [],
+                },
+                myUser: {
+                  local_user_view: {
+                    person: { id: 1 },
+                    local_user: { admin: true },
+                  },
+                },
+                instances: { items: [] },
+                emojis: { custom_emojis: [] },
+              },
+            },
+          },
+        },
+      ],
+    });
+    await router.push("/admin?tab=communities&view=banned");
+    const app = createApp(AdminSettings);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-checkbox", Checkbox);
+    app.component("var-icon", Icon);
+    app.component("var-input", Input);
+    app.component("var-option", Option);
+    app.component("var-segmented-buttons", SegmentedButtons);
+    app.component("var-select", Select);
+    app.component("var-space", Space);
+    app.component("var-uploader", Uploader);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Remote Community"),
+    );
+    expect(listAdminCommunities).toHaveBeenCalledWith({
+      view: "banned",
+      search_term: undefined,
+      page_cursor: undefined,
+      limit: 20,
+    });
+    expect(
+      host
+        .querySelector("#admin-communities")
+        ?.closest(".settings-tab-panel")
+        ?.getAttribute("style") ?? "",
+    ).not.toContain("display: none");
+    expect(host.querySelector('a[href="/c/remote"]')).toBeNull();
 
     app.unmount();
     router.options.history.destroy();
@@ -551,6 +663,7 @@ describe("site administration settings", () => {
     app.component("var-icon", Icon);
     app.component("var-input", Input);
     app.component("var-option", Option);
+    app.component("var-segmented-buttons", SegmentedButtons);
     app.component("var-select", Select);
     app.component("var-space", Space);
     app.component("var-uploader", Uploader);

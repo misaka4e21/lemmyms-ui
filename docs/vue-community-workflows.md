@@ -26,7 +26,13 @@ the backend. Delete actions retain a confirmation prompt.
 
 Community settings include role-gated moderator appointment, removal, leaving
 the team, ownership transfer, and community tag management. Community pages
-provide authenticated community reports and administrator purge confirmation.
+provide authenticated community reports and administrator purge confirmation
+for communities owned by the current site. A site administrator viewing a
+visible community not owned by the current site also sees a reason-backed Ban
+community action. A successful ban opens the administrator Communities tab in
+the Banned scope, where the community can be reviewed and unbanned. Owned
+communities hide the ban action and keep the purge action. The moderation log
+offers an `admin_ban_community` action filter and localized ban label.
 Profile and discussion views expose the authorized user, post, and comment
 purge actions, moderator post editing, user notes, and administrator membership
 controls. Community and post pages include their notification controls.
@@ -44,7 +50,7 @@ operation comparison and the limits of live backend verification.
 Run the focused content checks with:
 
 ```sh
-pnpm exec vitest run --config vitest.config.ts vue-app/src/views/PostDiscussion.test.ts vue-app/src/views/PostForm.test.ts vue-app/src/services/media.test.ts
+pnpm exec vitest run --config vitest.config.ts vue-app/src/views/PostDiscussion.test.ts vue-app/src/views/PostForm.test.ts vue-app/src/services/media.test.ts vue-app/src/components/CommunityActions.test.ts vue-app/src/views/Community.test.ts vue-app/src/views/Modlog.test.ts
 pnpm exec vue-tsc --noEmit -p vue-app/tsconfig.json
 ```
 

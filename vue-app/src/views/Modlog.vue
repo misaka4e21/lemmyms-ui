@@ -140,6 +140,8 @@ import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 
+type AdminModlogKindFilter = ModlogKindFilter | "admin_ban_community";
+
 type ModlogPage = {
   items: ModlogView[];
   prev_page?: string;
@@ -149,7 +151,7 @@ const { route, data, updateQuery, updateCursor } = useRouteData<ModlogPage>();
 const { t, formatDateTime } = useLocalization();
 const error = ref("");
 const items = computed(() => data.value?.items ?? []);
-const filters: ModlogKindFilter[] = [
+const filters: AdminModlogKindFilter[] = [
   "all",
   "admin_add",
   "admin_ban",
@@ -167,6 +169,7 @@ const filters: ModlogKindFilter[] = [
   "mod_lock_post",
   "mod_remove_comment",
   "admin_remove_community",
+  "admin_ban_community",
   "mod_remove_post",
   "mod_transfer_community",
   "mod_lock_comment",

@@ -46,7 +46,7 @@ Alternative considered: load list data in `loadAdminSettings` alongside site dat
 
 ### Determine community ownership from `origin_local_site_id`
 
-`Community.vue` already loads `site` in its route data. Pass `site.site_view.local_site.id` as a `localSiteId` prop to `CommunityActions.vue`. The action component compares it with the community's `origin_local_site_id` when deciding ownership. If the site id or origin field is unavailable, hide ownership-dependent admin actions. `community.local` cannot distinguish a community from another site on the same installation, so it is not used for this decision.
+`Community.vue` already loads `site` in its route data. Pass `site.site_view.local_site.id` as a `localSiteId` prop to `CommunityActions.vue`. The action component compares it with the community's `origin_local_site_id` when deciding ownership. The backend omits `origin_local_site_id` for external remote communities, so an absent origin with `local=false` is treated as non-owned. An absent origin with `local` true or missing data, or a missing site id, hides ownership-dependent administrator actions.
 
 Report, block, and notification controls stay available to signed-in users. Administrators keep Remove/Restore for all visible communities because local removal applies to both owned and non-owned communities. Ban community appears only to administrators on non-owned communities. Purge is gated on administrator status and ownership because the backend rejects purges for communities not owned by the current site. The Ban button opens an inline reason form matching the Remove form, and an empty reason disables submission.
 

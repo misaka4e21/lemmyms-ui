@@ -10,6 +10,7 @@ import type { CommunityView } from "lemmy-js-client";
 import CommunityActions from "./CommunityActions.vue";
 import { createLocalization } from "../services/localization";
 import { lemmyApi } from "../services/api";
+import { setCommunityBan } from "../services/adminCommunities";
 
 const { dialog, session } = vi.hoisted(() => ({
   dialog: vi.fn().mockResolvedValue("confirm"),
@@ -27,9 +28,19 @@ vi.mock("../services/session", () => ({
   },
   clearSession: vi.fn(),
 }));
+vi.mock("../services/adminCommunities", async importOriginal => {
+  const actual =
+    await importOriginal<typeof import("../services/adminCommunities")>();
+  return { ...actual, setCommunityBan: vi.fn() };
+});
 
 const community = {
-  community: { id: 8, name: "test-community" },
+  community: {
+    id: 8,
+    name: "test-community",
+    origin_local_site_id: 1,
+    local: true,
+  },
 } as unknown as CommunityView;
 const success = <T>(data: T) => ({ state: "success", data }) as never;
 
@@ -38,22 +49,30 @@ describe("community report and purge actions", () => {
     document.body.innerHTML = "";
     dialog.mockReset().mockResolvedValue("confirm");
     vi.restoreAllMocks();
+    vi.mocked(setCommunityBan).mockReset();
     session.user = null;
   });
 
-  async function mount() {
+  async function mount(
+    options: { community?: CommunityView; localSiteId?: number | null } = {},
+  ) {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
         { path: "/", component: { template: "<div />" } },
         { path: "/c/:name", component: { template: "<div />" } },
+        { path: "/admin", component: { template: "<div />" } },
       ],
     });
     await router.push("/c/test-community");
     await router.isReady();
     const host = document.createElement("div");
     document.body.append(host);
-    const app = createApp(CommunityActions, { community });
+    const app = createApp(CommunityActions, {
+      community: options.community ?? community,
+      localSiteId:
+        options.localSiteId === null ? undefined : (options.localSiteId ?? 1),
+    });
     app.component("var-button", Button);
     app.component("var-input", Input);
     app.provide("i18n", await createLocalization("en"));
@@ -81,6 +100,7 @@ describe("community report and purge actions", () => {
       } as never);
     const { app, host, router } = await mount();
     expect(host.textContent).not.toContain("Purge community");
+    expect(host.textContent).not.toContain("Ban community");
     host
       .querySelector<HTMLButtonElement>('button[aria-label="Report community"]')
       ?.click();
@@ -174,6 +194,7 @@ describe("community report and purge actions", () => {
       .spyOn(lemmyApi, "purgeCommunity")
       .mockResolvedValue(success({ success: true }));
     const { app, host, router } = await mount();
+    expect(host.textContent).not.toContain("Ban community");
     host
       .querySelector<HTMLButtonElement>('button[aria-label="Purge community"]')
       ?.click();
@@ -199,6 +220,181 @@ describe("community report and purge actions", () => {
     );
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/"));
     expect(dialog).toHaveBeenCalledOnce();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("shows Ban community only for non-owned communities and restricts Purge to owned communities", async () => {
+    loginAs(true);
+    const cases = [
+      {
+        name: "owned",
+        community,
+        localSiteId: 1,
+        ban: false,
+        purge: true,
+      },
+      {
+        name: "other-site",
+        community: {
+          ...community,
+          community: {
+            ...community.community,
+            origin_local_site_id: 2,
+          },
+        } as unknown as CommunityView,
+        localSiteId: 1,
+        ban: true,
+        purge: false,
+      },
+      {
+        name: "remote",
+        community: {
+          ...community,
+          community: {
+            ...community.community,
+            origin_local_site_id: undefined,
+            local: false,
+          },
+        } as unknown as CommunityView,
+        localSiteId: 1,
+        ban: true,
+        purge: false,
+      },
+      {
+        name: "missing-origin",
+        community: {
+          ...community,
+          community: {
+            ...community.community,
+            origin_local_site_id: undefined,
+            local: true,
+          },
+        } as unknown as CommunityView,
+        localSiteId: 1,
+        ban: false,
+        purge: false,
+      },
+      {
+        name: "missing-site",
+        community,
+        localSiteId: null,
+        ban: false,
+        purge: false,
+      },
+    ];
+    for (const testCase of cases) {
+      const { app, host, router } = await mount({
+        community: testCase.community,
+        localSiteId: testCase.localSiteId,
+      });
+      const buttonTexts = Array.from(host.querySelectorAll("button")).map(
+        button => button.textContent?.trim(),
+      );
+      expect(
+        buttonTexts.includes("Ban community"),
+        `${testCase.name} Ban community`,
+      ).toBe(testCase.ban);
+      expect(
+        buttonTexts.includes("Purge community"),
+        `${testCase.name} Purge community`,
+      ).toBe(testCase.purge);
+      app.unmount();
+      host.remove();
+      router.options.history.destroy();
+    }
+  });
+
+  it("submits a reasoned site-local ban and opens the banned admin view", async () => {
+    loginAs(true);
+    vi.mocked(setCommunityBan).mockResolvedValue({
+      community: { id: 8, name: "test-community" },
+      banned: true,
+    } as never);
+    const remoteCommunity = {
+      ...community,
+      community: {
+        ...community.community,
+        origin_local_site_id: undefined,
+        local: false,
+      },
+    } as unknown as CommunityView;
+    const { app, host, router } = await mount({ community: remoteCommunity });
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Ban community")
+      ?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('input[aria-label="Reason"]')).not.toBeNull(),
+    );
+    const input = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Reason"]',
+    )!;
+    input
+      .closest("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    expect(setCommunityBan).not.toHaveBeenCalled();
+
+    input.value = "  spam  ";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input
+      .closest("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(setCommunityBan).toHaveBeenCalledWith({
+        community_id: 8,
+        banned: true,
+        reason: "spam",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.path).toBe("/admin"),
+    );
+    expect(router.currentRoute.value.query).toMatchObject({
+      tab: "communities",
+      view: "banned",
+    });
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps the community view open and shows the backend error when a ban fails", async () => {
+    loginAs(true);
+    vi.mocked(setCommunityBan).mockRejectedValue(new Error("Ban rejected"));
+    const remoteCommunity = {
+      ...community,
+      community: {
+        ...community.community,
+        origin_local_site_id: 2,
+      },
+    } as unknown as CommunityView;
+    const { app, host, router } = await mount({
+      community: remoteCommunity,
+      localSiteId: 1,
+    });
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Ban community")
+      ?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('input[aria-label="Reason"]')).not.toBeNull(),
+    );
+    const input = host.querySelector<HTMLInputElement>(
+      'input[aria-label="Reason"]',
+    )!;
+    input.value = "spam";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input
+      .closest("form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Ban rejected",
+      ),
+    );
+    expect(router.currentRoute.value.path).toBe("/c/test-community");
+
     app.unmount();
     router.options.history.destroy();
   });

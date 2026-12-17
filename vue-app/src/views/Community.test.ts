@@ -5,10 +5,24 @@ import Community from "./Community.vue";
 import { createLocalization } from "../services/localization";
 import { currentRouteState } from "../router";
 
+const { session } = vi.hoisted(() => ({ session: { user: null as unknown } }));
+vi.mock("../services/session", async importOriginal => {
+  const actual = await importOriginal<typeof import("../services/session")>();
+  return {
+    ...actual,
+    currentUser: {
+      get value() {
+        return session.user;
+      },
+    },
+  };
+});
+
 describe("community feed", () => {
   afterEach(() => {
     currentRouteState.value = undefined;
     document.body.innerHTML = "";
+    session.user = null;
   });
 
   it("offers the community's tags as a post filter", async () => {
@@ -248,6 +262,84 @@ describe("community feed", () => {
     );
     expect(host.textContent).toContain("This community is private");
     expect(host.textContent).toContain("sidebar of private communities");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("passes the current site id to community actions for non-owned ban checks", async () => {
+    session.user = {
+      local_user_view: {
+        person: { id: 1, name: "admin" },
+        local_user: { id: 1, admin: true },
+      },
+    } as never;
+    const data = {
+      community: {
+        community_view: {
+          can_mod: true,
+          community: {
+            id: 1,
+            name: "remote",
+            title: "Remote",
+            local: false,
+            visibility: "public",
+            posting_restricted_to_mods: false,
+          },
+          community_actions: {},
+          tags: [],
+        },
+        moderators: [],
+      },
+      site: {
+        site_view: {
+          local_site: { id: 1 },
+          site: { name: "Example" },
+        },
+      },
+      myUser: {
+        local_user_view: {
+          person: { id: 1, name: "admin" },
+          banned: false,
+          local_user: { admin: true },
+        },
+      },
+      posts: { items: [] },
+    };
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        {
+          path: "/c/:name",
+          component: Community,
+          meta: { routeData: { data } },
+        },
+      ],
+    });
+    await router.push("/c/remote");
+    await router.isReady();
+    const app = createApp(Community);
+    app.provide("i18n", await createLocalization("en"));
+    app.use(router);
+    const host = document.createElement("div");
+    document.body.append(host);
+    app.mount(host);
+
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "More")
+      ?.click();
+    await vi.waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll("button")).some(
+          button => button.textContent?.trim() === "Ban community",
+        ),
+      ).toBe(true),
+    );
+    expect(
+      Array.from(document.querySelectorAll("button")).some(
+        button => button.textContent?.trim() === "Purge community",
+      ),
+    ).toBe(false);
 
     app.unmount();
     router.options.history.destroy();
