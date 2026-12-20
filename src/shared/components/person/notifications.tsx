@@ -396,7 +396,6 @@ export class Notifications extends Component<
               showCrossPosts="show_separately"
               enableNsfw={enableNsfw(this.isoData.siteRes)}
               showAdultConsentModal={this.isoData.showAdultConsentModal}
-              communityTags={[]}
               allLanguages={[]}
               siteLanguages={[]}
               hideImage
@@ -406,13 +405,10 @@ export class Notifications extends Component<
               postListingMode="small_card"
               crossPosts={[]}
               showBody={"preview"}
-              editLoading={false}
               mutePersonName={false}
               muteCommunityName
               hideAvatar={false}
               viewOnly
-              onPostEdit={() => {}}
-              onPostModEdit={() => {}}
               onPostVote={() => {}}
               onPostReport={() => {}}
               onBlockPerson={() => {}}
@@ -789,7 +785,7 @@ async function handleEditComment(i: Notifications, form: EditComment) {
 async function handleDeleteComment(i: Notifications, form: DeleteComment) {
   const res = await HttpService.client.deleteComment(form);
   if (res.state === "success") {
-    toast(I18NextService.i18n.t("deleted"));
+    toast(I18NextService.i18n.t("comment_deleted"));
     i.findAndUpdateComment(res);
   }
 }
