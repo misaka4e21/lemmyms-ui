@@ -79,7 +79,7 @@ Updating the generated client would add a submodule commit and release coordinat
 
 ### Keep section navigation and pagination in the URL
 
-The panel exposes six sections: Sites, Administrators, Settings, Instance denylist, Media cleanup, and Audit log. The selected section is stored as `tab` in the page query. An unknown or missing `tab` opens Sites. Changing tabs uses `router.replace`, while a route watcher updates the active section on browser history navigation.
+The panel exposes six sections: Sites, Administrators, Settings, Instance denylist, Media cleanup, and Audit log. The selected section is stored as `tab` in the page query. An unknown or missing `tab` opens Sites. Changing tabs uses `router.push`, while a route watcher updates the active section on browser history navigation.
 
 Only the active section is mounted with `v-if`, so opening the panel does not fire all six list requests. Mounting a section loads its first page. Changing sections resets cursor state, matching the requirement that returning to a paginated list starts at the first page. Cursor pages use the existing `CursorPagination` component with backend `prev_page` and `next_page` values.
 

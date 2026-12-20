@@ -3,6 +3,7 @@ import { createApp, nextTick } from "vue";
 import {
   _ButtonComponent as Button,
   _CardComponent as Card,
+  _DialogComponent as Dialog,
   _InputComponent as Input,
   _SelectComponent as Select,
   _OptionComponent as Option,
@@ -18,6 +19,9 @@ import {
   _CellComponent as Cell,
   _AvatarComponent as Avatar,
   _SegmentedButtonsComponent as SegmentedButtons,
+  _SpaceComponent as Space,
+  _TabComponent as Tab,
+  _TabsComponent as Tabs,
   _PopupComponent as Popup,
   _PaperComponent as Paper,
   _TooltipComponent as Tooltip,
@@ -27,6 +31,10 @@ import App from "./App.vue";
 import { createLocalization } from "./services/localization";
 import { createAppRouter } from "./router";
 import { ApiError, lemmyApi } from "./services/api";
+import {
+  clearInstallationSession,
+  INSTALLATION_ADMIN_TOKEN_KEY,
+} from "./services/installationAdminSession";
 import { clearSession } from "./services/session";
 import { clearUnreadCounts } from "./services/unread";
 
@@ -37,6 +45,168 @@ describe("responsive navigation shell", () => {
     vi.restoreAllMocks();
     clearSession();
     clearUnreadCounts();
+    clearInstallationSession();
+    window.sessionStorage.clear();
+  });
+
+  it("renders deployment sign-in without the site shell or site requests", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const getSite = vi.spyOn(lemmyApi, "getSite");
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
+    const getUnreadCounts = vi.spyOn(lemmyApi, "getUnreadCounts");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    clearInstallationSession();
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    await router.push("/installation/login");
+    await router.isReady();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-input", Input);
+    app.component("var-tabs", Tabs);
+    app.component("var-tab", Tab);
+    app.component("var-dialog", Dialog);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+
+    await vi.waitFor(() =>
+      expect(host.querySelector(".installation-login-page")).not.toBeNull(),
+    );
+    expect(host.querySelector(".app-shell")).toBeNull();
+    expect(host.querySelector(".app-navigation")).toBeNull();
+    expect(host.querySelector(".post-composer")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getSite).not.toHaveBeenCalled();
+    expect(getMyUser).not.toHaveBeenCalled();
+    expect(getUnreadCounts).not.toHaveBeenCalled();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("waits for the initial route before loading site shell data", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const getSite = vi.spyOn(lemmyApi, "getSite");
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
+    const getUnreadCounts = vi.spyOn(lemmyApi, "getUnreadCounts");
+    vi.stubGlobal("fetch", vi.fn());
+    clearInstallationSession();
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-input", Input);
+    app.component("var-tabs", Tabs);
+    app.component("var-tab", Tab);
+    app.component("var-dialog", Dialog);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+
+    await router.push("/installation/login");
+    await vi.waitFor(() =>
+      expect(host.querySelector(".installation-login-page")).not.toBeNull(),
+    );
+    expect(getSite).not.toHaveBeenCalled();
+    expect(getMyUser).not.toHaveBeenCalled();
+    expect(getUnreadCounts).not.toHaveBeenCalled();
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("renders deployment administration without the social shell or site requests", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const admin = {
+      id: 1,
+      username: "operator",
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: null,
+    };
+    const fetchMock = vi.fn().mockImplementation(async (input: string) => {
+      if (input === "/api/v4/installation/me")
+        return new Response(JSON.stringify(admin), { status: 200 });
+      if (
+        input === "/api/v4/installation/sites" ||
+        input === "/api/v4/installation/removed-sites"
+      )
+        return new Response("[]", { status: 200 });
+      throw new Error(`Unexpected request: ${input}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const getSite = vi.spyOn(lemmyApi, "getSite");
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
+    const getUnreadCounts = vi.spyOn(lemmyApi, "getUnreadCounts");
+    clearInstallationSession();
+    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "valid-jwt");
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    await router.push("/installation");
+    await router.isReady();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-input", Input);
+    app.component("var-tabs", Tabs);
+    app.component("var-tab", Tab);
+    app.component("var-dialog", Dialog);
+    app.component("var-checkbox", Checkbox);
+    app.component("var-icon", Icon);
+    app.component("var-list", List);
+    app.component("var-loading", Loading);
+    app.component("var-space", Space);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+
+    await vi.waitFor(() =>
+      expect(host.querySelector(".installation-admin-page")).not.toBeNull(),
+    );
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("No local sites."),
+    );
+    expect(host.querySelector(".app-shell")).toBeNull();
+    expect(host.querySelector(".app-navigation")).toBeNull();
+    expect(host.querySelector(".post-composer")).toBeNull();
+    const requestedUrls = fetchMock.mock.calls.map(call => String(call[0]));
+    expect(requestedUrls).not.toContain("/api/v4/site");
+    expect(requestedUrls.some(url => url.startsWith("/api/v4/account"))).toBe(
+      false,
+    );
+    expect(getSite).not.toHaveBeenCalled();
+    expect(getMyUser).not.toHaveBeenCalled();
+    expect(getUnreadCounts).not.toHaveBeenCalled();
+    app.unmount();
+    router.options.history.destroy();
   });
 
   it("shows the authenticated profile and unread count from the backend session", async () => {

@@ -1,5 +1,6 @@
 <template>
-  <RouterView v-if="route.meta.embed && !adultConsentRequired" />
+  <RouterView v-if="route.meta.installationAdmin" />
+  <RouterView v-else-if="route.meta.embed && !adultConsentRequired" />
   <AdultConsentGate v-else-if="adultConsentRequired" />
   <div v-else class="app-shell">
     <a class="skip-link" href="#main-content" @click.prevent="focusMain">{{
@@ -94,7 +95,7 @@
       </main>
     </div>
   </div>
-  <PostComposer />
+  <PostComposer v-if="!route.meta.installationAdmin" />
 </template>
 
 <script setup lang="ts">
@@ -533,6 +534,12 @@ function openComposer() {
 }
 
 async function loadShellData() {
+  if (
+    route.meta.installationAdmin ||
+    !router.currentRoute.value.matched.length
+  ) {
+    return;
+  }
   try {
     await refreshSharedSite();
     brandIconFailed.value = false;
@@ -634,6 +641,7 @@ async function revalidateShell(options: { reloadRoute?: boolean } = {}) {
 }
 
 function revalidateOnResume(reloadRoute = false) {
+  if (route.meta.installationAdmin) return;
   const now = Date.now();
   if (!reloadRoute && now - lastRevalidation < 1_000) return;
   lastRevalidation = now;
@@ -661,6 +669,10 @@ watch(routeViewKey, async () => {
 watch(
   () => route.path,
   () => {
+    if (route.meta.installationAdmin) {
+      stopUnreadPolling();
+      return;
+    }
     void loadShellData();
   },
 );

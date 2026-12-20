@@ -23,4 +23,7 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
 const app = createApp(App);
 app.use(Dialog);
-app.provide("i18n", localization).use(router).mount("#app");
+app.provide("i18n", localization);
+app.use(router);
+await router.isReady();
+app.mount("#app");

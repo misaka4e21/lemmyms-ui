@@ -110,7 +110,7 @@ writeFileSync(
 
 writeFileSync(
   join(publicRoot, "robots.txt"),
-  `User-Agent: *\nDisallow: /login\nDisallow: /login_reset\nDisallow: /signup\nDisallow: /settings\nDisallow: /create_community\nDisallow: /create_post\nDisallow: /create_private_message\nDisallow: /notifications\nDisallow: /setup\nDisallow: /admin\nDisallow: /password_change\nDisallow: /search\nDisallow: /modlog\nDisallow: /api\nCrawl-delay: 60\n`,
+  `User-Agent: *\nDisallow: /login\nDisallow: /login_reset\nDisallow: /signup\nDisallow: /settings\nDisallow: /create_community\nDisallow: /create_post\nDisallow: /create_private_message\nDisallow: /notifications\nDisallow: /setup\nDisallow: /admin\nDisallow: /installation\nDisallow: /password_change\nDisallow: /search\nDisallow: /modlog\nDisallow: /api\nCrawl-delay: 60\n`,
 );
 
 const securityExpires = new Date();

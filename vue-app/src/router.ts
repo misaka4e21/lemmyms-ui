@@ -8,6 +8,10 @@ import {
   type RouterHistory,
 } from "vue-router";
 import { shallowRef } from "vue";
+import {
+  loadInstallationSession,
+  onInstallationSessionEnded,
+} from "./services/installationAdminSession";
 import { lemmyApi } from "./services/api";
 import { setSharedSite } from "./services/site";
 import {
@@ -262,6 +266,24 @@ export const routeRecords: RouteRecordRaw[] = [
     meta: { load: loadLegalInformation },
   },
   {
+    path: "/installation/login",
+    name: "installation-login",
+    component: () => import("./views/InstallationLogin.vue"),
+    meta: {
+      installationAdmin: true,
+      installationAnonymousOnly: true,
+    },
+  },
+  {
+    path: "/installation",
+    name: "installation-admin",
+    component: () => import("./views/InstallationAdmin.vue"),
+    meta: {
+      installationAdmin: true,
+      installationRequiresSession: true,
+    },
+  },
+  {
     path: "/activitypub/externalInteraction",
     name: "external-interaction",
     component: () => import("./views/ExternalInteraction.vue"),
@@ -403,10 +425,54 @@ declare module "vue-router" {
   interface RouteMeta {
     requiresAuth?: boolean;
     anonymousOnly?: boolean;
+    installationAdmin?: boolean;
+    installationRequiresSession?: boolean;
+    installationAnonymousOnly?: boolean;
     load?: (route: RouteLocationNormalized) => Promise<unknown>;
     embed?: boolean;
   }
 }
+
+export function installationReturnPath(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    !value.startsWith("/installation") ||
+    value.startsWith("//")
+  ) {
+    return "/installation";
+  }
+  const boundary = value["/installation".length];
+  if (boundary && boundary !== "/" && boundary !== "?" && boundary !== "#") {
+    return "/installation";
+  }
+  try {
+    const url = new URL(value, "http://installation.local");
+    if (url.origin !== "http://installation.local") return "/installation";
+    if (url.pathname === "/installation/login") return "/installation";
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return "/installation";
+  }
+}
+
+let activeRouter: Router | undefined;
+
+onInstallationSessionEnded(() => {
+  if (!activeRouter) return;
+  const current = activeRouter.currentRoute.value;
+  if (
+    !current.meta.installationAdmin ||
+    current.name === "installation-login"
+  ) {
+    return;
+  }
+  void activeRouter
+    .replace({
+      name: "installation-login",
+      query: { prev: current.fullPath },
+    })
+    .catch(() => undefined);
+});
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const appRouter = createRouter({
@@ -425,6 +491,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       return { top: 0 };
     },
   });
+  activeRouter = appRouter;
   const pendingRouteStates = new WeakMap<RouteLocationNormalized, RouteState>();
   const navigationOperations = new WeakMap<RouteLocationNormalized, number>();
 
@@ -433,6 +500,26 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
     navigationPending.value = true;
     const routeInput = { params: { ...to.params }, query: { ...to.query } };
     try {
+      if (to.meta.installationAdmin) {
+        if (to.meta.installationRequiresSession) {
+          const admin = await loadInstallationSession().catch(() => undefined);
+          if (!admin) {
+            return {
+              name: "installation-login",
+              query: { prev: to.fullPath },
+            };
+          }
+        } else if (to.meta.installationAnonymousOnly) {
+          const admin = await loadInstallationSession().catch(() => undefined);
+          if (admin) return { name: "installation-admin" };
+        }
+        pendingRouteStates.set(to, {
+          ...routeInput,
+          fullPath: to.fullPath,
+        });
+        return;
+      }
+
       let authenticated: boolean | undefined;
       if (to.meta.requiresAuth || to.meta.anonymousOnly) {
         authenticated = await validateSession();

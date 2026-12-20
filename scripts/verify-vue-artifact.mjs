@@ -15,6 +15,7 @@ const themes = JSON.parse(
 );
 const serviceWorkerPath = join(output, "service-worker.js");
 const serviceWorker = readFileSync(serviceWorkerPath, "utf8");
+const robots = readFileSync(join(output, "robots.txt"), "utf8");
 const nginx = read("deploy/vue-nginx.conf");
 
 assert.ok(
@@ -61,6 +62,16 @@ for (const path of [
 
 assert.match(serviceWorker, /request\.mode === "navigate"/);
 assert.match(serviceWorker, /caches\.match\("\/index\.html"\)/);
+assert.ok(
+  serviceWorker.includes(
+    'url.pathname === "/installation" || url.pathname.startsWith("/installation/")',
+  ),
+  "service worker must identify installation navigation paths",
+);
+assert.ok(
+  serviceWorker.includes("if (installationPath) {"),
+  "service worker must branch before the cached site-shell fallback",
+);
 assert.match(
   serviceWorker,
   /\(api\|pictrs\|feeds\|nodeinfo\|\\\.well-known\|health\|federation\|inbox\|activities\|objects\)/,
@@ -68,6 +79,7 @@ assert.match(
 assert.match(serviceWorker, /protocolPath && request\.mode !== "navigate"/);
 assert.match(serviceWorker, /startsWith\("\/embed\/post\/"\)/);
 new Function(serviceWorker);
+assert.match(robots, /^Disallow: \/installation$/m);
 
 assert.match(nginx, /listen 80;/, "frontend service must listen on port 80");
 assert.match(

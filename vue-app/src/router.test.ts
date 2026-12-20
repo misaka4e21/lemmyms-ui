@@ -1,20 +1,29 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createWebHistory } from "vue-router";
+import { createMemoryHistory, createWebHistory } from "vue-router";
 
 import {
   createAppRouter,
   currentRouteState,
+  installationReturnPath,
   loadCursorPage,
   navigationPending,
   reloadCurrentRoute,
   routeRecords,
 } from "./router";
 import { lemmyApi } from "./services/api";
+import { getInstallationAdminMe } from "./services/installationAdmin";
+import {
+  clearInstallationSession,
+  INSTALLATION_ADMIN_TOKEN_KEY,
+} from "./services/installationAdminSession";
+import { sessionState } from "./services/session";
 
 describe("Vue route table", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    clearInstallationSession();
+    window.sessionStorage.clear();
   });
 
   it("routes users according to setup and registration state", async () => {
@@ -50,7 +59,7 @@ describe("Vue route table", () => {
       .filter(route => route.name !== "not-found")
       .map(route => route.path);
 
-    expect(paths).toHaveLength(36);
+    expect(paths).toHaveLength(38);
     expect(paths).toContain("/site");
     expect(paths).toContain("/community_invitations");
     expect(paths).toContain("/post/:post_id/:comment_id?");
@@ -58,6 +67,162 @@ describe("Vue route table", () => {
     expect(paths).toContain("/activitypub/externalInteraction");
     expect(paths).toContain("/oauth/callback");
     expect(paths).toContain("/admin/users/:person_id");
+    expect(paths).toContain("/installation");
+    expect(paths).toContain("/installation/login");
+  });
+
+  it("redirects unauthenticated deployment routes without site API calls", async () => {
+    const getSite = vi.spyOn(lemmyApi, "getSite");
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const router = createAppRouter(createMemoryHistory());
+
+    await router.push("/installation?tab=audit");
+
+    expect(router.currentRoute.value.name).toBe("installation-login");
+    expect(router.currentRoute.value.query.prev).toBe(
+      "/installation?tab=audit",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(getSite).not.toHaveBeenCalled();
+    expect(getMyUser).not.toHaveBeenCalled();
+  });
+
+  it("validates a stored deployment session and skips site lookup on direct navigation and reload", async () => {
+    const admin = {
+      id: 1,
+      username: "operator",
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: null,
+    };
+    const fetchMock = vi.fn().mockImplementation(
+      async () =>
+        new Response(JSON.stringify(admin), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const getSite = vi.spyOn(lemmyApi, "getSite");
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
+    clearInstallationSession();
+    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "valid-jwt");
+    const firstRouter = createAppRouter(createMemoryHistory());
+
+    await firstRouter.push("/installation?tab=audit");
+    expect(firstRouter.currentRoute.value.name).toBe("installation-admin");
+    expect(firstRouter.currentRoute.value.query.tab).toBe("audit");
+    expect(currentRouteState.value).toMatchObject({
+      fullPath: "/installation?tab=audit",
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v4/installation/me",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer valid-jwt" },
+        credentials: "omit",
+        cache: "no-store",
+      }),
+    );
+
+    clearInstallationSession();
+    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "valid-jwt");
+    const reloadedRouter = createAppRouter(createMemoryHistory());
+    await reloadedRouter.push("/installation?tab=audit");
+    expect(reloadedRouter.currentRoute.value.name).toBe("installation-admin");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(getSite).not.toHaveBeenCalled();
+    expect(getMyUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid deployment session without changing site session state", async () => {
+    const siteSessionBefore = sessionState.value;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: "not_logged_in" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    const getSite = vi.spyOn(lemmyApi, "getSite");
+    clearInstallationSession();
+    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "expired-jwt");
+    const router = createAppRouter(createMemoryHistory());
+
+    await router.push("/installation?tab=settings");
+
+    expect(router.currentRoute.value.name).toBe("installation-login");
+    expect(router.currentRoute.value.query.prev).toBe(
+      "/installation?tab=settings",
+    );
+    expect(
+      window.sessionStorage.getItem(INSTALLATION_ADMIN_TOKEN_KEY),
+    ).toBeNull();
+    expect(getSite).not.toHaveBeenCalled();
+    expect(sessionState.value).toBe(siteSessionBefore);
+  });
+
+  it("restricts deployment return paths to installation routes", () => {
+    expect(installationReturnPath("/installation?tab=audit")).toBe(
+      "/installation?tab=audit",
+    );
+    expect(installationReturnPath("/installation/login?prev=x")).toBe(
+      "/installation",
+    );
+    expect(installationReturnPath("https://evil.example/installation")).toBe(
+      "/installation",
+    );
+    expect(installationReturnPath("//evil.example/installation")).toBe(
+      "/installation",
+    );
+    expect(installationReturnPath("/admin")).toBe("/installation");
+    expect(installationReturnPath("/installation-evil")).toBe("/installation");
+  });
+
+  it("redirects a 401 from an active deployment page to deployment sign-in once", async () => {
+    const admin = {
+      id: 1,
+      username: "operator",
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: null,
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify(admin), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: "not_logged_in" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    clearInstallationSession();
+    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "valid-jwt");
+    const router = createAppRouter(createMemoryHistory());
+    await router.push("/installation?tab=audit");
+    const siteSessionBefore = sessionState.value;
+    const replace = vi.spyOn(router, "replace");
+
+    await expect(getInstallationAdminMe()).rejects.toMatchObject({
+      status: 401,
+    });
+    await vi.waitFor(() =>
+      expect(router.currentRoute.value.name).toBe("installation-login"),
+    );
+
+    expect(replace).toHaveBeenCalledOnce();
+    expect(replace).toHaveBeenCalledWith({
+      name: "installation-login",
+      query: { prev: "/installation?tab=audit" },
+    });
+    expect(sessionState.value).toBe(siteSessionBefore);
   });
 
   it("resolves the administrator user detail route and runs its loader", async () => {

@@ -38,8 +38,13 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   const protocolPath = /^\\/(c|u|m|post|comment)(?:\\/|$)/.test(url.pathname);
+  const installationPath = url.pathname === "/installation" || url.pathname.startsWith("/installation/");
   if (/^\\/(api|pictrs|feeds|nodeinfo|\\.well-known|health|federation|inbox|activities|objects)(?:\\/|$)/.test(url.pathname) || url.pathname.startsWith("/embed/post/") || (protocolPath && request.mode !== "navigate")) return;
   if (request.mode === "navigate") {
+    if (installationPath) {
+      event.respondWith(fetch(request));
+      return;
+    }
     event.respondWith(fetch(request).catch(() => caches.match("/index.html")));
     return;
   }
