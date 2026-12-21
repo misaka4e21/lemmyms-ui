@@ -251,6 +251,25 @@
   flex: 1 1 12rem;
 }
 
+.installation-site-smtp {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.installation-site-smtp h3 {
+  color: var(--text-primary);
+  font-size: var(--font-size-body-2);
+  line-height: var(--line-height-body-2);
+  font-weight: var(--weight-medium);
+}
+
+.installation-hint {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
+}
+
 .installation-password-form {
   display: grid;
   gap: var(--space-3);

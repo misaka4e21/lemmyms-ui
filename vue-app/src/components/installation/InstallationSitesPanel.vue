@@ -249,6 +249,124 @@
         </var-button>
       </form>
 
+      <div class="installation-site-smtp">
+        <h3>
+          {{
+            t("installation_site_smtp_settings", {
+              defaultValue: "Site SMTP settings",
+            })
+          }}
+        </h3>
+        <form
+          class="installation-inline-form installation-site-smtp-connection-form"
+          @submit.prevent="saveSiteConnection"
+        >
+          <label class="installation-field">
+            <span class="installation-field__label">
+              {{
+                t("installation_new_smtp_connection", {
+                  defaultValue: "New SMTP connection",
+                })
+              }}
+            </span>
+            <var-input
+              v-model="siteConnectionDraft"
+              type="password"
+              :hint="false"
+              :disabled="busy"
+              autocomplete="new-password"
+              :placeholder="
+                t('installation_smtp_connection_placeholder', {
+                  defaultValue: smtpConnectionPlaceholder,
+                })
+              "
+              :aria-label="
+                t('installation_new_smtp_connection', {
+                  defaultValue: 'New SMTP connection',
+                })
+              "
+            />
+          </label>
+          <var-button
+            type="primary"
+            native-type="submit"
+            :disabled="busy || !siteConnectionDraft.trim()"
+          >
+            {{
+              t("installation_set_site_smtp_connection", {
+                defaultValue: "Set connection",
+              })
+            }}
+          </var-button>
+          <var-button
+            type="default"
+            native-type="button"
+            :disabled="busy || !hasSiteConnection"
+            @click="clearSiteConnection"
+          >
+            {{
+              t("installation_clear_site_smtp_connection", {
+                defaultValue: "Clear site connection",
+              })
+            }}
+          </var-button>
+        </form>
+
+        <form
+          class="installation-inline-form installation-site-smtp-sender-form"
+          @submit.prevent="saveSiteSender"
+        >
+          <label class="installation-field">
+            <span class="installation-field__label">
+              {{
+                t("installation_smtp_sender", { defaultValue: "SMTP sender" })
+              }}
+            </span>
+            <var-input
+              v-model="siteSenderDraft"
+              type="email"
+              :hint="false"
+              :disabled="busy"
+              autocomplete="off"
+              :aria-label="
+                t('installation_smtp_sender', { defaultValue: 'SMTP sender' })
+              "
+            />
+          </label>
+          <var-button
+            type="primary"
+            native-type="submit"
+            :disabled="busy || !siteSenderChanged"
+          >
+            {{
+              t("installation_set_site_smtp_sender", {
+                defaultValue: "Save sender",
+              })
+            }}
+          </var-button>
+          <var-button
+            type="default"
+            native-type="button"
+            :disabled="busy || !hasSiteSender"
+            @click="clearSiteSender"
+          >
+            {{
+              t("installation_clear_site_smtp_sender", {
+                defaultValue: "Clear site sender",
+              })
+            }}
+          </var-button>
+        </form>
+
+        <p v-if="!hasSiteSender" class="installation-hint">
+          {{
+            t("installation_site_smtp_sender_inherited", {
+              defaultValue: "This site inherits the installation SMTP sender.",
+            })
+          }}
+        </p>
+      </div>
+
       <div class="installation-actions">
         <var-button
           type="danger"
@@ -463,16 +581,21 @@ import {
   listInstallationSites,
   listRemovedInstallationSites,
   removeInstallationSite,
+  updateInstallationSiteEmail,
   type InstallationCreateSite,
   type InstallationRemovedSiteView,
+  type InstallationSiteEmailUpdate,
   type InstallationSiteView,
 } from "../../services/installationAdmin";
 
 const { formatDateTime, t } = useLocalization();
+const smtpConnectionPlaceholder = "smtps://user:password@smtp.example:465";
 const sites = ref<InstallationSiteView[]>([]);
 const removedSites = ref<InstallationRemovedSiteView[]>([]);
 const selectedSite = ref<InstallationSiteView>();
 const hostnameDraft = ref("");
+const siteConnectionDraft = ref("");
+const siteSenderDraft = ref("");
 const loading = ref(false);
 const busy = ref(false);
 const hasLoaded = ref(false);
@@ -498,6 +621,20 @@ const canCreate = computed(
     Boolean(createForm.admin_password),
 );
 
+const siteSenderChanged = computed(() => {
+  if (!selectedSite.value) return false;
+  const next = siteSenderDraft.value.trim();
+  return Boolean(next) && next !== (selectedSite.value.smtp_from_address ?? "");
+});
+
+const hasSiteConnection = computed(() =>
+  Boolean(selectedSite.value?.smtp_configured),
+);
+
+const hasSiteSender = computed(() =>
+  Boolean(selectedSite.value?.smtp_from_address),
+);
+
 function failureMessage(cause: unknown, fallback: string) {
   return cause instanceof Error && cause.message ? cause.message : fallback;
 }
@@ -519,6 +656,21 @@ function updateSite(updated: InstallationSiteView) {
     site.id === updated.id ? updated : site,
   );
   if (selectedSite.value?.id === updated.id) selectedSite.value = updated;
+}
+
+function applySelectedSite(site: InstallationSiteView) {
+  selectedSite.value = site;
+  hostnameDraft.value = site.hostname;
+  siteConnectionDraft.value = "";
+  siteSenderDraft.value = site.smtp_from_address ?? "";
+  updateSite(site);
+}
+
+function applySiteEmailUpdate(updated: InstallationSiteView) {
+  selectedSite.value = updated;
+  siteConnectionDraft.value = "";
+  siteSenderDraft.value = updated.smtp_from_address ?? "";
+  updateSite(updated);
 }
 
 async function loadSites() {
@@ -567,9 +719,7 @@ async function selectSite(site: InstallationSiteView) {
   try {
     const detail = await getInstallationSite(site.id);
     if (sequence !== detailSequence) return;
-    selectedSite.value = detail;
-    hostnameDraft.value = detail.hostname;
-    updateSite(detail);
+    applySelectedSite(detail);
   } catch (cause) {
     if (sequence !== detailSequence) return;
     error.value = failureMessage(
@@ -688,6 +838,75 @@ async function saveHostname() {
   }
 }
 
+async function updateSiteEmail(
+  request: InstallationSiteEmailUpdate,
+  successMessage: string,
+) {
+  if (busy.value || !selectedSite.value) return false;
+  const siteId = selectedSite.value.id;
+  busy.value = true;
+  error.value = "";
+  notice.value = "";
+  try {
+    const updated = await updateInstallationSiteEmail(siteId, request);
+    if (selectedSite.value?.id !== siteId) return false;
+    applySiteEmailUpdate(updated);
+    notice.value = successMessage;
+    return true;
+  } catch (cause) {
+    error.value = failureMessage(
+      cause,
+      t("installation_site_smtp_update_failed", {
+        defaultValue: "Unable to update site SMTP settings.",
+      }),
+    );
+    return false;
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function saveSiteConnection() {
+  const connection = siteConnectionDraft.value.trim();
+  if (busy.value || !selectedSite.value || !connection) return;
+  await updateSiteEmail(
+    { smtp_connection: connection },
+    t("installation_site_smtp_connection_saved", {
+      defaultValue: "Site SMTP connection updated.",
+    }),
+  );
+}
+
+async function clearSiteConnection() {
+  if (busy.value || !selectedSite.value?.smtp_configured) return;
+  await updateSiteEmail(
+    { smtp_connection: null },
+    t("installation_site_smtp_connection_cleared", {
+      defaultValue: "Site SMTP connection cleared.",
+    }),
+  );
+}
+
+async function saveSiteSender() {
+  if (busy.value || !selectedSite.value || !siteSenderChanged.value) return;
+  await updateSiteEmail(
+    { smtp_from_address: siteSenderDraft.value.trim() },
+    t("installation_site_smtp_sender_saved", {
+      defaultValue: "Site SMTP sender updated.",
+    }),
+  );
+}
+
+async function clearSiteSender() {
+  if (busy.value || !selectedSite.value?.smtp_from_address) return;
+  await updateSiteEmail(
+    { smtp_from_address: null },
+    t("installation_site_smtp_sender_cleared", {
+      defaultValue: "Site SMTP sender cleared.",
+    }),
+  );
+}
+
 async function removeSelected() {
   if (busy.value || !selectedSite.value) return;
   const site = selectedSite.value;
@@ -708,6 +927,8 @@ async function removeSelected() {
     sites.value = sites.value.filter(item => item.id !== site.id);
     selectedSite.value = undefined;
     hostnameDraft.value = "";
+    siteConnectionDraft.value = "";
+    siteSenderDraft.value = "";
     notice.value = t("installation_site_removed", {
       defaultValue: "Site removed.",
     });
@@ -728,5 +949,7 @@ onMounted(() => void loadSites());
 onBeforeUnmount(() => {
   loadSequence += 1;
   detailSequence += 1;
+  siteConnectionDraft.value = "";
+  siteSenderDraft.value = "";
 });
 </script>

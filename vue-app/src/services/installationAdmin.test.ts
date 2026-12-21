@@ -26,6 +26,7 @@ import {
   retryInstallationMediaDeletion,
   setInstallationAuthAdapter,
   updateInstallationEmailSettings,
+  updateInstallationSiteEmail,
 } from "./installationAdmin";
 
 function jsonResponse(body: unknown, status = 200, statusText = "") {
@@ -197,6 +198,23 @@ describe("installation administration API", () => {
       "PUT",
       "/api/v4/installation/sites/3/hostname",
       JSON.stringify({ hostname: "new.example" }),
+    ],
+    [
+      "updates a site SMTP sender",
+      () =>
+        updateInstallationSiteEmail(3, {
+          smtp_from_address: "noreply@b.example",
+        }),
+      "PUT",
+      "/api/v4/installation/sites/3/email",
+      JSON.stringify({ smtp_from_address: "noreply@b.example" }),
+    ],
+    [
+      "clears a site SMTP connection",
+      () => updateInstallationSiteEmail(3, { smtp_connection: null }),
+      "PUT",
+      "/api/v4/installation/sites/3/email",
+      JSON.stringify({ smtp_connection: null }),
     ],
     [
       "removes a site",

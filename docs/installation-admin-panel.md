@@ -22,7 +22,7 @@ The panel exposes six URL-addressable sections through the `tab` query parameter
 
 | Section | `tab` value | Operations |
 | --- | --- | --- |
-| Sites | `sites` | List all sites including disabled ones, load site detail, create a site, enable or disable a site, change a hostname, remove a site, and review removed hostnames. |
+| Sites | `sites` | List all sites including disabled ones, load site detail, create a site, enable or disable a site, change a hostname, set or clear a site SMTP connection and sender, remove a site, and review removed hostnames. |
 | Administrators | `admins` | List deployment administrators, create another administrator, delete another administrator, and open the current password-change dialog. |
 | Settings | `settings` | Read installation email sources, per-site email overrides, and startup-only settings. Set or clear the installation SMTP connection and fallback sender. |
 | Instance denylist | `denylist` | List global denials with expiry state, add a denial with an optional expiration, and delete a denial. |
@@ -33,6 +33,8 @@ Device or server checks remain authoritative. Hostname changes, local-hostname d
 
 Email settings do not display stored SMTP connection strings. Connection and sender controls support keeping a field unchanged, writing a new value, or clearing the database override. Setting one field omits the other from the request.
 
+The site detail card provides separate controls for the site SMTP connection and sender. An administrator can enter a replacement connection, clear the site connection, change the sender, or clear the site sender so it inherits the installation SMTP sender. Stored connection strings are never displayed. Each action submits only its own field, and unchanged fields are omitted. A successful update refreshes the site detail and list from the backend response. A failed update keeps the last confirmed values and shows the backend error.
+
 The panel intentionally leaves operations the backend does not expose to the backend and operator tooling. These include session lists for other administrators, password resets for other administrators, site restore, arbitrary media purge, and runtime changes to startup-only settings such as the bind address, pictrs, object storage, worker counts, or logging.
 
 ## Verification checklist
@@ -41,4 +43,4 @@ The panel intentionally leaves operations the backend does not expose to the bac
 - Confirm browser network traffic from deployment pages contains no `/api/v4/site` or site account requests.
 - Confirm deployment API requests send no site cookies and carry the bearer token only on `/api/v4/installation/*` paths.
 - Keep a site session open in one tab and a deployment session in another. Confirm each session works only in its own administration area.
-- Exercise site provisioning, lifecycle changes, site removal, administrator creation and deletion, email updates and clears, instance denials, media retries, audit pagination, sign-out, and password-change session revocation.
+- Exercise site provisioning, lifecycle changes, site SMTP updates and clears, site removal, administrator creation and deletion, email updates and clears, instance denials, media retries, audit pagination, sign-out, and password-change session revocation.

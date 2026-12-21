@@ -16,6 +16,7 @@ vi.mock("../../services/installationAdmin", async importOriginal => {
     enableInstallationSite: vi.fn(),
     disableInstallationSite: vi.fn(),
     changeInstallationSiteHostname: vi.fn(),
+    updateInstallationSiteEmail: vi.fn(),
     removeInstallationSite: vi.fn(),
   };
 });
@@ -38,6 +39,7 @@ import {
   listInstallationSites,
   listRemovedInstallationSites,
   removeInstallationSite,
+  updateInstallationSiteEmail,
   type InstallationSiteView,
 } from "../../services/installationAdmin";
 
@@ -67,6 +69,8 @@ function site(
 
 afterEach(() => {
   document.body.innerHTML = "";
+  window.sessionStorage.clear();
+  window.localStorage.clear();
   vi.restoreAllMocks();
   vi.mocked(confirmWithVarlet).mockReset();
   vi.mocked(listInstallationSites).mockReset();
@@ -76,6 +80,7 @@ afterEach(() => {
   vi.mocked(enableInstallationSite).mockReset();
   vi.mocked(disableInstallationSite).mockReset();
   vi.mocked(changeInstallationSiteHostname).mockReset();
+  vi.mocked(updateInstallationSiteEmail).mockReset();
   vi.mocked(removeInstallationSite).mockReset();
 });
 
@@ -433,6 +438,271 @@ describe("deployment sites panel", () => {
     expect(
       host.querySelector(".installation-removed-sites")?.textContent,
     ).toContain("No removed hostnames.");
+    cleanupApp(app, router);
+  });
+
+  it("sets and clears site SMTP connection and sender with partial requests", async () => {
+    const initial = site({
+      smtp_configured: false,
+      smtp_from_address: null,
+    });
+    const connectionSet = site({
+      smtp_configured: true,
+      smtp_from_address: null,
+    });
+    const senderSet = site({
+      smtp_configured: true,
+      smtp_from_address: "noreply@site.example",
+    });
+    const senderCleared = site({
+      smtp_configured: true,
+      smtp_from_address: null,
+    });
+    const connectionCleared = site({
+      smtp_configured: false,
+      smtp_from_address: null,
+    });
+    vi.mocked(listInstallationSites).mockResolvedValue([initial]);
+    vi.mocked(listRemovedInstallationSites).mockResolvedValue([]);
+    vi.mocked(getInstallationSite).mockResolvedValue(initial);
+    vi.mocked(updateInstallationSiteEmail)
+      .mockResolvedValueOnce(connectionSet)
+      .mockResolvedValueOnce(senderSet)
+      .mockResolvedValueOnce(senderCleared)
+      .mockResolvedValueOnce(connectionCleared);
+
+    const { app, host, router } = await mountInstallationComponent(
+      InstallationSitesPanel,
+    );
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("active.example"),
+    );
+    buttonByText(host, "Details")?.click();
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector(".installation-site-smtp-connection-form"),
+      ).not.toBeNull(),
+    );
+    expect(host.textContent).toContain(
+      "This site inherits the installation SMTP sender.",
+    );
+    expect(host.textContent).toContain("SMTP not configured");
+
+    const connectionInput = host.querySelector<HTMLInputElement>(
+      ".installation-site-smtp-connection-form input:not(.var-input__autocomplete)",
+    );
+    const senderInput = host.querySelector<HTMLInputElement>(
+      ".installation-site-smtp-sender-form input:not(.var-input__autocomplete)",
+    );
+    expect(connectionInput?.type).toBe("password");
+    expect(connectionInput?.value).toBe("");
+    expect(senderInput?.value).toBe("");
+    expect(buttonByText(host, "Set connection")?.disabled).toBe(true);
+    expect(buttonByText(host, "Clear site connection")?.disabled).toBe(true);
+    expect(buttonByText(host, "Save sender")?.disabled).toBe(true);
+    expect(buttonByText(host, "Clear site sender")?.disabled).toBe(true);
+
+    const secret = "smtps://user:super-secret@smtp.example:465";
+    await setNativeInput(connectionInput, secret);
+    expect(buttonByText(host, "Set connection")?.disabled).toBe(false);
+    host
+      .querySelector(".installation-site-smtp-connection-form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(updateInstallationSiteEmail).toHaveBeenNthCalledWith(1, 1, {
+        smtp_connection: secret,
+      }),
+    );
+    await vi.waitFor(() => expect(connectionInput?.value).toBe(""));
+    expect(host.textContent).not.toContain(secret);
+    expect(host.querySelector("[data-site-id='1']")?.textContent).toContain(
+      "SMTP configured",
+    );
+    expect(buttonByText(host, "Clear site connection")?.disabled).toBe(false);
+    expect(window.sessionStorage.length).toBe(0);
+    expect(window.localStorage.length).toBe(0);
+
+    await setNativeInput(senderInput, "noreply@site.example");
+    expect(buttonByText(host, "Save sender")?.disabled).toBe(false);
+    host
+      .querySelector(".installation-site-smtp-sender-form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(updateInstallationSiteEmail).toHaveBeenNthCalledWith(2, 1, {
+        smtp_from_address: "noreply@site.example",
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector(".installation-site-detail")?.textContent,
+      ).toContain("noreply@site.example"),
+    );
+    expect(host.textContent).not.toContain(
+      "This site inherits the installation SMTP sender.",
+    );
+    expect(buttonByText(host, "Clear site sender")?.disabled).toBe(false);
+
+    buttonByText(host, "Clear site sender")?.click();
+    await vi.waitFor(() =>
+      expect(updateInstallationSiteEmail).toHaveBeenNthCalledWith(3, 1, {
+        smtp_from_address: null,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain(
+        "This site inherits the installation SMTP sender.",
+      ),
+    );
+    expect(senderInput?.value).toBe("");
+    expect(buttonByText(host, "Clear site sender")?.disabled).toBe(true);
+
+    buttonByText(host, "Clear site connection")?.click();
+    await vi.waitFor(() =>
+      expect(updateInstallationSiteEmail).toHaveBeenNthCalledWith(4, 1, {
+        smtp_connection: null,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector(".installation-site-detail")?.textContent,
+      ).toContain("SMTP not configured"),
+    );
+    expect(host.querySelector("[data-site-id='1']")?.textContent).toContain(
+      "SMTP not configured",
+    );
+    expect(buttonByText(host, "Clear site connection")?.disabled).toBe(true);
+    cleanupApp(app, router);
+  });
+
+  it("keeps site SMTP state and draft on failure and disables controls while pending", async () => {
+    const initial = site({
+      smtp_configured: false,
+      smtp_from_address: null,
+    });
+    vi.mocked(listInstallationSites).mockResolvedValue([initial]);
+    vi.mocked(listRemovedInstallationSites).mockResolvedValue([]);
+    vi.mocked(getInstallationSite).mockResolvedValue(initial);
+    let rejectUpdate!: (reason?: unknown) => void;
+    vi.mocked(updateInstallationSiteEmail).mockReturnValue(
+      new Promise((_resolve, reject) => {
+        rejectUpdate = reject;
+      }),
+    );
+
+    const { app, host, router } = await mountInstallationComponent(
+      InstallationSitesPanel,
+    );
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("active.example"),
+    );
+    buttonByText(host, "Details")?.click();
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector(".installation-site-smtp-connection-form"),
+      ).not.toBeNull(),
+    );
+    const connectionInput = host.querySelector<HTMLInputElement>(
+      ".installation-site-smtp-connection-form input:not(.var-input__autocomplete)",
+    );
+    const secret = "invalid-secret-value";
+    await setNativeInput(connectionInput, secret);
+    host
+      .querySelector(".installation-site-smtp-connection-form")
+      ?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await vi.waitFor(() =>
+      expect(updateInstallationSiteEmail).toHaveBeenCalledWith(1, {
+        smtp_connection: secret,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(connectionInput?.disabled).toBe(true);
+      expect(buttonByText(host, "Set connection")?.disabled).toBe(true);
+      expect(buttonByText(host, "Clear site connection")?.disabled).toBe(true);
+      expect(buttonByText(host, "Save sender")?.disabled).toBe(true);
+      expect(buttonByText(host, "Clear site sender")?.disabled).toBe(true);
+    });
+
+    rejectUpdate(new Error("invalid SMTP URL"));
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "invalid SMTP URL",
+      ),
+    );
+    await vi.waitFor(() => expect(connectionInput?.disabled).toBe(false));
+    expect(connectionInput?.value).toBe(secret);
+    expect(
+      host.querySelector(".installation-site-detail")?.textContent,
+    ).toContain("SMTP not configured");
+    expect(host.querySelector("[data-site-id='1']")?.textContent).toContain(
+      "SMTP not configured",
+    );
+    expect(host.textContent).not.toContain(secret);
+    cleanupApp(app, router);
+  });
+
+  it("resets site SMTP drafts when switching sites and shows an inherited sender", async () => {
+    const first = site();
+    const second = site({
+      id: 2,
+      hostname: "second.example",
+      site_name: "Second site",
+      smtp_configured: false,
+      smtp_from_address: null,
+    });
+    vi.mocked(listInstallationSites).mockResolvedValue([first, second]);
+    vi.mocked(listRemovedInstallationSites).mockResolvedValue([]);
+    vi.mocked(getInstallationSite).mockImplementation(id =>
+      Promise.resolve(id === 1 ? first : second),
+    );
+
+    const { app, host, router } = await mountInstallationComponent(
+      InstallationSitesPanel,
+    );
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("second.example"),
+    );
+    const firstRow = host.querySelector<HTMLElement>("[data-site-id='1']");
+    buttonByText(firstRow as HTMLElement, "Details")?.click();
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector(".installation-site-detail")?.textContent,
+      ).toContain("noreply@active.example"),
+    );
+    const connectionInput = host.querySelector<HTMLInputElement>(
+      ".installation-site-smtp-connection-form input:not(.var-input__autocomplete)",
+    );
+    const senderInput = host.querySelector<HTMLInputElement>(
+      ".installation-site-smtp-sender-form input:not(.var-input__autocomplete)",
+    );
+    expect(senderInput?.value).toBe("noreply@active.example");
+    await setNativeInput(connectionInput, "smtps://draft:secret@example:465");
+    await setNativeInput(senderInput, "draft@active.example");
+
+    const secondRow = host.querySelector<HTMLElement>("[data-site-id='2']");
+    buttonByText(secondRow as HTMLElement, "Details")?.click();
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector(".installation-site-detail")?.textContent,
+      ).toContain("second.example"),
+    );
+    await vi.waitFor(() => {
+      expect(
+        host.querySelector<HTMLInputElement>(
+          ".installation-site-smtp-connection-form input:not(.var-input__autocomplete)",
+        )?.value,
+      ).toBe("");
+      expect(
+        host.querySelector<HTMLInputElement>(
+          ".installation-site-smtp-sender-form input:not(.var-input__autocomplete)",
+        )?.value,
+      ).toBe("");
+    });
+    expect(host.textContent).toContain(
+      "This site inherits the installation SMTP sender.",
+    );
+    expect(
+      host.querySelector(".installation-site-detail")?.textContent,
+    ).not.toContain("smtps://draft:secret@example:465");
     cleanupApp(app, router);
   });
 });

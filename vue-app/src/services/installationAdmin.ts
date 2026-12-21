@@ -74,6 +74,11 @@ export type InstallationChangeHostname = {
   hostname: string;
 };
 
+export type InstallationSiteEmailUpdate = {
+  smtp_connection?: string | null;
+  smtp_from_address?: string | null;
+};
+
 export type InstallationRemovedSiteView = {
   hostname: string;
   removed_at: string;
@@ -229,7 +234,7 @@ async function installationRequest<T>(
     credentials: "omit",
     cache: "no-store",
   });
-  const payload = await response.json().catch(() => undefined);
+  const payload: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
     if (response.status === 401 && options.auth !== false) {
       authAdapter.onUnauthorized();
@@ -318,6 +323,16 @@ export function changeInstallationSiteHostname(
   request: InstallationChangeHostname,
 ): Promise<InstallationSiteView> {
   return installationRequest(`/sites/${id}/hostname`, {
+    method: "PUT",
+    body: request,
+  });
+}
+
+export function updateInstallationSiteEmail(
+  id: number,
+  request: InstallationSiteEmailUpdate,
+): Promise<InstallationSiteView> {
+  return installationRequest(`/sites/${id}/email`, {
     method: "PUT",
     body: request,
   });
