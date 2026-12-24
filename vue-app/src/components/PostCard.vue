@@ -81,8 +81,8 @@
         />
       </div>
       <a
-        v-if="item.post.url && !sensitiveHidden"
-        :href="item.post.url"
+        v-if="safeExternalUrl(item.post.url) && !sensitiveHidden"
+        :href="safeExternalUrl(item.post.url)"
         rel="noopener noreferrer nofollow"
         :target="
           effectiveUserPreferences.open_links_in_new_tab ? '_blank' : '_self'
@@ -134,6 +134,7 @@ import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { objectPath } from "../services/objectPath";
 import { personIdentity } from "../services/person";
+import { safeExternalUrl } from "../services/url";
 import { voteEnabled } from "../services/voting";
 import {
   currentUser,

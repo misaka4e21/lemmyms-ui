@@ -72,6 +72,7 @@ import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
 import { validateSession } from "../services/session";
+import { safeReturnPath } from "../services/url";
 
 type OAuthState = {
   state: string;
@@ -126,11 +127,7 @@ async function completeOAuth() {
     if (result.state !== "success") throw requestError(result);
     if (await validateSession()) {
       window.localStorage.removeItem("oauth_state");
-      await router.replace(
-        saved.prev.startsWith("/") && !saved.prev.startsWith("//")
-          ? saved.prev
-          : "/",
-      );
+      await router.replace(safeReturnPath(saved.prev));
       return;
     }
     window.localStorage.removeItem("oauth_state");

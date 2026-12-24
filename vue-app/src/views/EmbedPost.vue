@@ -2,21 +2,27 @@
   <main v-if="postView" class="embed-page" @click="openLinksInNewTab">
     <SpacedVarCard class="embed-card" role="article">
       <header class="byline">
-        <a :href="postView.community.ap_id">{{ postView.community.name }}</a>
+        <a :href="safeExternalUrl(postView.community.ap_id)">{{
+          postView.community.name
+        }}</a>
         <span>{{ t("by", { defaultValue: "by" }) }}</span>
-        <a :href="postView.creator.ap_id">{{ postView.creator.name }}</a>
+        <a :href="safeExternalUrl(postView.creator.ap_id)">{{
+          postView.creator.name
+        }}</a>
         <span v-if="postView.post.nsfw" class="nsfw">{{
           t("nsfw", { defaultValue: "Content warning" })
         }}</span>
       </header>
       <h1>
-        <a :href="postView.post.ap_id">{{ postView.post.name }}</a>
+        <a :href="safeExternalUrl(postView.post.ap_id)">{{
+          postView.post.name
+        }}</a>
       </h1>
       <VarletImage
         v-if="postView.post.thumbnail_url"
         class="thumbnail"
         :src="postView.post.thumbnail_url"
-        :preview-src="postView.post.url"
+        :preview-src="safeExternalUrl(postView.post.url)"
         :alt="postView.post.alt_text || ''"
         loading="lazy"
         radius="0.4rem"
@@ -26,16 +32,19 @@
         class="markdown"
         v-html="renderMarkdownWithoutImages(postView.post.body)"
       />
-      <a v-if="postView.post.url" class="post-url" :href="postView.post.url">{{
-        postView.post.url
-      }}</a>
+      <a
+        v-if="safeExternalUrl(postView.post.url)"
+        class="post-url"
+        :href="safeExternalUrl(postView.post.url)"
+        >{{ postView.post.url }}</a
+      >
       <footer>
         <span aria-label="Score">▲ {{ postView.post.score }}</span>
         <span aria-label="Comments">● {{ postView.post.comments }}</span>
         <time :datetime="postView.post.published_at">{{
           formatDateTime(postView.post.published_at)
         }}</time>
-        <a :href="postView.post.ap_id" class="view-link">
+        <a :href="safeExternalUrl(postView.post.ap_id)" class="view-link">
           {{ viewOnLabel }}
         </a>
       </footer>
@@ -54,6 +63,7 @@ import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { currentRouteState } from "../router";
 import { renderMarkdownWithoutImages } from "../services/markdown";
+import { safeExternalUrl } from "../services/url";
 
 const { route, data } = useRouteData<GetPostResponse>();
 const loadError = computed(() =>

@@ -21,7 +21,8 @@
         <label>
           {{
             t("remote_follow_prompt", {
-              defaultValue: "Enter the domain of the instance where you have an account.",
+              defaultValue:
+                "Enter the domain of the instance where you have an account.",
             })
           }}
           <var-input
@@ -65,7 +66,7 @@ defineEmits<{ "update:modelValue": [value: boolean] }>();
 const { t } = useLocalization();
 const instance = ref("");
 const error = ref("");
-const instancePattern = /([a-z0-9]+\.)*[a-z0-9]+\.[a-z]+/i;
+const instancePattern = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
 
 function submit() {
   if (!props.apId) {
@@ -75,22 +76,26 @@ function submit() {
     });
     return;
   }
-  const value = instance.value.trim();
-  if (!instancePattern.test(value)) {
+  const withoutProtocol = instance.value
+    .trim()
+    .replace(/^https:\/\//i, "")
+    .replace(/\/$/, "");
+  if (!instancePattern.test(withoutProtocol)) {
     error.value = t("remote_follow_invalid_instance", {
-      instance: value,
+      instance: withoutProtocol,
       defaultValue: "Enter a valid instance domain.",
     });
     return;
   }
-  const withoutProtocol = value.replace(/^https?:\/\//i, "");
   if (withoutProtocol.toLowerCase() === window.location.host.toLowerCase()) {
     error.value = t("remote_follow_local_instance", {
       defaultValue: "Choose an instance other than this one.",
     });
     return;
   }
-  const base = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+  // Rebuild the URL from the validated hostname so user-supplied paths,
+  // query strings, userinfo or fragments can never be carried over.
+  const base = `https://${withoutProtocol}`;
   window.location.assign(
     `${base.replace(/\/$/, "")}/activitypub/externalInteraction?uri=${encodeURIComponent(
       props.apId,

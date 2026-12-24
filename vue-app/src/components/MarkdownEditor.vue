@@ -151,13 +151,21 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onMounted, onBeforeUnmount, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  watch,
+} from "vue";
 import type { CustomEmojiView } from "lemmy-js-client";
 import type { VarFile } from "@varlet/ui";
 import MarkdownContent from "./MarkdownContent.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi } from "../services/api";
 import { uploadImage } from "../services/media";
+import { currentUser } from "../services/session";
 
 const props = withDefaults(
   defineProps<{
@@ -210,9 +218,13 @@ const formatTools = [
   "spoiler",
 ] as const;
 type FormatTool = (typeof formatTools)[number];
-const draftKey = props.contextKey
-  ? `lemmyms:markdown-draft:${props.contextKey}`
-  : undefined;
+// Scope drafts to the signed-in account so one browser user never restores
+// another account's private message or post drafts.
+const draftKey = computed(() =>
+  props.contextKey
+    ? `lemmyms:markdown-draft:${currentUser.value?.local_user_view.person.id ?? "anonymous"}:${props.contextKey}`
+    : undefined,
+);
 let mounted = false;
 let tribute:
   | { attach: (element: Element) => void; detach: (element: Element) => void }
@@ -398,7 +410,8 @@ async function setupAutocomplete() {
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
         .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;");
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
     tribute = new Tribute({
       collection: [
         {
@@ -541,7 +554,7 @@ function pasteMedia(event: ClipboardEvent) {
 }
 function clearDraft() {
   try {
-    if (draftKey) localStorage.removeItem(draftKey);
+    if (draftKey.value) localStorage.removeItem(draftKey.value);
   } catch {
     // Storage can be disabled by browser privacy settings.
   }
@@ -551,8 +564,8 @@ onMounted(() => {
   mounted = true;
   void setupAutocomplete();
   try {
-    if (draftKey && !model.value)
-      model.value = localStorage.getItem(draftKey) ?? "";
+    if (draftKey.value && !model.value)
+      model.value = localStorage.getItem(draftKey.value) ?? "";
   } catch {
     // Keep the editor usable when storage is unavailable.
   }
@@ -579,10 +592,10 @@ watch(mode, async value => {
 watch(
   model,
   value => {
-    if (!mounted || !draftKey) return;
+    if (!mounted || !draftKey.value) return;
     try {
-      if (value) localStorage.setItem(draftKey, value);
-      else localStorage.removeItem(draftKey);
+      if (value) localStorage.setItem(draftKey.value, value);
+      else localStorage.removeItem(draftKey.value);
     } catch {
       // Draft persistence is best effort; composing remains available.
     }

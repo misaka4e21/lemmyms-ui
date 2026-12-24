@@ -95,6 +95,7 @@ import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
 import { lemmyApi, requestError } from "../services/api";
 import { login } from "../services/session";
+import { safeExternalUrl, safeReturnPath } from "../services/url";
 
 const { data } = useRouteData<GetSiteResponse>();
 const { t } = useLocalization();
@@ -125,14 +126,7 @@ async function submit() {
       stay_logged_in: stayLoggedIn.value,
       ...(totp.value ? { totp_2fa_token: totp.value } : {}),
     });
-    const previous = route.query.prev;
-    await router.replace(
-      typeof previous === "string" &&
-        previous.startsWith("/") &&
-        !previous.startsWith("//")
-        ? previous
-        : "/",
-    );
+    await router.replace(safeReturnPath(route.query.prev));
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
     if (message.includes("missing_totp_token")) needsTotp.value = true;
@@ -180,6 +174,15 @@ function randomBase64Url(size: number) {
     .replaceAll("=", "");
 }
 async function startOAuth(provider: PublicOAuthProvider) {
+  const authorizationEndpoint = safeExternalUrl(
+    provider.authorization_endpoint,
+  );
+  if (!authorizationEndpoint) {
+    error.value = t("oauth_provider_invalid", {
+      defaultValue: "This OAuth provider has an invalid authorization URL.",
+    });
+    return;
+  }
   const state = randomBase64Url(24);
   const redirectUri = `${window.location.origin}/oauth/callback`;
   const verifier = provider.use_pkce ? randomBase64Url(48) : undefined;
@@ -218,7 +221,7 @@ async function startOAuth(provider: PublicOAuthProvider) {
     params.set("code_challenge", await challenge);
     params.set("code_challenge_method", "S256");
   }
-  window.location.assign(`${provider.authorization_endpoint}?${params}`);
+  window.location.assign(`${authorizationEndpoint}?${params}`);
 }
 </script>
 

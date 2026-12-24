@@ -128,7 +128,12 @@ const markdownHtmlWithoutImagesPolicy: sanitizeHtml.IOptions = {
   ...markdownHtmlPolicy,
   allowedTags: Array.isArray(markdownHtmlPolicy.allowedTags)
     ? markdownHtmlPolicy.allowedTags.filter(
-        tag => tag !== "img" && tag !== "picture",
+        tag =>
+          tag !== "img" &&
+          tag !== "picture" &&
+          tag !== "video" &&
+          tag !== "audio" &&
+          tag !== "source",
       )
     : [],
 };
@@ -358,9 +363,11 @@ function createMarkdown() {
   return md;
 }
 
-export const markdown = createMarkdown();
-export const markdownWithoutImages = createMarkdown().disable("image");
-export const markdownInlineLimited = new MarkdownIt("zero").enable([
+// Deliberately not exported: every render must go through the sanitize-html
+// policies above. Exporting raw instances invites XSS bypasses.
+const markdown = createMarkdown();
+const markdownWithoutImages = createMarkdown().disable("image");
+const markdownInlineLimited = new MarkdownIt("zero").enable([
   "emphasis",
   "backticks",
   "strikethrough",

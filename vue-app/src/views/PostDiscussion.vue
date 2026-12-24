@@ -95,9 +95,9 @@
             }}</var-button
           >
           <div v-else>
-            <p v-if="postView.post.url">
+            <p v-if="safeExternalUrl(postView.post.url)">
               <a
-                :href="postView.post.url"
+                :href="safeExternalUrl(postView.post.url)"
                 :target="
                   effectiveUserPreferences.open_links_in_new_tab
                     ? '_blank'
@@ -152,7 +152,7 @@
               "
               :src="iframeSource"
               :title="t('video_embed', { defaultValue: 'Embedded video' })"
-              sandbox="allow-same-origin allow-scripts"
+              sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
               allowfullscreen
               referrerpolicy="strict-origin-when-cross-origin"
             />
@@ -251,14 +251,14 @@
                 <template #menu>
                   <div class="post-more-menu">
                     <a
-                      v-if="postView.post.url"
-                      :href="postView.post.url"
+                      v-if="safeExternalUrl(postView.post.url)"
+                      :href="safeExternalUrl(postView.post.url)"
                       target="_blank"
                       rel="noopener noreferrer nofollow"
                       >{{ t("link", { defaultValue: "Original link" }) }}</a
                     >
                     <a
-                      :href="postView.post.ap_id"
+                      :href="safeExternalUrl(postView.post.ap_id)"
                       target="_blank"
                       rel="noopener noreferrer"
                       >{{
@@ -1124,6 +1124,7 @@ import { adultConsentRequired } from "../services/consent";
 import { isAudio, isVideo } from "../services/media";
 import { confirmWithVarlet } from "../services/confirmation";
 import { refreshUnreadCounts } from "../services/unread";
+import { safeEmbedUrl, safeExternalUrl } from "../services/url";
 
 type DiscussionData = {
   post: GetPostResponse;
@@ -1162,7 +1163,7 @@ const audioSource = computed(() => {
   return post.url && isAudio(post.url) ? post.url : undefined;
 });
 const iframeSource = computed(() => {
-  const source = postView.value?.post.embed_video_url;
+  const source = safeEmbedUrl(postView.value?.post.embed_video_url);
   return source && !isVideo(source) && !isAudio(source) ? source : undefined;
 });
 const comments = computed(() => discussion.value?.comments.items ?? []);

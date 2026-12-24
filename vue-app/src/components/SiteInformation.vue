@@ -53,8 +53,8 @@
       {{ t("active_plugins") }}:
       <template v-for="plugin in site.active_plugins" :key="plugin.name">
         <var-link
-          v-if="plugin.url"
-          :href="plugin.url"
+          v-if="safeExternalUrl(plugin.url)"
+          :href="safeExternalUrl(plugin.url)"
           :title="plugin.description"
           >{{ plugin.name }}</var-link
         >
@@ -90,6 +90,7 @@
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
 import { openPostComposer } from "../services/postComposer";
+import { safeExternalUrl } from "../services/url";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
 import type { GetSiteResponse, MyUserInfo } from "lemmy-js-client";

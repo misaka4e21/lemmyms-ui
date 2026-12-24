@@ -228,7 +228,7 @@ describe("Markdown editor", () => {
 
   it("restores drafts only from the matching composition context", async () => {
     localStorage.setItem(
-      "lemmyms:markdown-draft:post:create",
+      "lemmyms:markdown-draft:anonymous:post:create",
       "Recovered draft",
     );
     const mountEditor = async (contextKey: string) => {

@@ -611,7 +611,10 @@ async function revalidateShell(options: { reloadRoute?: boolean } = {}) {
     } else {
       clearUnreadCounts();
     }
-    if (authChanged || accountChanged) postComposer.value = undefined;
+    if (authChanged || accountChanged) {
+      postComposer.value = undefined;
+      clearMarkdownDrafts();
+    }
 
     const current = router.currentRoute.value;
     if (wasAuthenticated && !user && current.meta.requiresAuth) {

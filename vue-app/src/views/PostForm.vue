@@ -506,6 +506,12 @@ async function loadCompositionSuggestions(sequence: number) {
 }
 async function submit() {
   if (!selectedCommunityId.value || !title.value.trim() || busy.value) return;
+  if (url.value.trim() && !validPostUrl.value) {
+    error.value = t("invalid_url", {
+      defaultValue: "The link must be a valid http(s) URL.",
+    });
+    return;
+  }
   busy.value = true;
   error.value = "";
   try {
