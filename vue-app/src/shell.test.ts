@@ -31,10 +31,7 @@ import App from "./App.vue";
 import { createLocalization } from "./services/localization";
 import { createAppRouter } from "./router";
 import { ApiError, lemmyApi } from "./services/api";
-import {
-  clearInstallationSession,
-  INSTALLATION_ADMIN_TOKEN_KEY,
-} from "./services/installationAdminSession";
+import { clearInstallationSession } from "./services/installationAdminSession";
 import { clearSession } from "./services/session";
 import { clearUnreadCounts } from "./services/unread";
 
@@ -61,7 +58,12 @@ describe("responsive navigation shell", () => {
     const getSite = vi.spyOn(lemmyApi, "getSite");
     const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
     const getUnreadCounts = vi.spyOn(lemmyApi, "getUnreadCounts");
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: "not_logged_in" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     clearInstallationSession();
     const localization = await createLocalization("en");
@@ -87,7 +89,11 @@ describe("responsive navigation shell", () => {
     expect(host.querySelector(".app-shell")).toBeNull();
     expect(host.querySelector(".app-navigation")).toBeNull();
     expect(host.querySelector(".post-composer")).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v4/installation/me",
+      expect.objectContaining({ credentials: "same-origin" }),
+    );
     expect(getSite).not.toHaveBeenCalled();
     expect(getMyUser).not.toHaveBeenCalled();
     expect(getUnreadCounts).not.toHaveBeenCalled();
@@ -107,7 +113,15 @@ describe("responsive navigation shell", () => {
     const getSite = vi.spyOn(lemmyApi, "getSite");
     const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
     const getUnreadCounts = vi.spyOn(lemmyApi, "getUnreadCounts");
-    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: "not_logged_in" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
     clearInstallationSession();
     const localization = await createLocalization("en");
     const router = createAppRouter();
@@ -165,7 +179,6 @@ describe("responsive navigation shell", () => {
     const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
     const getUnreadCounts = vi.spyOn(lemmyApi, "getUnreadCounts");
     clearInstallationSession();
-    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "valid-jwt");
     const localization = await createLocalization("en");
     const router = createAppRouter();
     await router.push("/installation");

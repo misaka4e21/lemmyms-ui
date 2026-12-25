@@ -17,10 +17,6 @@ export type InstallationAdminLogin = {
   password: string;
 };
 
-export type InstallationAdminLoginResponse = {
-  jwt: string;
-};
-
 export type InstallationAdminView = {
   id: number;
   username: string;
@@ -181,12 +177,10 @@ export type InstallationPageParams = {
 };
 
 export type InstallationAuthAdapter = {
-  getToken: () => string | undefined;
   onUnauthorized: () => void;
 };
 
 let authAdapter: InstallationAuthAdapter = {
-  getToken: () => undefined,
   onUnauthorized: () => undefined,
 };
 
@@ -194,7 +188,6 @@ export function setInstallationAuthAdapter(
   adapter: InstallationAuthAdapter | undefined,
 ) {
   authAdapter = adapter ?? {
-    getToken: () => undefined,
     onUnauthorized: () => undefined,
   };
 }
@@ -202,7 +195,7 @@ export function setInstallationAuthAdapter(
 type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
-  auth?: boolean;
+  handleUnauthorized?: boolean;
 };
 
 function queryString(
@@ -222,21 +215,17 @@ async function installationRequest<T>(
 ): Promise<T> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
-  if (options.auth !== false) {
-    const token = authAdapter.getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
 
   const response = await fetch(`${INSTALLATION_API_BASE}${path}`, {
     method: options.method ?? "GET",
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    credentials: "omit",
+    credentials: "same-origin",
     cache: "no-store",
   });
   const payload: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
-    if (response.status === 401 && options.auth !== false) {
+    if (response.status === 401 && options.handleUnauthorized !== false) {
       authAdapter.onUnauthorized();
     }
     const data = payload as { error?: string; message?: string } | undefined;
@@ -254,11 +243,11 @@ async function installationRequest<T>(
 
 export function installationAdminLogin(
   request: InstallationAdminLogin,
-): Promise<InstallationAdminLoginResponse> {
+): Promise<InstallationSuccessResponse> {
   return installationRequest("/login", {
     method: "POST",
     body: request,
-    auth: false,
+    handleUnauthorized: false,
   });
 }
 

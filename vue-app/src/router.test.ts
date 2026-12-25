@@ -12,10 +12,7 @@ import {
 } from "./router";
 import { lemmyApi } from "./services/api";
 import { getInstallationAdminMe } from "./services/installationAdmin";
-import {
-  clearInstallationSession,
-  INSTALLATION_ADMIN_TOKEN_KEY,
-} from "./services/installationAdminSession";
+import { clearInstallationSession } from "./services/installationAdminSession";
 import { sessionState } from "./services/session";
 
 describe("Vue route table", () => {
@@ -74,7 +71,12 @@ describe("Vue route table", () => {
   it("redirects unauthenticated deployment routes without site API calls", async () => {
     const getSite = vi.spyOn(lemmyApi, "getSite");
     const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: "not_logged_in" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
     vi.stubGlobal("fetch", fetchMock);
     const router = createAppRouter(createMemoryHistory());
 
@@ -84,12 +86,16 @@ describe("Vue route table", () => {
     expect(router.currentRoute.value.query.prev).toBe(
       "/installation?tab=audit",
     );
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v4/installation/me",
+      expect.objectContaining({ credentials: "same-origin" }),
+    );
     expect(getSite).not.toHaveBeenCalled();
     expect(getMyUser).not.toHaveBeenCalled();
   });
 
-  it("validates a stored deployment session and skips site lookup on direct navigation and reload", async () => {
+  it("validates the cookie deployment session and skips site lookup on direct navigation and reload", async () => {
     const admin = {
       id: 1,
       username: "operator",
@@ -107,7 +113,6 @@ describe("Vue route table", () => {
     const getSite = vi.spyOn(lemmyApi, "getSite");
     const getMyUser = vi.spyOn(lemmyApi, "getMyUser");
     clearInstallationSession();
-    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "valid-jwt");
     const firstRouter = createAppRouter(createMemoryHistory());
 
     await firstRouter.push("/installation?tab=audit");
@@ -119,14 +124,13 @@ describe("Vue route table", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/v4/installation/me",
       expect.objectContaining({
-        headers: { Authorization: "Bearer valid-jwt" },
-        credentials: "omit",
+        headers: {},
+        credentials: "same-origin",
         cache: "no-store",
       }),
     );
 
     clearInstallationSession();
-    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "valid-jwt");
     const reloadedRouter = createAppRouter(createMemoryHistory());
     await reloadedRouter.push("/installation?tab=audit");
     expect(reloadedRouter.currentRoute.value.name).toBe("installation-admin");
@@ -148,7 +152,6 @@ describe("Vue route table", () => {
     );
     const getSite = vi.spyOn(lemmyApi, "getSite");
     clearInstallationSession();
-    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "expired-jwt");
     const router = createAppRouter(createMemoryHistory());
 
     await router.push("/installation?tab=settings");
@@ -157,9 +160,7 @@ describe("Vue route table", () => {
     expect(router.currentRoute.value.query.prev).toBe(
       "/installation?tab=settings",
     );
-    expect(
-      window.sessionStorage.getItem(INSTALLATION_ADMIN_TOKEN_KEY),
-    ).toBeNull();
+    expect(window.sessionStorage.length).toBe(0);
     expect(getSite).not.toHaveBeenCalled();
     expect(sessionState.value).toBe(siteSessionBefore);
   });
@@ -204,7 +205,6 @@ describe("Vue route table", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
     clearInstallationSession();
-    window.sessionStorage.setItem(INSTALLATION_ADMIN_TOKEN_KEY, "valid-jwt");
     const router = createAppRouter(createMemoryHistory());
     await router.push("/installation?tab=audit");
     const siteSessionBefore = sessionState.value;

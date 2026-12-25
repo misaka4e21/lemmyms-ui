@@ -43,47 +43,42 @@ afterEach(() => {
 });
 
 describe("installation administration API", () => {
-  it("sends login without authorization and keeps deployment credentials isolated", async () => {
+  it("sends login with same-origin credentials and no authorization header", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(jsonResponse({ jwt: "installation-jwt" }));
+      .mockResolvedValue(jsonResponse({ success: true }));
     vi.stubGlobal("fetch", fetchMock);
     const onUnauthorized = vi.fn();
-    setInstallationAuthAdapter({
-      getToken: () => "installation-jwt",
-      onUnauthorized,
-    });
+    setInstallationAuthAdapter({ onUnauthorized });
 
     await expect(
       installationAdminLogin({ username: "operator", password: "secret" }),
-    ).resolves.toEqual({ jwt: "installation-jwt" });
+    ).resolves.toEqual({ success: true });
 
     expect(fetchMock).toHaveBeenCalledWith("/api/v4/installation/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username: "operator", password: "secret" }),
-      credentials: "omit",
+      credentials: "same-origin",
       cache: "no-store",
     });
     expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
-  it("sends the deployment bearer token only on authenticated operations", async () => {
+  it("relies on the browser cookie without adding an authorization header", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 1 }));
     vi.stubGlobal("fetch", fetchMock);
-    const getToken = vi.fn(() => "installation-jwt");
-    setInstallationAuthAdapter({ getToken, onUnauthorized: vi.fn() });
+    setInstallationAuthAdapter({ onUnauthorized: vi.fn() });
 
     await expect(getInstallationAdminMe()).resolves.toEqual({ id: 1 });
 
     expect(fetchMock).toHaveBeenCalledWith("/api/v4/installation/me", {
       method: "GET",
-      headers: { Authorization: "Bearer installation-jwt" },
+      headers: {},
       body: undefined,
-      credentials: "omit",
+      credentials: "same-origin",
       cache: "no-store",
     });
-    expect(getToken).toHaveBeenCalledOnce();
   });
 
   it("omits content type on authenticated requests without a body", async () => {
@@ -91,18 +86,15 @@ describe("installation administration API", () => {
       .fn()
       .mockResolvedValue(jsonResponse({ success: true }));
     vi.stubGlobal("fetch", fetchMock);
-    setInstallationAuthAdapter({
-      getToken: () => "installation-jwt",
-      onUnauthorized: vi.fn(),
-    });
+    setInstallationAuthAdapter({ onUnauthorized: vi.fn() });
 
     await installationAdminLogout();
 
     expect(fetchMock).toHaveBeenCalledWith("/api/v4/installation/logout", {
       method: "POST",
-      headers: { Authorization: "Bearer installation-jwt" },
+      headers: {},
       body: undefined,
-      credentials: "omit",
+      credentials: "same-origin",
       cache: "no-store",
     });
   });
@@ -317,25 +309,21 @@ describe("installation administration API", () => {
   ])("%s", async (_name, request, method, path, body) => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ ok: true }));
     vi.stubGlobal("fetch", fetchMock);
-    setInstallationAuthAdapter({
-      getToken: () => "installation-jwt",
-      onUnauthorized: vi.fn(),
-    });
+    setInstallationAuthAdapter({ onUnauthorized: vi.fn() });
 
     await request();
 
     const expectedHeaders =
       body === undefined
-        ? { Authorization: "Bearer installation-jwt" }
+        ? {}
         : {
             "Content-Type": "application/json",
-            Authorization: "Bearer installation-jwt",
           };
     expect(fetchMock).toHaveBeenCalledWith(path, {
       method,
       headers: expectedHeaders,
       body,
-      credentials: "omit",
+      credentials: "same-origin",
       cache: "no-store",
     });
   });
@@ -350,10 +338,7 @@ describe("installation administration API", () => {
         ),
     );
     const onUnauthorized = vi.fn();
-    setInstallationAuthAdapter({
-      getToken: () => "expired-jwt",
-      onUnauthorized,
-    });
+    setInstallationAuthAdapter({ onUnauthorized });
 
     const request = getInstallationAdminMe();
     await expect(request).rejects.toMatchObject({
@@ -375,10 +360,7 @@ describe("installation administration API", () => {
         ),
     );
     const onUnauthorized = vi.fn();
-    setInstallationAuthAdapter({
-      getToken: () => "existing-jwt",
-      onUnauthorized,
-    });
+    setInstallationAuthAdapter({ onUnauthorized });
 
     await expect(
       installationAdminLogin({ username: "operator", password: "wrong" }),
@@ -397,10 +379,7 @@ describe("installation administration API", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
     const onUnauthorized = vi.fn();
-    setInstallationAuthAdapter({
-      getToken: () => "installation-jwt",
-      onUnauthorized,
-    });
+    setInstallationAuthAdapter({ onUnauthorized });
 
     await expect(listInstallationSites()).rejects.toMatchObject({
       message: "Denied",

@@ -23,7 +23,7 @@ async function importSessionModule() {
 
 function mockAuthenticationFetch() {
   return vi.fn().mockImplementation(async (input: string) => {
-    if (input.endsWith("/login")) return jsonResponse({ jwt: "issued-jwt" });
+    if (input.endsWith("/login")) return jsonResponse({ success: true });
     if (input.endsWith("/me")) return jsonResponse(admin);
     throw new Error(`Unexpected request: ${input}`);
   });
@@ -36,14 +36,11 @@ afterEach(() => {
 });
 
 describe("installation administration session", () => {
-  it("restores a stored token and validates it through the current administrator endpoint", async () => {
+  it("loads the cookie session through /me on page entry", async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse(admin));
     vi.stubGlobal("fetch", fetchMock);
     const session = await importSessionModule();
-    window.sessionStorage.setItem(
-      session.INSTALLATION_ADMIN_TOKEN_KEY,
-      "stored-jwt",
-    );
+    expect(session.installationSessionStatus.value).toBe("unknown");
 
     await expect(session.loadInstallationSession()).resolves.toEqual(admin);
 
@@ -51,14 +48,15 @@ describe("installation administration session", () => {
     expect(session.installationAdmin.value).toEqual(admin);
     expect(fetchMock).toHaveBeenCalledWith("/api/v4/installation/me", {
       method: "GET",
-      headers: { Authorization: "Bearer stored-jwt" },
+      headers: {},
       body: undefined,
-      credentials: "omit",
+      credentials: "same-origin",
       cache: "no-store",
     });
+    expect(window.sessionStorage.length).toBe(0);
   });
 
-  it("signs in, stores the token in the browser tab, and loads the administrator", async () => {
+  it("signs in without storing a token and loads the administrator", async () => {
     const fetchMock = mockAuthenticationFetch();
     vi.stubGlobal("fetch", fetchMock);
     const session = await importSessionModule();
@@ -71,33 +69,28 @@ describe("installation administration session", () => {
     ).resolves.toEqual(admin);
 
     expect(session.installationSessionStatus.value).toBe("authenticated");
-    expect(
-      window.sessionStorage.getItem(session.INSTALLATION_ADMIN_TOKEN_KEY),
-    ).toBe("issued-jwt");
-    expect(Object.keys(window.sessionStorage)).toEqual([
-      session.INSTALLATION_ADMIN_TOKEN_KEY,
-    ]);
-    expect(window.location.href).not.toContain("issued-jwt");
+    expect(session.installationAdmin.value).toEqual(admin);
+    expect(window.sessionStorage.length).toBe(0);
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
       "/api/v4/installation/login",
       expect.objectContaining({
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "omit",
+        credentials: "same-origin",
       }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
       "/api/v4/installation/me",
       expect.objectContaining({
-        headers: { Authorization: "Bearer issued-jwt" },
-        credentials: "omit",
+        headers: {},
+        credentials: "same-origin",
       }),
     );
   });
 
-  it("falls back to memory when browser storage is restricted", async () => {
+  it("does not access browser storage", async () => {
     const original = Object.getOwnPropertyDescriptor(window, "sessionStorage");
     Object.defineProperty(window, "sessionStorage", {
       configurable: true,
@@ -133,6 +126,8 @@ describe("installation administration session", () => {
         ),
     );
     const session = await importSessionModule();
+    const listener = vi.fn();
+    session.onInstallationSessionEnded(listener);
 
     await expect(
       session.loginInstallationAdminSession({
@@ -143,9 +138,8 @@ describe("installation administration session", () => {
 
     expect(session.installationSessionStatus.value).toBe("anonymous");
     expect(session.installationAdmin.value).toBeUndefined();
-    expect(
-      window.sessionStorage.getItem(session.INSTALLATION_ADMIN_TOKEN_KEY),
-    ).toBeNull();
+    expect(listener).not.toHaveBeenCalled();
+    expect(window.sessionStorage.length).toBe(0);
   });
 
   it("keeps the session when sign-out fails and clears it when revocation succeeds", async () => {
@@ -165,17 +159,12 @@ describe("installation administration session", () => {
     ).rejects.toMatchObject({ message: "server_error", status: 500 });
     expect(session.installationSessionStatus.value).toBe("authenticated");
     expect(session.installationAdmin.value).toEqual(admin);
-    expect(
-      window.sessionStorage.getItem(session.INSTALLATION_ADMIN_TOKEN_KEY),
-    ).toBe("issued-jwt");
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: true }));
     await session.logoutInstallationAdminSession();
     expect(session.installationSessionStatus.value).toBe("anonymous");
     expect(session.installationAdmin.value).toBeUndefined();
-    expect(
-      window.sessionStorage.getItem(session.INSTALLATION_ADMIN_TOKEN_KEY),
-    ).toBeNull();
+    expect(window.sessionStorage.length).toBe(0);
   });
 
   it("keeps the session after a rejected password change and clears it after success", async () => {
@@ -204,12 +193,35 @@ describe("installation administration session", () => {
     await session.changeInstallationAdminPasswordSession(request);
     expect(session.installationSessionStatus.value).toBe("anonymous");
     expect(session.installationAdmin.value).toBeUndefined();
-    expect(
-      window.sessionStorage.getItem(session.INSTALLATION_ADMIN_TOKEN_KEY),
-    ).toBeNull();
+    expect(window.sessionStorage.length).toBe(0);
   });
 
-  it("clears an expired session and notifies listeners once", async () => {
+  it("clears an expired session and notifies listeners once when a later request is unauthorized", async () => {
+    const fetchMock = mockAuthenticationFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    const session = await importSessionModule();
+    await session.loginInstallationAdminSession({
+      username: "operator",
+      password: "valid-password",
+    });
+    const listener = vi.fn();
+    const unsubscribe = session.onInstallationSessionEnded(listener);
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ error: "not_logged_in" }, 401, "Unauthorized"),
+    );
+
+    await expect(
+      session.logoutInstallationAdminSession(),
+    ).rejects.toMatchObject({ status: 401 });
+
+    expect(listener).toHaveBeenCalledOnce();
+    expect(session.installationSessionStatus.value).toBe("anonymous");
+    expect(session.installationAdmin.value).toBeUndefined();
+    expect(window.sessionStorage.length).toBe(0);
+    unsubscribe();
+  });
+
+  it("does not notify for an already anonymous session", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -219,30 +231,11 @@ describe("installation administration session", () => {
         ),
     );
     const session = await importSessionModule();
-    window.sessionStorage.setItem(
-      session.INSTALLATION_ADMIN_TOKEN_KEY,
-      "expired-jwt",
-    );
-    const listener = vi.fn();
-    const unsubscribe = session.onInstallationSessionEnded(listener);
-
-    await expect(session.loadInstallationSession()).resolves.toBeUndefined();
-
-    expect(listener).toHaveBeenCalledOnce();
-    expect(session.installationSessionStatus.value).toBe("anonymous");
-    expect(session.installationAdmin.value).toBeUndefined();
-    expect(
-      window.sessionStorage.getItem(session.INSTALLATION_ADMIN_TOKEN_KEY),
-    ).toBeNull();
-    unsubscribe();
-  });
-
-  it("does not notify for an already anonymous session", async () => {
-    const session = await importSessionModule();
     const listener = vi.fn();
     session.onInstallationSessionEnded(listener);
 
     await expect(session.loadInstallationSession()).resolves.toBeUndefined();
     expect(listener).not.toHaveBeenCalled();
+    expect(session.installationSessionStatus.value).toBe("anonymous");
   });
 });

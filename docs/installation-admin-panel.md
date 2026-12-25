@@ -12,9 +12,11 @@ The deployment administration API is documented in the backend repository at `do
 
 ## Session behavior
 
-The deployment login returns a JSON token. The browser keeps that token in tab-scoped `sessionStorage` and sends it only as an `Authorization: Bearer` header to `/api/v4/installation/*` requests. Deployment requests omit site cookies, and the site client does not use the deployment token. A site session does not authorize the panel.
+The deployment login sets a host-only `installation_admin_jwt` cookie with `Path=/api/v4/installation`, `HttpOnly`, `SameSite=Lax`, a one-day lifetime, and `Secure` when the deployment uses HTTPS. The login response body contains no token. Browser code does not read the cookie or store a deployment token in `sessionStorage` or `localStorage`.
 
-The panel clears its saved session after sign-out, a rejected session response, or a successful password change. Sign-out revokes only the current backend session. A password change revokes every session for the current administrator, so the panel returns to `/installation/login` with a notice to sign in again. If browser storage is unavailable, sign-in still works for the current page but a reload requires signing in again.
+Deployment requests use same-origin browser credentials and do not add an `Authorization` header. The cookie path keeps the installation credential off site API requests. A site `jwt` cookie can still reach `/api/v4/installation/*` because its path is `/`, and the backend ignores it for installation authentication. A site session does not authorize the panel.
+
+The panel restores its in-memory state through `/api/v4/installation/me` when a deployment route loads. Closing a tab no longer ends the session, and other tabs validate the shared cookie on load. The panel clears its in-memory session after sign-out, a rejected session response, or a successful password change. Sign-out revokes only the current backend session. A password change revokes every session for the current administrator, so the panel returns to `/installation/login` with a notice to sign in again. Logout and password change clear the cookie through the backend. Other tabs clear when their next request returns unauthorized.
 
 ## Panel sections
 
@@ -41,6 +43,7 @@ The panel intentionally leaves operations the backend does not expose to the bac
 
 - Open `/installation` and `/installation/login` directly on the deployment origin, both with a normal site and with no enabled site.
 - Confirm browser network traffic from deployment pages contains no `/api/v4/site` or site account requests.
-- Confirm deployment API requests send no site cookies and carry the bearer token only on `/api/v4/installation/*` paths.
+- Confirm deployment API requests use same-origin credentials, add no `Authorization` header, carry the `installation_admin_jwt` cookie, and leave no deployment token in browser storage.
+- Confirm site API requests do not carry `installation_admin_jwt` and do not treat it as site authorization.
 - Keep a site session open in one tab and a deployment session in another. Confirm each session works only in its own administration area.
 - Exercise site provisioning, lifecycle changes, site SMTP updates and clears, site removal, administrator creation and deletion, email updates and clears, instance denials, media retries, audit pagination, sign-out, and password-change session revocation.
