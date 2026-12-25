@@ -24,7 +24,7 @@ The frontend SHALL serve the deployment administration panel at `/installation` 
 - **THEN** the same route loads without depending on a site Host match
 
 ### Requirement: Deployment session is isolated from site sessions
-Sign-in SHALL use the deployment administrator login operation. Authenticated deployment requests SHALL send the deployment token only to `/api/v4/installation/*` paths in the authorization header and MUST omit site cookies. A site session MUST NOT authorize deployment routes, and a deployment token MUST NOT authorize site requests or change site account state. The panel SHALL keep the deployment session across reloads in the same browser tab and clear it after sign-out, password change, or an unauthorized response.
+Sign-in SHALL use the deployment login operation and the same-origin HttpOnly installation cookie. Authenticated requests SHALL use same-origin browser credentials and MUST NOT add an Authorization header or store a deployment token in browser storage. The client MUST NOT read the cookie. A site session MUST NOT authorize deployment routes, and the deployment cookie MUST NOT authorize site requests. The panel SHALL restore the session through `/me`, keep it across reloads and tabs while valid, and clear in-memory state after sign-out, password change, or an unauthorized response.
 
 #### Scenario: A site session opens the panel
 - **WHEN** the browser has a site session but no deployment session and opens `/installation`
@@ -33,16 +33,22 @@ Sign-in SHALL use the deployment administrator login operation. Authenticated de
 
 #### Scenario: A deployment session is present during site requests
 - **WHEN** the client sends a site API request in a browser that also has a deployment session
-- **THEN** the deployment token is not sent as site authorization
+- **THEN** the installation cookie path keeps it off the site API request
+- **AND** the client does not add the installation credential as site authorization
 
 #### Scenario: Deployment session is rejected
 - **WHEN** a deployment request returns unauthorized because the session expired or was revoked
-- **THEN** the client clears the deployment session
+- **THEN** the client clears its in-memory deployment session
 - **AND** redirects to `/installation/login`
 
 #### Scenario: Token stays out of URLs and non-deployment requests
-- **WHEN** the browser renders deployment routes or sends site requests
-- **THEN** the deployment token is absent from route paths, query strings, page content, and non-deployment request headers
+- **WHEN** the browser renders deployment routes or sends deployment requests
+- **THEN** no deployment token appears in route paths, query strings, page content, `sessionStorage`, `localStorage`, or request headers
+
+#### Scenario: Reload restores the cookie session
+- **WHEN** the browser refreshes `/installation` while the installation cookie is valid
+- **THEN** the client validates the session through `/api/v4/installation/me`
+- **AND** renders the deployment panel without site API requests
 
 ### Requirement: Deployment sign-in and sign-out
 The sign-in page SHALL collect a username and password, disable submission while a request is pending, and show a generic error that does not reveal whether the username exists. Successful sign-in SHALL open the panel and load the current administrator. Sign-out SHALL revoke the current deployment session, clear local session state, and return to the sign-in page without revoking other sessions.
