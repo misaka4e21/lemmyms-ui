@@ -70,11 +70,11 @@ Use Nginx in the frontend image as the static web server and backend reverse pro
 
 ### Translation catalog source
 
-Point the `lemmy-translations` git submodule at `https://github.com/misaka4e21/lemmyms-translations`, tracking `main`. Builds and CI initialize submodules recursively and consume the pinned submodule commit, keeping catalog updates explicit and reproducible.
+Point the `lemmy-translations` git submodule at `https://github.com/LemmyMS/lemmyms-translations`, tracking `main`. Builds and CI initialize submodules recursively and consume the pinned submodule commit, keeping catalog updates explicit and reproducible.
 
 ### Container image publishing
 
-Add a GitHub Actions workflow that builds the primary Dockerfile on pull requests without pushing. Branch pushes and `v*` tags build and publish `ghcr.io/misaka4e21/lemmyms-ui` with branch or version metadata tags and a commit SHA tag. Use Buildx, GitHub Actions layer cache, and the workflow's `GITHUB_TOKEN` with package write permission. Keep image coordinates and trigger behavior in the workflow rather than deployment-specific machine configuration.
+Add a GitHub Actions workflow that builds the primary Dockerfile on pull requests without pushing. Branch pushes and `v*` tags build and publish `ghcr.io/lemmyms/lemmyms-ui` with branch or version metadata tags and a commit SHA tag. Use Buildx, GitHub Actions layer cache, and the workflow's `GITHUB_TOKEN` with package write permission. Keep image coordinates and trigger behavior in the workflow rather than deployment-specific machine configuration.
 
 ### Frontend parity review
 

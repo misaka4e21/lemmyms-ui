@@ -11,9 +11,9 @@ body:
       label: Requirements
       description: Before you create a feature request, please carefully check the following –
       options:
-        - label: This is a feature request and not a bug report. Otherwise, please create a new [bug report](https://github.com/LemmyNet/lemmy-ui/issues/new?assignees=&labels=bug%2Ctriage&projects=&template=BUG_REPORT.yml) instead.
+        - label: This is a feature request and not a bug report. Otherwise, please create a new [bug report](https://github.com/LemmyMS/lemmyms-ui/issues/new?assignees=&labels=bug%2Ctriage&projects=&template=BUG_REPORT.yml) instead.
           required: true
-        - label: Please [check](https://github.com/LemmyNet/lemmy-ui/issues) to see if this request (or a similar one) already exists.
+        - label: Please [check](https://github.com/LemmyMS/lemmyms-ui/issues) to see if this request (or a similar one) already exists.
           required: true
         - label: It's a single feature. Please don't request multiple features in one issue.
           required: true

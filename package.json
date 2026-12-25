@@ -2,7 +2,7 @@
   "name": "lemmyms-ui",
   "version": "1.0.0-beta.3",
   "description": "An isomorphic UI for lemmy",
-  "repository": "https://github.com/misaka4e21/lemmyms-ui",
+  "repository": "https://github.com/LemmyMS/lemmyms-ui",
   "license": "AGPL-3.0",
   "author": "Dessalines <tyhou13@gmx.com>",
   "scripts": {

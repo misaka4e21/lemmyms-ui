@@ -7,9 +7,9 @@ cd "$CWD/../"
 new_tag="$1"
 
 # Old deploy
-# sudo docker build . --tag dessalines/lemmy-ui:$new_tag --platform=linux/amd64 --push
-# sudo docker build . --tag dessalines/lemmy-ui:$new_tag --platform=linux/amd64
-# sudo docker push dessalines/lemmy-ui:$new_tag
+# sudo docker build . --tag ghcr.io/lemmyms/lemmyms-ui:$new_tag --platform=linux/amd64 --push
+# sudo docker build . --tag ghcr.io/lemmyms/lemmyms-ui:$new_tag --platform=linux/amd64
+# sudo docker push ghcr.io/lemmyms/lemmyms-ui:$new_tag
 
 # Upgrade version
 pnpm version $new_tag

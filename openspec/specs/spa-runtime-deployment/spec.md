@@ -74,14 +74,14 @@ The deployment MUST preserve the existing manifest, service worker, theme and co
 - **THEN** the deployment returns the matching resource with an appropriate content type
 
 ### Requirement: Translation catalogs use the LemmyMS translations source
-The `lemmy-translations` submodule MUST track `https://github.com/misaka4e21/lemmyms-translations` on its `main` branch, and builds MUST use the pinned submodule revision checked out with recursive submodule initialization.
+The `lemmy-translations` submodule MUST track `https://github.com/LemmyMS/lemmyms-translations` on its `main` branch, and builds MUST use the pinned submodule revision checked out with recursive submodule initialization.
 
 #### Scenario: Build with translation catalogs
 - **WHEN** a build checks out the repository and initializes submodules recursively
 - **THEN** the translation catalogs are taken from the pinned commit of the LemmyMS translations repository and are included in the frontend build
 
 ### Requirement: Frontend images are built and published to GHCR
-GitHub Actions MUST build the primary Docker image for pull requests without publishing it, and MUST publish images to `ghcr.io/misaka4e21/lemmyms-ui` for branch pushes and `v*` tag pushes. Published images MUST include branch or version tags and a commit SHA tag.
+GitHub Actions MUST build the primary Docker image for pull requests without publishing it, and MUST publish images to `ghcr.io/lemmyms/lemmyms-ui` for branch pushes and `v*` tag pushes. Published images MUST include branch or version tags and a commit SHA tag.
 
 #### Scenario: Validate a pull request image
 - **WHEN** a pull request workflow runs

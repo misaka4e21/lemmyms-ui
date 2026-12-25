@@ -13,11 +13,11 @@ body:
       options:
         - label: This is a bug report, and if not, please post to https://lemmy.ml/c/lemmy_support instead.
           required: true
-        - label: Please [check](https://github.com/LemmyNet/lemmy-ui/issues) to see if this issue already exists.
+        - label: Please [check](https://github.com/LemmyMS/lemmyms-ui/issues) to see if this issue already exists.
           required: true
         - label: It's a single bug. Do not report multiple bugs in one issue.
           required: true
-        - label: It's a frontend issue, not a backend issue; Otherwise please create an issue on the [backend repo](https://github.com/LemmyNet/lemmy) instead.
+        - label: It's a frontend issue, not a backend issue; Otherwise please create an issue on the [backend repo](https://github.com/LemmyMS/lemmyms) instead.
           required: true
   - type: textarea
     id: summary

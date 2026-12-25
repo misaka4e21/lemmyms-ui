@@ -70,7 +70,7 @@ fallback.
 
 GitHub Actions builds the primary `Dockerfile` on pull requests without
 publishing. Branch pushes and `v*` tags publish
-`ghcr.io/misaka4e21/lemmyms-ui` with branch or version and commit SHA tags. The
+`ghcr.io/lemmyms/lemmyms-ui` with branch or version and commit SHA tags. The
 workflow checks out the translations submodule recursively. Keep the previously
 deployed image tag available until staging parity checks pass and the release is
 accepted; selecting its tag rolls back the frontend image.

@@ -48,9 +48,9 @@
 - [x] 6.2 Configure SPA fallback and same-origin API access without intercepting API, media, discovery, health, or federation paths; verify direct route refreshes and both HTML and ActivityPub requests on overlapping routes through the target proxy.
 - [x] 6.3 Preserve RSS redirects, manifest, service worker, theme and code-theme resources, and the post embed page; verify feed-reader redirects, PWA resource types, and embed rendering through the complete proxy chain.
 - [x] 6.4 Resolve and document any required route-specific proxy policy, including the frame header for embeds; verify the documented deployment configuration matches the LemmyMultisite frontend service contract without embedding machine-specific paths.
-- [x] 6.5 Update the `lemmy-translations` submodule upstream to `https://github.com/misaka4e21/lemmyms-translations` on `main`; verify the repository tracks its pinned revision and CI/builds initialize the submodule recursively.
+- [x] 6.5 Update the `lemmy-translations` submodule upstream to `https://github.com/LemmyMS/lemmyms-translations` on `main`; verify the repository tracks its pinned revision and CI/builds initialize the submodule recursively.
 - [x] 6.6 Update the primary Dockerfile to build the SPA and serve it with Nginx, including runtime-configurable LemmyMultisite proxy upstreams, preserved host/cookie/forwarding headers, and ActivityPub content negotiation; verify SPA routes, assets, and proxied backend paths.
-- [x] 6.7 Add a GitHub Actions workflow that builds pull requests without publishing and publishes branch and `v*` tag images to `ghcr.io/misaka4e21/lemmyms-ui` with branch/version and commit SHA tags; verify workflow permissions, submodule checkout, build, and tag metadata.
+- [x] 6.7 Add a GitHub Actions workflow that builds pull requests without publishing and publishes branch and `v*` tag images to `ghcr.io/lemmyms/lemmyms-ui` with branch/version and commit SHA tags; verify workflow permissions, submodule checkout, build, and tag metadata.
 
 ## 7. Deployment documentation completed during migration
 

@@ -11,7 +11,7 @@ The current client is built from Inferno TSX components and webpack, while the p
 - Run as a client-rendered SPA; server-side rendering is out of scope for this change.
 - Build a static frontend artifact for the LemmyMultisite frontend service. Preserve same-origin API access, direct navigation to frontend routes, and Nginx routing of API and federated protocol requests.
 - Serve the built SPA from Nginx in the primary Docker image, with Nginx also reverse-proxying backend paths to a runtime-configurable LemmyMultisite upstream while preserving host-based tenant selection and cookie authentication.
-- Track `lemmy-translations` from `https://github.com/misaka4e21/lemmyms-translations` and add a GitHub Actions workflow that builds pull requests and publishes branch, version-tag, and commit-tagged images to GHCR.
+- Track `lemmy-translations` from `https://github.com/LemmyMS/lemmyms-translations` and add a GitHub Actions workflow that builds pull requests and publishes branch, version-tag, and commit-tagged images to GHCR.
 - Replace or relocate UI server handlers that currently provide RSS redirects, post embeds, theme assets, manifests, service worker, and related resources so their user-visible behavior remains available in the target deployment.
 - Keep frontend authentication compatible with the backend's cookie and OAuth flows. Verify frontend behavior with local fixtures and mocked responses; live backend acceptance is outside this change.
 - Compare every legacy frontend feature with the Vue implementation, record evidence, and fix missing behavior. Visual styling may differ from the legacy frontend.

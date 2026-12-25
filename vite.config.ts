@@ -33,9 +33,8 @@ export default defineConfig(({ mode }) => {
       },
     },
     server: {
-      watch: {
-        ignored: ["**/node_modules/**", "**/dist/**"],
-      },
+      watch: null,
+      hmr: false,
       proxy: {
         "/api": {
           target: env.VITE_LEMMY_API_TARGET || "http://localhost:8536",

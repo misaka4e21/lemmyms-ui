@@ -37,7 +37,7 @@ COPY deploy/vue-nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist-vue/ /usr/share/nginx/html/
 
 LABEL org.opencontainers.image.authors="The LemmyMS Authors" \
-      org.opencontainers.image.source="https://github.com/misaka4e21/lemmyms-ui" \
+      org.opencontainers.image.source="https://github.com/LemmyMS/lemmyms-ui" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.description="The official web app for LemmyMS."
 

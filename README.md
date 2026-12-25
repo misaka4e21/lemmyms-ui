@@ -1,19 +1,19 @@
 <div align="center">
 
-[![GitHub tag (latest SemVer)](https://img.shields.io/github/tag/misaka4e21/lemmyms-ui.svg)](https://github.com/misaka4e21/lemmyms-ui/releases)
-[![Build Status](https://woodpecker.join-lemmy.org/api/badges/misaka4e21/lemmyms-ui/status.svg)](https://woodpecker.join-lemmy.org/misaka4e21/lemmyms)
-[![GitHub issues](https://img.shields.io/github/issues-raw/misaka4e21/lemmyms-ui.svg)](https://github.com/misaka4e21/lemmyms-ui/issues)
+[![GitHub tag (latest SemVer)](https://img.shields.io/github/tag/LemmyMS/lemmyms-ui.svg)](https://github.com/LemmyMS/lemmyms-ui/releases)
+[![Build Status](https://woodpecker.join-lemmy.org/api/badges/LemmyMS/lemmyms-ui/status.svg)](https://woodpecker.join-lemmy.org/LemmyMS/lemmyms)
+[![GitHub issues](https://img.shields.io/github/issues-raw/LemmyMS/lemmyms-ui.svg)](https://github.com/LemmyMS/lemmyms-ui/issues)
 [![Docker Pulls](https://img.shields.io/docker/pulls/dessalines/lemmy-ui.svg)](https://cloud.docker.com/repository/docker/dessalines/lemmy/)
 [![Translation status](http://weblate.join-lemmy.org/widgets/lemmy/-/lemmy/svg-badge.svg)](http://weblate.join-lemmy.org/engage/lemmy/)
-[![License](https://img.shields.io/github/license/misaka4e21/lemmyms-ui.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/misaka4e21/lemmyms?style=social)](https://github.com/misaka4e21/lemmyms-ui/stargazers)
+[![License](https://img.shields.io/github/license/LemmyMS/lemmyms-ui.svg)](LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/LemmyMS/lemmyms?style=social)](https://github.com/LemmyMS/lemmyms-ui/stargazers)
 <a href="https://endsoftwarepatents.org/innovating-without-patents"><img style="height: 20px;" src="https://static.fsf.org/nosvn/esp/logos/patent-free.svg"></a>
 
 </div>
 
 <p align="center">
   <a href="https://join-lemmy.org/" rel="noopener">
- <img width=200px height=200px src="https://raw.githubusercontent.com/misaka4e21/lemmyms-ui/main/src/assets/icons/favicon.svg"></a>
+ <img width=200px height=200px src="https://raw.githubusercontent.com/LemmyMS/lemmyms-ui/main/src/assets/icons/favicon.svg"></a>
 
  <h3 align="center"><a href="https://join-lemmy.org">Lemmy UI</a></h3>
   <p align="center">
@@ -26,11 +26,11 @@
     ·
     <a href="https://matrix.to/#/#lemmy-space:matrix.org">Matrix Chat</a>
     ·
-    <a href="https://github.com/misaka4e21/lemmyms-ui/issues">Report Bug</a>
+    <a href="https://github.com/LemmyMS/lemmyms-ui/issues">Report Bug</a>
     ·
-    <a href="https://github.com/misaka4e21/lemmyms-ui/issues">Request Feature</a>
+    <a href="https://github.com/LemmyMS/lemmyms-ui/issues">Request Feature</a>
     ·
-    <a href="https://github.com/misaka4e21/lemmyms/blob/main/RELEASES.md">Releases</a>
+    <a href="https://github.com/LemmyMS/lemmyms/blob/main/RELEASES.md">Releases</a>
     ·
     <a href="https://join-lemmy.org/docs/code_of_conduct.html">Code of Conduct</a>
   </p>
@@ -42,7 +42,7 @@
 | ------------------------------------------------------------ | -------------------------------------------------------- |
 | ![desktop](https://i.postimg.cc/wvYVvKjP/main-screen-2.webp) | ![mobile](https://i.postimg.cc/hjRrjFty/mobile-pic.webp) |
 
-[LemmyMS](https://github.com/misaka4e21/lemmyms) is similar to sites like [Reddit](https://reddit.com), [Lobste.rs](https://lobste.rs), or [Hacker News](https://news.ycombinator.com/): you subscribe to forums you're interested in, post links and discussions, then vote, and comment on them. Behind the scenes, it is very different; anyone can easily run a server, and all these servers are federated (think email), and connected to the same universe, called the [Fediverse](https://en.wikipedia.org/wiki/Fediverse).
+[LemmyMS](https://github.com/LemmyMS/lemmyms) is similar to sites like [Reddit](https://reddit.com), [Lobste.rs](https://lobste.rs), or [Hacker News](https://news.ycombinator.com/): you subscribe to forums you're interested in, post links and discussions, then vote, and comment on them. Behind the scenes, it is very different; anyone can easily run a server, and all these servers are federated (think email), and connected to the same universe, called the [Fediverse](https://en.wikipedia.org/wiki/Fediverse).
 
 For a link aggregator, this means a user registered on one server can subscribe to forums on any other server, and can have discussions with users registered elsewhere.
 
@@ -50,14 +50,14 @@ It is an easily self-hostable, decentralized alternative to Reddit and other lin
 
 Each Lemmy server can set its own moderation policy; appointing site-wide admins, and community moderators to keep out the trolls, and foster a healthy, non-toxic environment where all can feel comfortable contributing.
 
-You can find more information in the [Backend Repository](https://github.com/misaka4e21/lemmyms).
+You can find more information in the [Backend Repository](https://github.com/LemmyMS/lemmyms).
 
 ## Development
 
 You need to have [pnpm](https://pnpm.io/installation) installed. Then run the following:
 
 ```bash
-git clone https://github.com/misaka4e21/lemmyms-ui.git --recursive
+git clone https://github.com/LemmyMS/lemmyms-ui.git --recursive
 cd lemmyms-ui
 pnpm install
 LEMMY_UI_BACKEND=https://voyager.lemmy.ml pnpm dev

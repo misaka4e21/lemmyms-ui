@@ -33,7 +33,7 @@ The public frontend entry was not changed.
 ## Internal federation verification (2026-11-29 to 2026-11-30)
 
 The `docker/federation` Compose stack was running five LemmyMultisite instances
-and five `ghcr.io/misaka4e21/lemmyms-ui:multisite` frontend containers. These
+and five `ghcr.io/lemmyms/lemmyms-ui:multisite` frontend containers. These
 instances intentionally use internal Docker hostnames such as `lemmy-alpha`;
 requests were checked with the corresponding tenant `Host` header.
 
