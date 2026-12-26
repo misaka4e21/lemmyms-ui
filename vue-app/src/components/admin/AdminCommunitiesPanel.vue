@@ -330,7 +330,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.5rem 0;
-  border-bottom: 1px solid var(--color-outline, #79747e);
+  border-bottom: 1px solid var(--divider);
 }
 .community-summary {
   display: flex;
@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 .community-name {
-  color: var(--color-on-surface-variant, #625b71);
+  color: var(--color-on-surface-variant);
 }
 .unban-form {
   display: flex;

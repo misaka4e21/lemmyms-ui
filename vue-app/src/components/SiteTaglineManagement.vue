@@ -166,7 +166,7 @@ onMounted(() => void load());
 }
 .tagline-row {
   padding-block: 1rem;
-  border-bottom: 1px solid var(--color-outline, #8884);
+  border-bottom: 1px solid var(--divider);
 }
 .actions {
   display: flex;

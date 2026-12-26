@@ -307,8 +307,8 @@ async function deleteAccount() {
   padding: var(--button-normal-padding, 0 16px);
   border: 0;
   border-radius: var(--button-border-radius, 4px);
-  background: var(--button-default-color, #f5f5f5);
-  color: var(--button-default-text-color, #555);
+  background: var(--button-default-color);
+  color: var(--button-default-text-color);
   cursor: pointer;
   font-size: var(--button-normal-font-size, 0.875rem);
 }

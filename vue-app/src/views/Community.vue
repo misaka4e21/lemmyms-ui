@@ -647,7 +647,7 @@ function value(key: string, fallback: string) {
   line-height: var(--line-height-body-2);
 }
 .policy-warning {
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
 }
 .community-guest-note {
   margin: 0;

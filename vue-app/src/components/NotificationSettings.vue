@@ -96,6 +96,6 @@ async function changeMode(value: string) {
   margin: 0.25rem 0 0;
 }
 .notification-settings [role="alert"] {
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
 }
 </style>

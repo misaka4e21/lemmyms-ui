@@ -131,9 +131,9 @@ async function respond(invitation: CommunityInvitationItem, accept: boolean) {
   gap: var(--space-2);
 }
 .error {
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
 }
 .success {
-  color: var(--color-success, #1b5e20);
+  color: var(--color-success);
 }
 </style>

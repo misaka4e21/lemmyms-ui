@@ -79,6 +79,6 @@ async function toggle() {
   gap: 0.75rem;
 }
 .error {
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
 }
 </style>

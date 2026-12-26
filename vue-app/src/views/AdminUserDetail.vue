@@ -804,9 +804,9 @@ function backToUsers() {
 }
 .status-badge {
   padding: 0.1rem 0.5rem;
-  border-radius: 0.5rem;
-  background: var(--color-primary-container, #e3f2fd);
-  color: var(--color-on-primary-container, #0d47a1);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-container);
+  color: var(--color-on-primary-container);
   font-size: var(--font-size-caption);
 }
 .status-badge.banned {
@@ -844,7 +844,7 @@ function backToUsers() {
   display: grid;
   gap: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--color-outline, #8884);
+  border-top: 1px solid var(--color-outline);
 }
 .action-form label {
   display: grid;
@@ -865,7 +865,7 @@ function backToUsers() {
 .security-table th,
 .security-table td {
   padding: 0.5rem;
-  border-bottom: 1px solid var(--color-outline, #8884);
+  border-bottom: 1px solid var(--color-outline);
   text-align: left;
   vertical-align: top;
 }

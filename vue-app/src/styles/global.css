@@ -352,7 +352,7 @@ main {
   margin: 2rem auto;
   max-width: 40rem;
   padding: 1.5rem;
-  border: 1px solid var(--color-danger, #b00020);
+  border: 1px solid var(--color-danger);
   border-radius: var(--radius-sm);
 }
 
@@ -421,7 +421,7 @@ main {
     z-index: var(--z-drawer);
     width: min(20rem, calc(100vw - 3rem));
     height: auto;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 30%);
+    box-shadow: var(--elevation-drawer);
   }
 
   main {

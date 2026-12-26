@@ -767,7 +767,7 @@ async function changePassword() {
   width: 100%;
   max-height: 9rem;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .avatar {
   width: 4.5rem;
@@ -795,8 +795,8 @@ async function changePassword() {
   padding: var(--button-normal-padding, 0 16px);
   border: 0;
   border-radius: var(--button-border-radius, 4px);
-  background: var(--button-default-color, #f5f5f5);
-  color: var(--button-default-text-color, #555);
+  background: var(--button-default-color);
+  color: var(--button-default-text-color);
   cursor: pointer;
   font-size: var(--button-normal-font-size, 0.875rem);
 }

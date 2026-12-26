@@ -146,7 +146,7 @@ onMounted(() => void load());
   align-items: center;
   gap: 1rem;
   padding-block: 0.75rem;
-  border-bottom: 1px solid var(--color-outline, #8884);
+  border-bottom: 1px solid var(--divider);
 }
 .media-preview {
   min-width: 0;

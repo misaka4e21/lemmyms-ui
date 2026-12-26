@@ -90,6 +90,6 @@ async function submit() {
   font-weight: var(--weight-medium);
 }
 .error {
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
 }
 </style>

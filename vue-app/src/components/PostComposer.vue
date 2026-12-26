@@ -148,7 +148,7 @@ async function created(id: number) {
   flex-direction: column;
   background: var(--surface-card);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
-  box-shadow: 0 -8px 32px #0003;
+  box-shadow: var(--elevation-overlay);
 }
 .post-composer.minimized {
   height: auto;
@@ -159,7 +159,7 @@ async function created(id: number) {
   align-items: center;
   justify-content: space-between;
   padding: 0.65rem 1rem;
-  border-bottom: 1px solid var(--color-outline-variant, #ddd);
+  border-bottom: 1px solid var(--divider);
 }
 .composer-controls {
   display: flex;
@@ -173,7 +173,7 @@ async function created(id: number) {
   display: flex;
   justify-content: flex-end;
   padding: 0.65rem 1rem;
-  border-top: 1px solid var(--color-outline-variant, #ddd);
+  border-top: 1px solid var(--divider);
 }
 .composer-content :deep(.form-page) {
   max-width: none;

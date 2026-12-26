@@ -486,7 +486,7 @@ onBeforeUnmount(() => {
 .user-table th,
 .user-table td {
   padding: 0.65rem;
-  border-bottom: 1px solid var(--color-outline, #8884);
+  border-bottom: 1px solid var(--color-outline);
   text-align: left;
   vertical-align: middle;
 }
@@ -494,7 +494,7 @@ onBeforeUnmount(() => {
   display: inline-block;
   margin-left: 0.4rem;
   padding: 0.1rem 0.4rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   background: var(--status-danger-surface);
   color: var(--status-on-danger-surface);
   font-size: 0.75rem;

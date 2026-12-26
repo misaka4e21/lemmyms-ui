@@ -627,7 +627,7 @@ onBeforeUnmount(() => {
   min-height: 7rem;
   padding: 0.75rem;
   overflow-wrap: anywhere;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
   background: var(--color-surface-container-low);
 }
 .editor-tools,

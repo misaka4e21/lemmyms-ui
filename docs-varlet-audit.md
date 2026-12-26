@@ -5,7 +5,7 @@ Scope: every Vue single-file component under `vue-app/src/views` and `vue-app/sr
 ## Results
 
 - Form fields and actions use Varlet components (`var-input`, `var-select`, `var-checkbox`, `var-uploader`, `var-date-picker`, `var-time-picker`, and `var-button`). Delete and moderation confirmations use the Varlet `Dialog` service.
-- Repeated content and form surfaces use var-card, including feed posts, entity cards, embeds, administration sections, and empty states. Discussion comments and comment feeds use semantic thread rows with Varlet action buttons. Instance rows use semantic article elements with a Varlet chip for status. CSS customizes VarCard tokens for spacing and MD2 shape; it does not draw substitute card surfaces.
+- Repeated content and form surfaces use var-card, including feed posts, entity cards, embeds, administration sections, and empty states. Discussion comments and comment feeds use semantic thread rows with Varlet action buttons. Instance rows use semantic article elements with a Varlet chip for status. Selectable cards (feed posts and directory entity cards) request Varlet's native ripple through the SpacedVarCard `ripple` prop, so press feedback is Varlet-provided rather than a hand-written hover/active background. Static information rows keep no fake press feedback. CSS customizes VarCard tokens for spacing and MD2 shape; it does not draw substitute card surfaces.
 - Filter panels, profile headers, and entity headers use an elevated var-paper with the shared FilterPanel wrapper or the shared .surface-panel class. Feed pages use FeedToolbar, which combines var-paper, var-segmented-buttons, localized selects, var-button, var-popup, and var-checkbox. These surfaces use the theme surface and elevation scale instead of page-local backgrounds, borders, and radii.
 - The application header is a semantic header with a Varlet input for search, a navigation toggle, a single primary var-button for composition, NotificationMenu, and a Varlet avatar button that opens the full account menu. The account menu holds profile, notifications, invitations, settings, theme, language, and logout. The navigation toggle collapses or hides the desktop navigation and opens the mobile drawer. The mobile navigation scrim uses var-overlay; the Markdown editor uses var-tabs and var-tab.
 - Directory pages use DirectoryPage, DirectoryToolbar, DirectoryGrid, DirectoryEntityCard, and ContextRail. DirectoryToolbar wraps a var-paper surface. DirectoryGrid is a two-column layout at 64rem and wider. DirectoryEntityCard wraps SpacedVarCard and clamps its summary.
@@ -17,9 +17,10 @@ Scope: every Vue single-file component under `vue-app/src/views` and `vue-app/sr
 
 ## Shared style layer
 
-- `vue-app/src/styles/tokens.css` owns the MD2 type roles, spacing, radii, layout widths, control height, and semantic surface aliases.
-- `vue-app/src/styles/global.css` owns base elements, the device default font stack, the application shell, Markdown, focus styles, and shared page classes.
-- `vue-app/src/services/theme.ts` owns the light and dark palettes, named theme overrides, and the browser theme color update.
+- `vue-app/src/styles/tokens.css` owns the MD2 type roles, spacing, radii, layout widths, control height, and the scheme-independent elevation roles (`--elevation-overlay`, `--elevation-drawer`, `--elevation-raised`). Component styles take box-shadow from these roles instead of restating a literal shadow.
+- `vue-app/src/styles/global.css` owns base elements, the device default font stack, the application shell, Markdown, focus styles, and shared page classes. First-paint surface and text fallbacks stay on `body` so the page paints before `applyTheme` runs.
+- `vue-app/src/services/theme.ts` is the single owner of every semantic color alias (--surface-*, --text-*, --divider, --status-*, --color-*). Divider borders, status text, and secondary text read these aliases inline (`var(--divider)`, `var(--color-danger)`, `var(--text-secondary)`, and so on) rather than through per-page literals or a parallel set of helper classes, so a role has one expression across the app.
+- `vue-app/src/services/theme.ts` owns the light and dark palettes, named theme overrides, and the browser theme-color update, so a theme change repaints surfaces, borders, text, and the browser chrome from one place.
 
 ## Intentional semantic compositions
 

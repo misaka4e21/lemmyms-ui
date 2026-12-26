@@ -60,6 +60,6 @@ const { t } = useLocalization();
   max-width: min(100%, 16rem);
   max-height: 9rem;
   object-fit: contain;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 </style>

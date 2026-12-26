@@ -268,7 +268,7 @@ async function toggle(id: number, remove: boolean) {
 }
 .tag-row {
   padding-block: 1rem;
-  border-bottom: 1px solid var(--color-outline, #8884);
+  border-bottom: 1px solid var(--divider);
 }
 .actions {
   display: flex;

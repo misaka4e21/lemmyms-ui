@@ -64,7 +64,7 @@ function voteLabel(key: string, count: number, fallback: string) {
   align-items: center;
   gap: 0.2rem;
   padding: 0.12rem 0.4rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.82em;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
@@ -79,15 +79,15 @@ function voteLabel(key: string, count: number, fallback: string) {
   stroke-width: 2.25;
 }
 .vote-count-up {
-  color: var(--color-success, #2e7d32);
+  color: var(--color-success);
   background: color-mix(
     in srgb,
-    var(--color-success, #2e7d32) 12%,
+    var(--color-success) 12%,
     transparent
   );
 }
 .vote-count-down {
-  color: var(--color-danger, #c62828);
-  background: color-mix(in srgb, var(--color-danger, #c62828) 10%, transparent);
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
 }
 </style>

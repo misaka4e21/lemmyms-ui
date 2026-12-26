@@ -183,7 +183,7 @@ function setToggle(key: PolicyToggleKey, value: boolean) {
 }
 
 .policy-warning {
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
 }
 
 .policy-toggles {

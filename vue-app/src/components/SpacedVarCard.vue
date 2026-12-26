@@ -1,5 +1,5 @@
 <template>
-  <var-card v-bind="$attrs">
+  <var-card v-bind="$attrs" :ripple="ripple">
     <template v-if="$slots.image" #image>
       <slot name="image" />
     </template>
@@ -27,4 +27,13 @@
 
 <script setup lang="ts">
 defineOptions({ inheritAttrs: false });
+
+// Opt-in Material ripple. A plain content card stays static; a selectable card
+// or row passes `ripple` so its press feedback matches PostCard.
+withDefaults(
+  defineProps<{
+    ripple?: boolean;
+  }>(),
+  { ripple: false },
+);
 </script>

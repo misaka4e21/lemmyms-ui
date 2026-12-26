@@ -2010,7 +2010,7 @@ async function reload() {
   flex-direction: column;
   background: var(--surface-card);
   border-radius: var(--radius-md) var(--radius-md) 0 0;
-  box-shadow: 0 -8px 32px #0003;
+  box-shadow: var(--elevation-overlay);
 }
 .comment-dock.minimized {
   height: auto;
@@ -2021,7 +2021,7 @@ async function reload() {
   align-items: center;
   justify-content: space-between;
   padding: 0.65rem 1rem;
-  border-bottom: 1px solid var(--color-outline-variant, #ddd);
+  border-bottom: 1px solid var(--divider);
 }
 .comment-dock .editor {
   overflow: auto;
@@ -2143,7 +2143,7 @@ async function reload() {
   width: min(26rem, calc(100vw - 2rem));
   margin: 0;
   background: var(--color-surface-container-low);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 .moderation-actions .field {
   display: grid;
@@ -2159,7 +2159,7 @@ async function reload() {
   padding: 1rem;
   margin-top: 1rem;
   background: var(--color-surface-container-low);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
 }
 .editor label {
   display: grid;
@@ -2220,7 +2220,7 @@ async function reload() {
   color: var(--color-danger);
 }
 .notice-banner {
-  color: var(--color-success, #1b5e20);
+  color: var(--color-success);
 }
 .post-more-menu {
   display: grid;

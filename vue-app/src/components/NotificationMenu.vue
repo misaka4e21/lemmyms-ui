@@ -189,7 +189,7 @@ function viewAll() {
 .notification-preview-state {
   margin: 0;
   padding: 1.25rem 1rem;
-  color: var(--color-on-surface-variant, #666);
+  color: var(--color-on-surface-variant);
   text-align: center;
 }
 
@@ -212,7 +212,7 @@ function viewAll() {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: var(--color-on-surface-variant, #666);
+  color: var(--color-on-surface-variant);
   font-size: 0.75rem;
 }
 

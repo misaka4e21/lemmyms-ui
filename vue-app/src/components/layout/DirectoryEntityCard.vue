@@ -1,5 +1,5 @@
 <template>
-  <SpacedVarCard class="directory-entity-card">
+  <SpacedVarCard class="directory-entity-card" ripple>
     <template #title><slot name="title" /></template>
     <template #subtitle><slot name="subtitle" /></template>
     <div class="directory-entity-card__body">

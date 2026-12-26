@@ -15,7 +15,7 @@
   padding: var(--card-padding);
   border-radius: var(--radius-sm);
   background: var(--surface-card);
-  box-shadow: 0 1px 2px color-mix(in srgb, var(--text-primary) 12%, transparent);
+  box-shadow: var(--elevation-raised);
 }
 
 .installation-admin-header__identity {
@@ -165,21 +165,13 @@
 }
 
 .installation-status--active {
-  background: color-mix(
-    in srgb,
-    var(--color-success, #2e7d32) 16%,
-    transparent
-  );
-  color: var(--color-success, #2e7d32);
+  background: color-mix(in srgb, var(--color-success) 16%, transparent);
+  color: var(--color-success);
 }
 
 .installation-status--warning {
-  background: color-mix(
-    in srgb,
-    var(--color-warning, #8a5a00) 16%,
-    transparent
-  );
-  color: var(--color-warning, #8a5a00);
+  background: color-mix(in srgb, var(--color-warning) 16%, transparent);
+  color: var(--color-warning);
 }
 
 .installation-status--danger {
@@ -215,12 +207,12 @@
 
 .installation-error {
   margin: 0;
-  color: var(--color-danger, #b3261e);
+  color: var(--color-danger);
 }
 
 .installation-success {
   margin: 0;
-  color: var(--color-success, #2e7d32);
+  color: var(--color-success);
 }
 
 .installation-empty {

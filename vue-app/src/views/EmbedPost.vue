@@ -25,7 +25,6 @@
         :preview-src="safeExternalUrl(postView.post.url)"
         :alt="postView.post.alt_text || ''"
         loading="lazy"
-        radius="0.4rem"
       />
       <div
         v-if="postView.post.body"
@@ -98,8 +97,8 @@ function openLinksInNewTab(event: MouseEvent) {
   min-height: 100vh;
   padding: 0.75rem;
   box-sizing: border-box;
-  background: #171717;
-  color: #eee;
+  background: var(--surface-page);
+  color: var(--text-primary);
   font-family: var(--ui-font-family);
   font-size: 0.875rem;
   line-height: 1.5;
@@ -107,10 +106,9 @@ function openLinksInNewTab(event: MouseEvent) {
 .embed-card {
   max-width: 40rem;
   margin: 0 auto;
-  border: 1px solid #444;
-  background: #222;
+  border: 1px solid var(--divider);
   overflow-wrap: anywhere;
-  color: #fff;
+  --card-background: var(--surface-card);
   --card-padding: var(--space-4);
   --card-border-radius: var(--radius-sm);
   --card-content-padding: 0;
@@ -122,11 +120,11 @@ footer {
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
-  color: #bbb;
+  color: var(--text-secondary);
   font-size: 0.82rem;
 }
 .byline a {
-  color: #8fc7ff;
+  color: var(--color-primary);
   text-decoration: none;
 }
 h1 {
@@ -139,16 +137,21 @@ h1 a {
 }
 .nsfw {
   padding: 0.1rem 0.4rem;
-  border-radius: 0.25rem;
-  background: #9d3030;
-  color: white;
+  border-radius: var(--radius-sm);
+  background: var(--status-danger-surface);
+  color: var(--status-on-danger-surface);
 }
 .thumbnail {
   display: block;
   max-width: 100%;
   max-height: 24rem;
   margin: 0.75rem 0;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-sm);
+  object-fit: contain;
+}
+.thumbnail :deep(.content-image) {
+  max-width: 100%;
+  border-radius: var(--radius-sm);
   object-fit: contain;
 }
 .markdown {
@@ -158,22 +161,22 @@ h1 a {
 .post-url {
   display: block;
   margin: 0.75rem 0;
-  color: #8fc7ff;
+  color: var(--color-primary);
   overflow-wrap: anywhere;
 }
 footer {
   margin-top: 0.75rem;
   padding-top: 0.65rem;
-  border-top: 1px solid #444;
+  border-top: 1px solid var(--divider);
 }
 .view-link {
   margin-left: auto;
-  color: #76d6a2;
+  color: var(--color-success);
   text-decoration: none;
 }
 .embed-error {
   padding: 1rem;
-  color: #b00020;
+  color: var(--color-danger);
   font-family: var(--ui-font-family);
   font-size: 0.875rem;
   line-height: 1.5;

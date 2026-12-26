@@ -67,15 +67,11 @@
   --paper-border-radius: var(--radius-sm);
   --dialog-border-radius: var(--radius-md);
 
-  --surface-page: var(--color-body);
-  --surface-card: var(--color-surface-container-highest);
-  --surface-panel: var(--color-surface-container);
-  --surface-subtle: var(--color-surface-container-low);
-  --text-primary: var(--color-text);
-  --text-secondary: var(--color-on-surface-variant);
-  --divider: var(--color-outline-variant);
-  --status-danger-surface: var(--color-danger-container);
-  --status-on-danger-surface: var(--color-on-danger-container);
+  /* MD2 elevation roles. Overlays (composer, reply dock, drawer) reference one
+     owned shadow instead of restating a literal box-shadow. */
+  --elevation-overlay: 0 -8px 32px rgb(0 0 0 / 20%);
+  --elevation-drawer: 0 8px 24px rgb(0 0 0 / 30%);
+  --elevation-raised: 0 1px 2px rgb(0 0 0 / 12%);
 }
 
 .type-overline {

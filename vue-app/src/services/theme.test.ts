@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { applyTheme, md2ThemeTokens } from "./theme";
+import { applyTheme, legacyThemeNames, md2ThemeTokens } from "./theme";
 
 const requiredTokens = [
   "--color-outline-variant",
@@ -90,6 +90,58 @@ describe("MD2 theme and font tokens", () => {
     );
     expect(html).toContain('content="#a04042"');
     expect(html).not.toContain("#6750a4");
+  });
+
+  it("selectable named themes each match a served css file", () => {
+    // The Vue selector offers exactly these plus light/dark/system, so each named
+    // theme needs a matching css file the build actually serves.
+    const themeRoot = join(process.cwd(), "public-vue/assets/css/themes");
+    const served = readdirSync(themeRoot)
+      .filter(file => file.endsWith(".css"))
+      .map(file => file.slice(0, -4));
+    expect(legacyThemeNames).toHaveLength(12);
+    for (const name of legacyThemeNames) {
+      expect(served, name).toContain(name);
+    }
+    for (const name of served) {
+      expect(legacyThemeNames, name).toContain(name);
+    }
+  });
+
+  it("named themes each resolve every required semantic alias", () => {
+    // Named palettes override only primary/body, so every alias must still come
+    // through the resolved scheme rather than a light-only fallback.
+    for (const name of legacyThemeNames) {
+      applyTheme(name);
+      const style = document.querySelector("#varlet-style-vars");
+      const css = (style?.textContent || style?.innerHTML || "") as string;
+      for (const token of requiredTokens) {
+        expect(css, `${name} ${token}`).toContain(`${token}:`);
+      }
+    }
+  });
+
+  it("owns semantic aliases in theme.ts, not duplicated in tokens.css", () => {
+    const tokens = readFileSync(
+      join(process.cwd(), "vue-app/src/styles/tokens.css"),
+      "utf8",
+    );
+    for (const token of requiredTokens) {
+      expect(tokens, token).not.toMatch(new RegExp(`\\b${token}:`));
+    }
+  });
+
+  it("keeps first-paint fallbacks in the global style layer", () => {
+    // Body must paint before applyTheme runs, so the shell background/text keep
+    // a resolved fallback in global.css.
+    const global = readFileSync(
+      join(process.cwd(), "vue-app/src/styles/global.css"),
+      "utf8",
+    );
+    expect(global).toMatch(
+      /body\s*{[\s\S]*background:\s*var\(--surface-page,\s*#/,
+    );
+    expect(global).toMatch(/body\s*{[\s\S]*color:\s*var\(--text-primary,\s*#/);
   });
 
   it("applies the device font stack to the body and app root", () => {

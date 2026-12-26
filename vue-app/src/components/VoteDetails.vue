@@ -99,7 +99,7 @@ watch(
   min-width: min(100%, 20rem);
   padding: 0.75rem;
   background: var(--color-surface-container-low);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-md);
 }
 .vote-panel ul {
   display: grid;

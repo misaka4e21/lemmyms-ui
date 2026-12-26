@@ -623,7 +623,7 @@ async function distinguish() {
 }
 .moderator-actions {
   padding-top: 0.5rem;
-  border-top: 1px solid var(--color-outline, #8884);
+  border-top: 1px solid var(--divider);
 }
 .moderator-actions label,
 .action-form label {
@@ -634,7 +634,7 @@ async function distinguish() {
   width: 100%;
 }
 .feed-item-actions [role="alert"] {
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
   margin: 0;
 }
 </style>

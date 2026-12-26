@@ -168,6 +168,6 @@ async function decide(item: PendingFollowerView, approve: boolean) {
   gap: var(--space-3);
 }
 .error {
-  color: var(--color-danger, #b00020);
+  color: var(--color-danger);
 }
 </style>
