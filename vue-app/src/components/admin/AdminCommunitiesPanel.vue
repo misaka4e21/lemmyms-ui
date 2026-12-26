@@ -21,14 +21,14 @@
             t('search_communities', { defaultValue: 'Search communities' })
           "
         />
-        <var-button type="primary" native-type="submit" :disabled="loading">
+        <var-button type="primary" native-type="submit" :disabled="listLoading">
           {{ t("search") }}
         </var-button>
       </form>
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="notice" class="success" role="status">{{ notice }}</p>
-    <p v-if="loading && !page" role="status">
+    <p v-if="listLoading && !hasLoaded" role="status">
       {{ t("loading_communities", { defaultValue: "Loading communities…" }) }}
     </p>
     <ul v-else-if="communities.length" class="admin-community-list">
@@ -114,18 +114,21 @@
       }}
     </p>
     <CursorPagination
-      :previous="page?.prev_page"
-      :next="page?.next_page"
+      :previous="prevPage"
+      :next="nextPage"
+      :loading="listLoading"
+      :error="listError"
       @change="changePage"
+      @retry="retry"
     />
   </SpacedVarCard>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import type { PagedResponse } from "lemmy-js-client";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
+import { useCursorList } from "../../composables/useCursorList";
 import CursorPagination from "../CursorPagination.vue";
 import SpacedVarCard from "../SpacedVarCard.vue";
 import { useLocalization } from "../../composables/useLocalization";
@@ -146,16 +149,37 @@ const initialScope: AdminCommunityScope =
   route.query.view === "banned" ? "banned" : "local";
 const scope = ref<AdminCommunityScope>(initialScope);
 const search = ref("");
-const page = ref<PagedResponse<AdminCommunityView>>();
-const loading = ref(false);
 const error = ref("");
 const notice = ref("");
 const unbanId = ref<number>();
 const unbanReason = ref("");
 const unbanBusy = ref(false);
-let requestSequence = 0;
 
-const communities = computed(() => page.value?.items ?? []);
+const {
+  items: communities,
+  prevPage,
+  nextPage,
+  loading: listLoading,
+  error: listError,
+  hasLoaded,
+  load,
+  retry,
+  reset,
+} = useCursorList<AdminCommunityView>({
+  fetchPage: cursor =>
+    listAdminCommunities({
+      view: scope.value,
+      search_term: search.value.trim() || undefined,
+      page_cursor: cursor,
+      limit: 20,
+    }),
+  failureMessage: cause =>
+    cause instanceof Error
+      ? cause.message
+      : t("action_failed", {
+          defaultValue: "Unable to load communities.",
+        }),
+});
 const scopeOptions = computed(() => [
   { label: t("local", { defaultValue: "Local" }), value: "local" },
   { label: t("banned", { defaultValue: "Banned" }), value: "banned" },
@@ -187,31 +211,8 @@ function stateLabels(community: AdminCommunity) {
   return labels;
 }
 
-async function loadCommunities(cursor?: string) {
-  const sequence = ++requestSequence;
-  loading.value = true;
-  error.value = "";
-  try {
-    const result = await listAdminCommunities({
-      view: scope.value,
-      search_term: search.value.trim() || undefined,
-      page_cursor: cursor,
-      limit: 20,
-    });
-    if (sequence !== requestSequence) return;
-    page.value = result;
-  } catch (cause) {
-    if (sequence !== requestSequence) return;
-    page.value = undefined;
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : t("action_failed", {
-            defaultValue: "Unable to load communities.",
-          });
-  } finally {
-    if (sequence === requestSequence) loading.value = false;
-  }
+function loadCommunities(cursor?: string, options?: { append?: boolean }) {
+  void load(cursor, { append: options?.append === true });
 }
 
 function resetUnban() {
@@ -221,15 +222,15 @@ function resetUnban() {
 
 function runSearch() {
   resetUnban();
-  page.value = undefined;
   notice.value = "";
-  void loadCommunities();
+  reset();
+  loadCommunities();
 }
 
-function changePage(nextCursor?: string) {
+function changePage(nextCursor?: string, options?: { append?: boolean }) {
   resetUnban();
   notice.value = "";
-  void loadCommunities(nextCursor);
+  loadCommunities(nextCursor, options);
 }
 
 function onScopeChange(value: string | number | Array<string | number>) {
@@ -238,14 +239,14 @@ function onScopeChange(value: string | number | Array<string | number>) {
   if (next === scope.value) return;
   scope.value = next;
   resetUnban();
-  page.value = undefined;
   error.value = "";
   notice.value = "";
+  reset();
   void router.replace({
     path: route.path,
     query: { ...route.query, tab: "communities", view: next },
   });
-  void loadCommunities();
+  loadCommunities();
 }
 
 function openUnban(communityId: number) {
@@ -270,14 +271,9 @@ async function submitUnban(communityId: number) {
       banned: false,
       reason,
     });
-    page.value = page.value
-      ? {
-          ...page.value,
-          items: page.value.items.filter(
-            item => item.community.id !== communityId,
-          ),
-        }
-      : page.value;
+    communities.value = communities.value.filter(
+      item => item.community.id !== communityId,
+    );
     resetUnban();
     notice.value = t("community_unbanned", {
       defaultValue: "Community unbanned on this site.",
@@ -295,9 +291,6 @@ async function submitUnban(communityId: number) {
 }
 
 onMounted(() => void loadCommunities());
-onBeforeUnmount(() => {
-  requestSequence += 1;
-});
 </script>
 
 <style scoped>

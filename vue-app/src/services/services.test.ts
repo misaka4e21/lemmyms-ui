@@ -2,28 +2,42 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDefaultOptions } from "date-fns";
 
 import { ApiError, apiFetch, apiSend, lemmyApi, loginWithCookie } from "./api";
-import { createLocalization, getSiteLanguageName } from "./localization";
+import {
+  applyStartupLanguage,
+  createBootstrapLocalization,
+  createLocalization,
+  getSiteLanguageName,
+} from "./localization";
 import { renderMarkdown, renderMarkdownWithoutImages } from "./markdown";
 import { getPreference, setPreference } from "./preferences";
 import {
+  beginSessionNavigation,
+  clearNavigationUserCache,
   clearSession,
   currentUser,
   currentUserStatus,
   effectiveUserPreferences,
   loadCurrentUser,
+  loadNavigationCurrentUser,
   login,
   logout,
   refreshCurrentUser,
   updateCurrentUserCollections,
   updateCurrentUserPerson,
+  updateCurrentUserSettings,
   validateSession,
 } from "./session";
 import {
+  beginSiteNavigation,
+  clearSharedSiteCache,
+  loadSharedSite,
+  refreshSharedSite,
   setSharedSite,
   setSharedSiteSettings,
   setSharedSiteView,
   sharedSiteIdentity,
   sharedSiteSettings,
+  updateSharedSiteIdentity,
 } from "./site";
 import { unreadCounts } from "./unread";
 
@@ -32,6 +46,8 @@ describe("Vue service adapters", () => {
     vi.unstubAllGlobals();
     window.localStorage.clear();
     clearSession();
+    clearSharedSiteCache();
+    clearNavigationUserCache();
     setSharedSiteSettings(undefined);
   });
 
@@ -221,6 +237,131 @@ describe("Vue service adapters", () => {
     expect(currentUserStatus.value).toBe("anonymous");
     expect(unreadCounts.value.notificationCount).toBe(0);
     expect(getMyUser).toHaveBeenCalledTimes(3);
+  });
+
+  it("shares site and account lookups within one navigation generation", async () => {
+    const getSite = vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: {} },
+    } as never);
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "success",
+      data: {
+        local_user_view: {
+          person: { id: 1, name: "alice" },
+          local_user: { id: 1 },
+        },
+      },
+    } as never);
+
+    beginSiteNavigation(1);
+    beginSessionNavigation(1);
+    await Promise.all([loadSharedSite(), loadSharedSite()]);
+    await Promise.all([
+      loadNavigationCurrentUser(),
+      loadNavigationCurrentUser(),
+    ]);
+    expect(getSite).toHaveBeenCalledOnce();
+    expect(getMyUser).toHaveBeenCalledOnce();
+
+    await refreshSharedSite();
+    await refreshCurrentUser();
+    expect(getSite).toHaveBeenCalledTimes(2);
+    expect(getMyUser).toHaveBeenCalledTimes(2);
+    await loadSharedSite();
+    await loadNavigationCurrentUser();
+    expect(getSite).toHaveBeenCalledTimes(2);
+    expect(getMyUser).toHaveBeenCalledTimes(2);
+
+    beginSiteNavigation(2);
+    beginSessionNavigation(2);
+    await loadSharedSite();
+    await loadNavigationCurrentUser();
+    expect(getSite).toHaveBeenCalledTimes(3);
+    expect(getMyUser).toHaveBeenCalledTimes(3);
+  });
+
+  it("clears the navigation account cache when the session ends", async () => {
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "success",
+      data: {
+        local_user_view: {
+          person: { id: 2, name: "bob" },
+          local_user: { id: 2 },
+        },
+      },
+    } as never);
+    beginSessionNavigation(4);
+
+    await loadNavigationCurrentUser();
+    clearSession();
+    await loadNavigationCurrentUser();
+
+    expect(getMyUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps cached navigation account data aligned after account mutations", async () => {
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "success",
+      data: {
+        local_user_view: {
+          person: { id: 3, name: "carol" },
+          local_user: { id: 3, show_avatars: true },
+        },
+      },
+    } as never);
+    beginSessionNavigation(5);
+
+    await loadNavigationCurrentUser();
+    updateCurrentUserSettings({ show_avatars: false });
+    const cached = await loadNavigationCurrentUser();
+
+    expect(cached?.local_user_view.local_user.show_avatars).toBe(false);
+    expect(getMyUser).toHaveBeenCalledOnce();
+  });
+
+  it("invalidates cached navigation site data after site mutations", async () => {
+    const getSite = vi
+      .spyOn(lemmyApi, "getSite")
+      .mockResolvedValueOnce({
+        state: "success",
+        data: {
+          site_view: {
+            site: { name: "Before" },
+            local_site: { content_warning: "Old" },
+          },
+        },
+      } as never)
+      .mockResolvedValueOnce({
+        state: "success",
+        data: {
+          site_view: {
+            site: { name: "After" },
+            local_site: { content_warning: "New" },
+          },
+        },
+      } as never);
+    beginSiteNavigation(6);
+
+    await loadSharedSite();
+    updateSharedSiteIdentity({ name: "Updated" });
+    await loadSharedSite();
+
+    expect(getSite).toHaveBeenCalledTimes(2);
+    expect(sharedSiteIdentity.value?.name).toBe("After");
+  });
+
+  it("falls back to the bundled English catalog when startup language loading fails", async () => {
+    const localization = await createBootstrapLocalization();
+    expect(localization.language).toBe("en");
+    expect(localization.t("login")).toBe("Login");
+
+    await applyStartupLanguage(localization, "fr", async () => {
+      throw new Error("Translation chunk unavailable.");
+    });
+
+    expect(localization.language).toBe("en");
+    expect(localization.t("login")).toBe("Login");
   });
 
   it("updates the shared profile, collections, and site identity without a reload", async () => {

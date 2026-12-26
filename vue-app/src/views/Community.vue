@@ -271,7 +271,10 @@
           <CursorPagination
             :previous="page?.prev_page"
             :next="page?.next_page"
+            :loading="navigationPending"
+            :error="cursorError"
             @change="updateCursor"
+            @retry="retryCursor"
           >
             <PostFeed
               v-if="isPostFeed"
@@ -421,6 +424,7 @@ import SocialLayout from "../components/layout/SocialLayout.vue";
 import PostFeed from "../components/PostFeed.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 import { usePostListingMode } from "../composables/usePostListingMode";
 import MarkdownContent from "../components/MarkdownContent.vue";
 import TimeRangeFilter from "../components/TimeRangeFilter.vue";
@@ -436,7 +440,7 @@ type CommunityPageData = {
   posts?: PagedResponse<PostView>;
   comments?: PagedResponse<CommentView>;
 };
-const { route, data, updateQuery, updateCursor } =
+const { route, data, updateQuery, updateCursor, cursorError, retryCursor } =
   useRouteData<CommunityPageData>();
 const router = useRouter();
 const actionsMenu = ref<{ close: () => void }>();

@@ -244,6 +244,31 @@ main {
   gap: var(--space-3);
 }
 
+.boot-loading {
+  min-height: 100vh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  color: var(--text-secondary);
+  background: var(--surface-page);
+}
+
+.navigation-loading-status {
+  position: fixed;
+  top: var(--shell-topbar-height);
+  right: var(--space-4);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  color: var(--text-secondary);
+  background: var(--surface-card);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--elevation-overlay);
+}
+
 .filter-panel {
   padding: var(--space-4);
 }

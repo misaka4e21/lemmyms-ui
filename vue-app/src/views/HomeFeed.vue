@@ -53,7 +53,10 @@
         <CursorPagination
           :previous="page?.prev_page"
           :next="page?.next_page"
+          :loading="navigationPending"
+          :error="cursorError"
           @change="updateCursor"
+          @retry="retryCursor"
         >
           <PostFeed
             v-if="isPostFeed"
@@ -137,6 +140,7 @@ import MarkdownContent from "../components/MarkdownContent.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 import { usePostListingMode } from "../composables/usePostListingMode";
 import { formatRelativeDate } from "../services/date";
 import { homeFeedUrl } from "../services/feeds";
@@ -149,7 +153,8 @@ type HomeData = {
   comments?: PagedResponse<CommentView>;
   postOrCommentType: string;
 };
-const { route, data, updateQuery, updateCursor } = useRouteData<HomeData>();
+const { route, data, updateQuery, updateCursor, cursorError, retryCursor } =
+  useRouteData<HomeData>();
 const { t } = useLocalization();
 const { mode, setMode: setListingMode } = usePostListingMode();
 const page = computed(() => data.value?.posts ?? data.value?.comments);
@@ -254,7 +259,11 @@ function setMode(nextMode: string) {
   overflow: hidden;
   padding: clamp(1.5rem, 4vw, 2.5rem);
   border-radius: var(--radius-sm);
-  background: linear-gradient(120deg, color-mix(in srgb, var(--color-primary) 12%, var(--surface-card)), var(--surface-card) 75%);
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--color-primary) 12%, var(--surface-card)),
+    var(--surface-card) 75%
+  );
 }
 .feed-welcome::after {
   content: "";

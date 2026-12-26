@@ -27,7 +27,10 @@
     <CursorPagination
       :previous="data?.prev_page"
       :next="data?.next_page"
+      :loading="navigationPending"
+      :error="cursorError"
       @change="updateCursor"
+      @retry="retryCursor"
     >
       <div v-if="visibleItems.length" class="request-list">
         <SpacedVarCard
@@ -93,12 +96,19 @@ import CursorPagination from "../components/CursorPagination.vue";
 import PageHeader from "../components/layout/PageHeader.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
-import { reloadCurrentRoute } from "../router";
+import { navigationPending, reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { refreshUnreadCounts } from "../services/unread";
 
-const { route, router, data, updateQuery, updateCursor } =
-  useRouteData<PagedResponse<PendingFollowerView>>();
+const {
+  route,
+  router,
+  data,
+  updateQuery,
+  updateCursor,
+  cursorError,
+  retryCursor,
+} = useRouteData<PagedResponse<PendingFollowerView>>();
 const { t } = useLocalization();
 const busyKey = ref("");
 const error = ref("");

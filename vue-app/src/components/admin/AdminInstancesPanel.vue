@@ -48,8 +48,12 @@
         <var-input
           v-model="instanceDomainFilter"
           :hint="false"
-          :aria-label="t('instance_domain', { defaultValue: 'Filter by domain' })"
-          :placeholder="t('instance_domain', { defaultValue: 'Filter by domain' })"
+          :aria-label="
+            t('instance_domain', { defaultValue: 'Filter by domain' })
+          "
+          :placeholder="
+            t('instance_domain', { defaultValue: 'Filter by domain' })
+          "
         />
         <var-button native-type="submit" type="primary" :disabled="busy">
           {{ t("search") }}
@@ -91,7 +95,10 @@
     <CursorPagination
       :previous="instancesPrevPage"
       :next="instancesNextPage"
+      :loading="instancesLoading"
+      :error="instancesError"
       @change="changeInstancesPage"
+      @retry="retryInstances"
     />
   </SpacedVarCard>
 </template>
@@ -117,6 +124,8 @@ const {
   instanceKind,
   instancesNextPage,
   instancesPrevPage,
+  instancesLoading,
+  instancesError,
   instanceReason,
   instances,
   notice,
@@ -128,6 +137,7 @@ const {
   changeInstancesPage,
   removeInstanceAllow,
   removeInstanceBlock,
+  retryInstances,
   searchInstances,
   saveInstancePolicy,
 } = props.api;

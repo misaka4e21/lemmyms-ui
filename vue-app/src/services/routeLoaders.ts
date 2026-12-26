@@ -12,7 +12,8 @@ import type {
 } from "lemmy-js-client";
 
 import { apiFetch, lemmyApi, requestError } from "./api";
-import { loadCurrentUser } from "./session";
+import { loadCurrentUser, loadNavigationCurrentUser } from "./session";
+import { loadSharedSite } from "./site";
 import { durationSeconds } from "./timeRange";
 import { listCommunityInvitations } from "./communityInvitations";
 
@@ -24,6 +25,12 @@ async function dataOf<T>(
   const result = await request;
   if (result.state === "success" && result.data) return result.data;
   throw requestError(result);
+}
+
+async function requiredCurrentUser() {
+  const myUser = await loadNavigationCurrentUser();
+  if (!myUser) throw new Error("Authentication is required.");
+  return myUser;
 }
 
 function queryString(
@@ -53,8 +60,8 @@ function mixedCommentSort(value: string): CommentSortType {
 
 export async function loadHome(route: RouteLocationNormalized) {
   const [site, myUser] = await Promise.all([
-    dataOf(lemmyApi.getSite()),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadSharedSite(),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   const localSite = site.site_view.local_site;
   const localUser = myUser?.local_user_view.local_user;
@@ -138,8 +145,8 @@ export async function loadCommunities(route: RouteLocationNormalized) {
         limit: 20,
       }),
     ),
-    dataOf(lemmyApi.getSite()),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadSharedSite(),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   return { communities, site, myUser };
 }
@@ -148,8 +155,8 @@ export async function loadCommunity(route: RouteLocationNormalized) {
   const name = String(route.params.name ?? "");
   const [community, site, myUser] = await Promise.all([
     dataOf(lemmyApi.getCommunity({ name })),
-    dataOf(lemmyApi.getSite()).catch(() => undefined),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadSharedSite().catch(() => undefined),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   const localUser = myUser?.local_user_view.local_user;
   const defaultSort =
@@ -205,7 +212,7 @@ export async function loadCommunity(route: RouteLocationNormalized) {
 export async function loadCommunitySettings(route: RouteLocationNormalized) {
   const [community, site] = await Promise.all([
     dataOf(lemmyApi.getCommunity({ name: String(route.params.name ?? "") })),
-    dataOf(lemmyApi.getSite()),
+    loadSharedSite(),
   ]);
   let followers;
   let followersError = "";
@@ -244,8 +251,8 @@ export async function loadMultiCommunities(route: RouteLocationNormalized) {
         limit: 20,
       }),
     ),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
-    dataOf(lemmyApi.getSite()),
+    loadNavigationCurrentUser().catch(() => undefined),
+    loadSharedSite(),
   ]);
   return { multiCommunities, myUser, site };
 }
@@ -254,8 +261,8 @@ export async function loadMultiCommunity(route: RouteLocationNormalized) {
   const name = String(route.params.name ?? "");
   const [multiCommunity, site, myUser] = await Promise.all([
     dataOf(lemmyApi.getMultiCommunity({ name })),
-    dataOf(lemmyApi.getSite()).catch(() => undefined),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadSharedSite().catch(() => undefined),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   const localUser = myUser?.local_user_view.local_user;
   const posts = await dataOf(
@@ -291,7 +298,7 @@ export async function loadMultiCommunitySettings(
     dataOf(
       lemmyApi.getMultiCommunity({ name: String(route.params.name ?? "") }),
     ),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   return { multiCommunity, myUser };
 }
@@ -357,7 +364,7 @@ export async function loadReports(route: RouteLocationNormalized) {
         limit: 20,
       }),
     ),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   return { ...reports, myUser };
 }
@@ -383,7 +390,7 @@ export async function loadModlog(route: RouteLocationNormalized) {
         show_bulk: route.query.showBulk === "true",
       }),
     ),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   return { ...modlog, myUser };
 }
@@ -400,14 +407,14 @@ export async function loadRegistrationApplications(
         limit: 20,
       }),
     ),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   return { ...applications, myUser, view };
 }
 
 export async function loadAdminSettings() {
   const [site, myUser, instances, emojis] = await Promise.all([
-    dataOf(lemmyApi.getSite()),
+    loadSharedSite(),
     loadCurrentUser({ refresh: true }).catch(() => undefined),
     dataOf(lemmyApi.getFederatedInstances({ kind: "all", limit: 20 })).catch(
       () => undefined,
@@ -499,8 +506,8 @@ export async function loadPostDiscussion(route: RouteLocationNormalized) {
 
   const [post, myUser, site, target] = await Promise.all([
     fetchPost(postId, postId === undefined ? commentId : undefined),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
-    dataOf(lemmyApi.getSite()).catch(() => undefined),
+    loadNavigationCurrentUser().catch(() => undefined),
+    loadSharedSite().catch(() => undefined),
     commentId === undefined
       ? undefined
       : dataOf(lemmyApi.getComment({ id: commentId })).then(
@@ -585,14 +592,14 @@ export async function loadExternalInteraction(route: RouteLocationNormalized) {
 }
 
 export async function loadCommunityCreateOptions() {
-  return dataOf(lemmyApi.getSite());
+  return loadSharedSite();
 }
 
 export async function loadPostCreateOptions(route: RouteLocationNormalized) {
   const crossPostId = Number(route.query.crossPostId);
   const [site, myUser, selectedCommunity, crossPost] = await Promise.all([
-    dataOf(lemmyApi.getSite()),
-    dataOf(lemmyApi.getMyUser()),
+    loadSharedSite(),
+    requiredCurrentUser(),
     route.query.communityId
       ? dataOf(lemmyApi.getCommunity({ id: Number(route.query.communityId) }))
       : Promise.resolve(undefined),
@@ -604,24 +611,24 @@ export async function loadPostCreateOptions(route: RouteLocationNormalized) {
 }
 
 export async function loadAuthSite() {
-  return dataOf(lemmyApi.getSite());
+  return loadSharedSite();
 }
 
 export async function loadSiteInformation() {
   const [site, myUser] = await Promise.all([
-    dataOf(lemmyApi.getSite()),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadSharedSite(),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   return { site, myUser };
 }
 
 export async function loadLegalInformation() {
-  return dataOf(lemmyApi.getSite());
+  return loadSharedSite();
 }
 
 export async function loadSetupOptions() {
-  const site = await dataOf(lemmyApi.getSite());
-  const myUser = await dataOf(lemmyApi.getMyUser()).catch(() => undefined);
+  const site = await loadSharedSite();
+  const myUser = await loadNavigationCurrentUser().catch(() => undefined);
   const captcha =
     !myUser && site.captcha_enabled
       ? await dataOf(lemmyApi.getCaptcha())
@@ -630,7 +637,7 @@ export async function loadSetupOptions() {
 }
 
 export async function loadSignupOptions() {
-  const site = await dataOf(lemmyApi.getSite());
+  const site = await loadSharedSite();
   const captcha = site.captcha_enabled
     ? await dataOf(lemmyApi.getCaptcha())
     : undefined;
@@ -641,7 +648,7 @@ export async function loadProfile(route: RouteLocationNormalized) {
   const username = decodeURIComponent(String(route.params.username ?? ""));
   const [person, myUser] = await Promise.all([
     dataOf(lemmyApi.getPersonDetails({ username })),
-    dataOf(lemmyApi.getMyUser()).catch(() => undefined),
+    loadNavigationCurrentUser().catch(() => undefined),
   ]);
   const isMe =
     myUser?.local_user_view.person.id === person.person_view.person.id;
@@ -709,8 +716,8 @@ export async function loadProfile(route: RouteLocationNormalized) {
 
 export async function loadAccountSettings() {
   const [myUser, site] = await Promise.all([
-    dataOf(lemmyApi.getMyUser()),
-    dataOf(lemmyApi.getSite()),
+    requiredCurrentUser(),
+    loadSharedSite(),
   ]);
   return { myUser, allLanguages: site.all_languages };
 }
@@ -731,8 +738,8 @@ export async function loadNotifications(route: RouteLocationNormalized) {
         limit: 20,
       }),
     ),
-    dataOf(lemmyApi.getMyUser()),
-    dataOf(lemmyApi.getSite()).catch(() => undefined),
+    requiredCurrentUser(),
+    loadSharedSite().catch(() => undefined),
   ]);
   return { ...notifications, myUser, site };
 }
@@ -746,7 +753,7 @@ export async function loadPrivateMessageRecipient(
   }
   const [recipient, site] = await Promise.all([
     dataOf(lemmyApi.getPersonDetails({ person_id: personId })),
-    dataOf(lemmyApi.getSite()).catch(() => undefined),
+    loadSharedSite().catch(() => undefined),
   ]);
   return { ...recipient, site };
 }

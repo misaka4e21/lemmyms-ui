@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp, nextTick } from "vue";
+import { createMemoryHistory } from "vue-router";
 import {
   _ButtonComponent as Button,
   _CardComponent as Card,
@@ -15,6 +16,7 @@ import {
   _BadgeComponent as Badge,
   _IconComponent as Icon,
   _LoadingComponent as Loading,
+  LoadingBar,
   _ListComponent as List,
   _CellComponent as Cell,
   _AvatarComponent as Avatar,
@@ -29,11 +31,38 @@ import {
 
 import App from "./App.vue";
 import { createLocalization } from "./services/localization";
-import { createAppRouter } from "./router";
+import { createAppRouter, currentRouteState, routeRecords } from "./router";
 import { ApiError, lemmyApi } from "./services/api";
 import { clearInstallationSession } from "./services/installationAdminSession";
 import { clearSession } from "./services/session";
 import { clearUnreadCounts } from "./services/unread";
+
+function registerShellComponents(app: ReturnType<typeof createApp>) {
+  app.component("var-button", Button);
+  app.component("var-card", Card);
+  app.component("var-dialog", Dialog);
+  app.component("var-input", Input);
+  app.component("var-select", Select);
+  app.component("var-option", Option);
+  app.component("var-checkbox", Checkbox);
+  app.component("var-uploader", Uploader);
+  app.component("var-app-bar", AppBar);
+  app.component("var-overlay", Overlay);
+  app.component("var-menu", Menu);
+  app.component("var-badge", Badge);
+  app.component("var-icon", Icon);
+  app.component("var-loading", Loading);
+  app.component("var-list", List);
+  app.component("var-cell", Cell);
+  app.component("var-avatar", Avatar);
+  app.component("var-segmented-buttons", SegmentedButtons);
+  app.component("var-space", Space);
+  app.component("var-tab", Tab);
+  app.component("var-tabs", Tabs);
+  app.component("var-popup", Popup);
+  app.component("var-paper", Paper);
+  app.component("var-tooltip", Tooltip);
+}
 
 describe("responsive navigation shell", () => {
   afterEach(() => {
@@ -231,7 +260,7 @@ describe("responsive navigation shell", () => {
         removeEventListener: vi.fn(),
       })),
     );
-    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+    const getSite = vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
       state: "success",
       data: { site_view: { local_site: {} } },
     } as never);
@@ -352,6 +381,15 @@ describe("responsive navigation shell", () => {
         removeEventListener: listener,
       })),
     );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ error: "not_logged_in" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
     const localization = await createLocalization("en");
     const router = createAppRouter();
     await router.push("/");
@@ -442,7 +480,7 @@ describe("responsive navigation shell", () => {
         removeEventListener: vi.fn(),
       })),
     );
-    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+    const getSite = vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
       state: "success",
       data: { site_view: { site: { name: "Example" }, local_site: {} } },
     } as never);
@@ -524,6 +562,7 @@ describe("responsive navigation shell", () => {
     await vi.waitFor(() =>
       expect(host.querySelector(".unread-count")?.textContent).toBe("2"),
     );
+    expect(getSite).toHaveBeenCalledTimes(2);
 
     getMyUser.mockResolvedValue({
       state: "failed",
@@ -618,5 +657,357 @@ describe("responsive navigation shell", () => {
 
     app.unmount();
     router.options.history.destroy();
+  });
+
+  it("loads shared site and account data once for a home navigation", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const getSite = vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: {
+        site_view: {
+          site: { name: "Example" },
+          local_site: { site_setup: true },
+        },
+        admins: [],
+      },
+    } as never);
+    const getMyUser = vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "success",
+      data: {
+        local_user_view: {
+          person: { id: 1, name: "alice" },
+          local_user: { id: 1 },
+        },
+        moderates: [],
+      },
+    } as never);
+    vi.spyOn(lemmyApi, "getPosts").mockResolvedValue({
+      state: "success",
+      data: { items: [] },
+    } as never);
+    const getUnreadCounts = vi
+      .spyOn(lemmyApi, "getUnreadCounts")
+      .mockResolvedValue({
+        state: "success",
+        data: {},
+      } as never);
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    await router.push("/");
+    await router.isReady();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    app.component("var-button", Button);
+    app.component("var-card", Card);
+    app.component("var-input", Input);
+    app.component("var-select", Select);
+    app.component("var-option", Option);
+    app.component("var-checkbox", Checkbox);
+    app.component("var-uploader", Uploader);
+    app.component("var-app-bar", AppBar);
+    app.component("var-overlay", Overlay);
+    app.component("var-menu", Menu);
+    app.component("var-badge", Badge);
+    app.component("var-icon", Icon);
+    app.component("var-loading", Loading);
+    app.component("var-list", List);
+    app.component("var-cell", Cell);
+    app.component("var-avatar", Avatar);
+    app.component("var-segmented-buttons", SegmentedButtons);
+    app.component("var-popup", Popup);
+    app.component("var-paper", Paper);
+    app.component("var-tooltip", Tooltip);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+
+    await vi.waitFor(() => expect(getUnreadCounts).toHaveBeenCalled());
+    expect(getSite).toHaveBeenCalledOnce();
+    expect(getMyUser).toHaveBeenCalledOnce();
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("shows startup loading until the initial route resolves", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+      err: new ApiError("not_logged_in", 401),
+    } as never);
+    const legalRoute = routeRecords.find(route => route.name === "legal");
+    if (!legalRoute) throw new Error("Legal route is missing");
+    const originalMeta = legalRoute.meta;
+    let resolveLoad!: (value: unknown) => void;
+    legalRoute.meta = {
+      ...originalMeta,
+      load: () => new Promise(resolve => (resolveLoad = resolve)),
+    };
+    window.history.replaceState({}, "", "/legal");
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    registerShellComponents(app);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+    try {
+      await vi.waitFor(() =>
+        expect(host.querySelector(".boot-loading")).not.toBeNull(),
+      );
+      expect(host.querySelector(".boot-loading")?.getAttribute("role")).toBe(
+        "status",
+      );
+      expect(host.textContent).toContain("Loading");
+
+      await vi.waitFor(() => expect(resolveLoad).toBeTypeOf("function"));
+      resolveLoad({
+        site_view: {
+          site: { name: "Example" },
+          local_site: { site_setup: true, legal_information: "Terms" },
+        },
+      });
+      await router.isReady();
+      await vi.waitFor(() => {
+        expect(host.querySelector(".boot-loading")).toBeNull();
+        expect(host.querySelector(".app-shell")).not.toBeNull();
+      });
+    } finally {
+      legalRoute.meta = originalMeta;
+      app.unmount();
+      router.options.history.destroy();
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("shows the route error after the initial load fails", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+      err: new ApiError("not_logged_in", 401),
+    } as never);
+    const legalRoute = routeRecords.find(route => route.name === "legal");
+    if (!legalRoute) throw new Error("Legal route is missing");
+    const originalMeta = legalRoute.meta;
+    let rejectLoad!: (reason: Error) => void;
+    legalRoute.meta = {
+      ...originalMeta,
+      load: () => new Promise((_resolve, reject) => (rejectLoad = reject)),
+    };
+    window.history.replaceState({}, "", "/legal");
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    registerShellComponents(app);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+    try {
+      await vi.waitFor(() =>
+        expect(host.querySelector(".boot-loading")).not.toBeNull(),
+      );
+      await vi.waitFor(() => expect(rejectLoad).toBeTypeOf("function"));
+      rejectLoad(new Error("Legal route unavailable."));
+      await router.isReady();
+      await vi.waitFor(() => {
+        expect(host.querySelector(".boot-loading")).toBeNull();
+        expect(host.querySelector(".error-banner")).not.toBeNull();
+        expect(host.textContent).toContain("Legal route unavailable.");
+      });
+    } finally {
+      legalRoute.meta = originalMeta;
+      app.unmount();
+      router.options.history.destroy();
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("shows a visible loading status while client navigation is pending", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+      err: new ApiError("not_logged_in", 401),
+    } as never);
+    const legalRoute = routeRecords.find(route => route.name === "legal");
+    if (!legalRoute) throw new Error("Legal route is missing");
+    const originalMeta = legalRoute.meta;
+    let calls = 0;
+    let resolveSecond!: (value: unknown) => void;
+    legalRoute.meta = {
+      ...originalMeta,
+      load: () => {
+        calls += 1;
+        if (calls === 1) {
+          return Promise.resolve({
+            site_view: {
+              site: { name: "Example" },
+              local_site: { site_setup: true, legal_information: "Terms" },
+            },
+          });
+        }
+        return new Promise(resolve => (resolveSecond = resolve));
+      },
+    };
+    window.history.replaceState({}, "", "/legal");
+    const localization = await createLocalization("en");
+    const router = createAppRouter();
+    const startLoadingBar = vi.spyOn(LoadingBar, "start");
+    const finishLoadingBar = vi.spyOn(LoadingBar, "finish");
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    registerShellComponents(app);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+    try {
+      await router.isReady();
+      await vi.waitFor(() =>
+        expect(host.querySelector(".boot-loading")).toBeNull(),
+      );
+
+      const navigation = router.push("/legal?from=nav");
+      await vi.waitFor(() => {
+        expect(host.querySelector(".navigation-loading-status")).not.toBeNull();
+        expect(host.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "true",
+        );
+      });
+      expect(startLoadingBar).toHaveBeenCalled();
+      expect(
+        host.querySelector(".navigation-loading-status")?.textContent,
+      ).toContain("Loading");
+
+      await vi.waitFor(() => expect(resolveSecond).toBeTypeOf("function"));
+      resolveSecond({
+        site_view: {
+          site: { name: "Example" },
+          local_site: { site_setup: true, legal_information: "Updated terms" },
+        },
+      });
+      await navigation;
+      await vi.waitFor(() => {
+        expect(host.querySelector(".navigation-loading-status")).toBeNull();
+        expect(host.querySelector("main")?.getAttribute("aria-busy")).toBe(
+          "false",
+        );
+      });
+      expect(finishLoadingBar).toHaveBeenCalled();
+    } finally {
+      legalRoute.meta = originalMeta;
+      app.unmount();
+      router.options.history.destroy();
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("keeps routed content visible for cursor errors and shows full-page route errors", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "failed",
+      err: new ApiError("not_logged_in", 401),
+    } as never);
+    const homeRoute = routeRecords.find(route => route.name === "home");
+    if (!homeRoute) throw new Error("Home route is missing");
+    const originalMeta = homeRoute.meta;
+    const originalComponent = homeRoute.component;
+    homeRoute.meta = {
+      ...originalMeta,
+      load: async () => ({ posts: { items: [], next_page: "next" } }),
+    };
+    homeRoute.component = { template: '<div class="test-home">Home</div>' };
+    const localization = await createLocalization("en");
+    const router = createAppRouter(createMemoryHistory());
+    await router.push("/");
+    await router.isReady();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const app = createApp(App);
+    registerShellComponents(app);
+    app.provide("i18n", localization);
+    app.use(router);
+    app.mount(host);
+    try {
+      await vi.waitFor(() =>
+        expect(host.querySelector(".test-home")).not.toBeNull(),
+      );
+      currentRouteState.value = {
+        ...currentRouteState.value!,
+        fullPath: router.currentRoute.value.fullPath,
+        cursorError: { message: "Next page failed", cursor: "next" },
+      };
+      await nextTick();
+      expect(host.querySelector(".test-home")).not.toBeNull();
+      expect(host.querySelector(".error-banner")).toBeNull();
+
+      currentRouteState.value = {
+        ...currentRouteState.value,
+        loadError: "Initial failure",
+      };
+      await nextTick();
+      expect(host.querySelector(".error-banner")).not.toBeNull();
+      expect(host.querySelector(".test-home")).toBeNull();
+    } finally {
+      homeRoute.meta = originalMeta;
+      homeRoute.component = originalComponent;
+      app.unmount();
+      router.options.history.destroy();
+    }
   });
 });

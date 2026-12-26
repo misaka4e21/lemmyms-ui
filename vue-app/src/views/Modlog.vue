@@ -50,7 +50,10 @@
     <CursorPagination
       :previous="data?.prev_page"
       :next="data?.next_page"
+      :loading="navigationPending"
+      :error="cursorError"
       @change="updateCursor"
+      @retry="retryCursor"
     >
       <SpacedVarCard v-if="!items.length && !error">
         <p>
@@ -139,6 +142,7 @@ import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 
 type AdminModlogKindFilter = ModlogKindFilter | "admin_ban_community";
 
@@ -147,7 +151,8 @@ type ModlogPage = {
   prev_page?: string;
   next_page?: string;
 };
-const { route, data, updateQuery, updateCursor } = useRouteData<ModlogPage>();
+const { route, data, updateQuery, updateCursor, cursorError, retryCursor } =
+  useRouteData<ModlogPage>();
 const { t, formatDateTime } = useLocalization();
 const error = ref("");
 const items = computed(() => data.value?.items ?? []);

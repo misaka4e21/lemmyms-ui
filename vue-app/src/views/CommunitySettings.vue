@@ -130,7 +130,10 @@
         v-if="data?.followers"
         :previous="data.followers.prev_page"
         :next="data.followers.next_page"
+        :loading="navigationPending"
+        :error="cursorError"
         @change="updateCursor"
+        @retry="retryCursor"
       />
     </SpacedVarCard>
   </section>
@@ -162,6 +165,7 @@ import DiscussionLanguageSelect from "../components/DiscussionLanguageSelect.vue
 import CommunityPolicyFields from "../components/CommunityPolicyFields.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import {
   communityPolicy,
@@ -175,7 +179,8 @@ type CommunitySettingsData = {
   followers?: PagedResponse<PersonView>;
   followersError?: string;
 };
-const { data, updateCursor } = useRouteData<CommunitySettingsData>();
+const { data, updateCursor, cursorError, retryCursor } =
+  useRouteData<CommunitySettingsData>();
 const { t } = useLocalization();
 const community = computed(() => data.value?.community.community_view);
 const title = ref("");

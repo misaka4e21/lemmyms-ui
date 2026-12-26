@@ -141,6 +141,70 @@ describe("admin settings panels", () => {
     app.unmount();
   });
 
+  it("drives instance pagination from the shared cursor state", async () => {
+    const changeInstancesPage = vi.fn();
+    const retryInstances = vi.fn();
+    const settings = reactive({
+      busy: false,
+      notice: "",
+      policyError: "",
+      instanceKind: "all",
+      instanceDomainFilter: "",
+      instancesPrevPage: undefined,
+      instancesNextPage: "next-page",
+      instancesLoading: false,
+      instancesError: "",
+      instanceDomain: "",
+      instanceReason: "",
+      instanceDays: "",
+      instances: [
+        {
+          instance: { id: 1, domain: "example.org" },
+          blocked: false,
+          allowed: false,
+        },
+      ],
+    });
+    const { app, host } = await mount(AdminInstancesPanel, settings, {
+      allowInstance: vi.fn(),
+      removeInstanceAllow: vi.fn(),
+      removeInstanceBlock: vi.fn(),
+      changeInstanceKind: vi.fn(),
+      changeInstancesPage,
+      retryInstances,
+      searchInstances: vi.fn(),
+      saveInstancePolicy: vi.fn(),
+    });
+
+    expect(host.textContent).toContain("example.org");
+    const next = () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+    expect(next()?.disabled).toBe(false);
+    next()?.click();
+    await vi.waitFor(() =>
+      expect(changeInstancesPage).toHaveBeenCalledWith("next-page", {
+        append: false,
+      }),
+    );
+
+    settings.instancesLoading = true;
+    await vi.waitFor(() => expect(next()?.disabled).toBe(true));
+
+    settings.instancesLoading = false;
+    settings.instancesError = "Instance page failed";
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Instance page failed",
+      ),
+    );
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Retry"))
+      ?.click();
+    await vi.waitFor(() => expect(retryInstances).toHaveBeenCalledOnce());
+
+    app.unmount();
+  });
+
   it("submits emoji changes through the panel action", async () => {
     const saveEmoji = vi.fn();
     const { app, host } = await mount(

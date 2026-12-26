@@ -399,6 +399,33 @@ describe("site user management", () => {
     router.options.history.destroy();
   });
 
+  it("keeps rows and locks pagination while the next page is pending", async () => {
+    let resolveNext!: (value: unknown) => void;
+    const pending = new Promise(resolve => {
+      resolveNext = resolve;
+    });
+    vi.spyOn(lemmyApi, "adminListUsers")
+      .mockResolvedValueOnce(
+        success({ items: [alice], next_page: "cursor-next" }),
+      )
+      .mockImplementationOnce(() => pending as never);
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
+    const next = () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+    next()?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("alice"));
+    expect(next()?.disabled).toBe(true);
+
+    resolveNext(success({ items: [bob] }));
+    await vi.waitFor(() => expect(host.textContent).toContain("bob"));
+    expect(next()).toBeNull();
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
   it("updates administrator membership", async () => {
     vi.spyOn(lemmyApi, "adminListUsers").mockResolvedValue(
       success({ items: [bob] }),

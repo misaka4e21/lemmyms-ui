@@ -265,58 +265,58 @@
         <p v-if="sameIpLoading" role="status">
           {{ t("loading", { defaultValue: "Loading accounts…" }) }}
         </p>
-        <p v-else-if="sameIpError" role="alert">{{ sameIpError }}</p>
-        <template v-else>
-          <p v-if="!sameIpPage?.users.length">
-            {{
-              t("no_shared_accounts", {
-                total: sameIpPage?.total ?? 0,
-                defaultValue: "No other accounts share this address.",
-              })
-            }}
-          </p>
-          <ul v-else class="security-list">
-            <li v-for="user in sameIpPage?.users ?? []" :key="user.person.id">
-              <RouterLink
-                :to="{
-                  name: 'admin-user',
-                  params: { person_id: user.person.id },
-                }"
-              >
-                {{ user.person.display_name || user.person.name }}
-              </RouterLink>
-            </li>
-          </ul>
-          <p v-if="sameIpPage" class="hint">
-            {{
-              t("accounts_sharing_total", {
-                total: sameIpPage.total,
-                defaultValue: `Total accounts: ${sameIpPage.total}`,
-              })
-            }}
-          </p>
-          <RouterLink
-            :to="{
-              path: '/admin',
-              query: {
-                tab: 'users',
-                same_ip_person_id: account.person.id,
-                same_ip_name: account.person.name,
-              },
-            }"
-          >
-            {{
-              t("view_same_ip_in_user_list", {
-                defaultValue: "View in user list",
-              })
-            }}
-          </RouterLink>
-          <CursorPagination
-            :previous="sameIpPage?.prev_page"
-            :next="sameIpPage?.next_page"
-            @change="loadSameIpAccounts"
-          />
-        </template>
+        <p v-if="sameIpPage && !sameIpPage.users.length">
+          {{
+            t("no_shared_accounts", {
+              total: sameIpPage?.total ?? 0,
+              defaultValue: "No other accounts share this address.",
+            })
+          }}
+        </p>
+        <ul v-else-if="sameIpPage?.users.length" class="security-list">
+          <li v-for="user in sameIpPage.users" :key="user.person.id">
+            <RouterLink
+              :to="{
+                name: 'admin-user',
+                params: { person_id: user.person.id },
+              }"
+            >
+              {{ user.person.display_name || user.person.name }}
+            </RouterLink>
+          </li>
+        </ul>
+        <p v-if="sameIpPage" class="hint">
+          {{
+            t("accounts_sharing_total", {
+              total: sameIpPage.total,
+              defaultValue: `Total accounts: ${sameIpPage.total}`,
+            })
+          }}
+        </p>
+        <RouterLink
+          :to="{
+            path: '/admin',
+            query: {
+              tab: 'users',
+              same_ip_person_id: account.person.id,
+              same_ip_name: account.person.name,
+            },
+          }"
+        >
+          {{
+            t("view_same_ip_in_user_list", {
+              defaultValue: "View in user list",
+            })
+          }}
+        </RouterLink>
+        <CursorPagination
+          :previous="sameIpPage?.prev_page"
+          :next="sameIpPage?.next_page"
+          :loading="sameIpLoading"
+          :error="sameIpError"
+          @change="changeSameIpPage"
+          @retry="retrySameIpAccounts"
+        />
       </SpacedVarCard>
 
       <SpacedVarCard class="settings-card">
@@ -487,6 +487,8 @@ const sameIpError = ref("");
 let securityRequestSequence = 0;
 let sameIpRequestSequence = 0;
 let loadedPersonId: number | undefined;
+let sameIpCursor: string | undefined;
+let sameIpAppend = false;
 
 const accountResolved = computed(
   () =>
@@ -551,9 +553,19 @@ async function loadSecurity() {
   }
 }
 
-async function loadSameIpAccounts(cursor?: string) {
+function changeSameIpPage(cursor?: string, options?: { append: boolean }) {
+  void loadSameIpAccounts(cursor, options?.append === true);
+}
+
+function retrySameIpAccounts() {
+  return loadSameIpAccounts(sameIpCursor, sameIpAppend);
+}
+
+async function loadSameIpAccounts(cursor?: string, append = false) {
   const personId = account.value?.person.id;
   if (!personId || !isAdmin.value) return;
+  sameIpCursor = cursor;
+  sameIpAppend = append;
   const sequence = ++sameIpRequestSequence;
   sameIpLoading.value = true;
   sameIpError.value = "";
@@ -563,7 +575,23 @@ async function loadSameIpAccounts(cursor?: string) {
       limit: 20,
     });
     if (sequence !== sameIpRequestSequence) return;
-    sameIpPage.value = result;
+    if (append && sameIpPage.value) {
+      const seen = new Set(sameIpPage.value.users.map(user => user.person.id));
+      sameIpPage.value = {
+        ...result,
+        users: [
+          ...sameIpPage.value.users,
+          ...result.users.filter(user => {
+            if (seen.has(user.person.id)) return false;
+            seen.add(user.person.id);
+            return true;
+          }),
+        ],
+        prev_page: result.prev_page ?? sameIpPage.value.prev_page,
+      };
+    } else {
+      sameIpPage.value = result;
+    }
   } catch (cause) {
     if (sequence !== sameIpRequestSequence) return;
     sameIpError.value =

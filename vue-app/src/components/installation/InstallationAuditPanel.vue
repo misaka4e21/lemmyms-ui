@@ -29,7 +29,10 @@
         }}
       </p>
       <p v-else-if="loading" role="status">{{ t("loading") }}</p>
-      <ul v-if="entries.length" class="installation-list installation-audit-list">
+      <ul
+        v-if="entries.length"
+        class="installation-list installation-audit-list"
+      >
         <li
           v-for="entry in entries"
           :key="entry.id"
@@ -57,7 +60,9 @@
               </span>
               <span>{{ formatDateTime(entry.created_at) }}</span>
             </div>
-            <pre class="installation-audit-details">{{ formatDetails(entry.details) }}</pre>
+            <pre class="installation-audit-details">{{
+              formatDetails(entry.details)
+            }}</pre>
           </div>
         </li>
       </ul>
@@ -69,18 +74,21 @@
         }}
       </p>
       <CursorPagination
-        :previous="page?.prev_page"
-        :next="page?.next_page"
+        :previous="prevPage"
+        :next="nextPage"
+        :loading="loading"
+        :error="error"
         @change="loadAudit"
+        @retry="retry"
       />
     </SpacedVarCard>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import type { PagedResponse } from "lemmy-js-client";
+import { onMounted } from "vue";
 
+import { useCursorList } from "../../composables/useCursorList";
 import CursorPagination from "../CursorPagination.vue";
 import SpacedVarCard from "../SpacedVarCard.vue";
 import { useLocalization } from "../../composables/useLocalization";
@@ -90,14 +98,40 @@ import {
 } from "../../services/installationAdmin";
 
 const { formatDateTime, t } = useLocalization();
-const page = ref<PagedResponse<InstallationAuditLog>>();
-const loading = ref(false);
-const hasLoaded = ref(false);
-const error = ref("");
-const currentCursor = ref<string>();
-let loadSequence = 0;
 
-const entries = computed(() => page.value?.items ?? []);
+const {
+  items: entries,
+  prevPage,
+  nextPage,
+  loading,
+  error,
+  hasLoaded,
+  load,
+  retry,
+} = useCursorList<InstallationAuditLog>({
+  fetchPage: async pageCursor => {
+    const result = await listInstallationAuditLog({
+      page_cursor: pageCursor,
+      limit: 20,
+    });
+    if (!result || !Array.isArray(result.items)) {
+      throw new Error(
+        t("installation_invalid_audit_log", {
+          defaultValue: "The backend returned an invalid audit log.",
+        }),
+      );
+    }
+    return result;
+  },
+  failureMessage: cause =>
+    failureMessage(
+      cause,
+      t("installation_audit_load_failed", {
+        defaultValue: "Unable to load the deployment audit log.",
+      }),
+    ),
+  itemKey: entry => entry.id,
+});
 
 function failureMessage(cause: unknown, fallback: string) {
   return cause instanceof Error && cause.message ? cause.message : fallback;
@@ -115,54 +149,14 @@ function formatDetails(details: unknown) {
   }
 }
 
-async function loadAudit(cursor?: string) {
-  const sequence = ++loadSequence;
-  const append = Boolean(cursor && page.value?.next_page === cursor);
-  loading.value = true;
-  error.value = "";
-  try {
-    const result = await listInstallationAuditLog({
-      page_cursor: cursor,
-      limit: 20,
-    });
-    if (sequence !== loadSequence) return;
-    if (!result || !Array.isArray(result.items)) {
-      throw new Error(
-        t("installation_invalid_audit_log", {
-          defaultValue: "The backend returned an invalid audit log.",
-        }),
-      );
-    }
-    if (append && page.value) {
-      page.value = {
-        ...result,
-        items: [...page.value.items, ...result.items],
-        prev_page: result.prev_page ?? page.value.prev_page,
-      };
-    } else {
-      page.value = result;
-    }
-    currentCursor.value = cursor;
-    hasLoaded.value = true;
-  } catch (cause) {
-    if (sequence !== loadSequence) return;
-    error.value = failureMessage(
-      cause,
-      t("installation_audit_load_failed", {
-        defaultValue: "Unable to load the deployment audit log.",
-      }),
-    );
-  } finally {
-    if (sequence === loadSequence) loading.value = false;
-  }
+function loadAudit(cursor?: string) {
+  const append = cursor !== undefined && nextPage.value === cursor;
+  void load(cursor, { append });
 }
 
 function refresh() {
-  void loadAudit(undefined);
+  loadAudit(undefined);
 }
 
-onMounted(() => void loadAudit());
-onBeforeUnmount(() => {
-  loadSequence += 1;
-});
+onMounted(() => loadAudit());
 </script>

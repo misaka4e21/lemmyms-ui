@@ -8,12 +8,11 @@
       class="vote-panel"
       :aria-label="t('votes', { defaultValue: 'Votes' })"
     >
-      <p v-if="error" role="alert">{{ error }}</p>
-      <p v-if="loading" role="status">
+      <p v-if="loading && !hasLoaded" role="status">
         {{ t("loading", { defaultValue: "Loading votes…" }) }}
       </p>
-      <ul v-else>
-        <li v-for="vote in page?.items ?? []" :key="vote.creator.id">
+      <ul>
+        <li v-for="vote in items" :key="vote.creator.id">
           <RouterLink :to="objectPath('person', vote.creator)">{{
             vote.creator.display_name || vote.creator.name
           }}</RouterLink>
@@ -23,9 +22,12 @@
         </li>
       </ul>
       <CursorPagination
-        :previous="page?.prev_page"
-        :next="page?.next_page"
+        :previous="prevPage"
+        :next="nextPage"
+        :loading="loading"
+        :error="error"
         @change="load"
+        @retry="retry"
       />
     </section>
   </div>
@@ -34,8 +36,9 @@
 <script setup lang="ts">
 import { objectPath } from "../services/objectPath";
 import { computed, ref, watch } from "vue";
-import type { PagedResponse, VoteView } from "lemmy-js-client";
+import type { VoteView } from "lemmy-js-client";
 import { RouterLink } from "vue-router";
+import { useCursorList } from "../composables/useCursorList";
 import CursorPagination from "./CursorPagination.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { currentUser } from "../services/session";
@@ -51,34 +54,31 @@ const isAdmin = computed(
   () => currentUser.value?.local_user_view.local_user.admin === true,
 );
 const open = ref(false);
-const loading = ref(false);
-const error = ref("");
-const page = ref<PagedResponse<VoteView>>();
-async function load(cursor?: string) {
-  loading.value = true;
-  error.value = "";
-  try {
-    const result =
-      props.kind === "post"
-        ? await lemmyApi.listPostLikes({
-            post_id: props.id,
-            page_cursor: cursor,
-            limit: 20,
-          })
-        : await lemmyApi.listCommentLikes({
-            comment_id: props.id,
-            page_cursor: cursor,
-            limit: 20,
-          });
-    if (result.state !== "success") throw requestError(result);
-    page.value = result.data;
-  } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Unable to load vote details.";
-  } finally {
-    loading.value = false;
-  }
-}
+
+const { items, prevPage, nextPage, loading, error, hasLoaded, load, retry } =
+  useCursorList<VoteView>({
+    fetchPage: async cursor => {
+      const result =
+        props.kind === "post"
+          ? await lemmyApi.listPostLikes({
+              post_id: props.id,
+              page_cursor: cursor,
+              limit: 20,
+            })
+          : await lemmyApi.listCommentLikes({
+              comment_id: props.id,
+              page_cursor: cursor,
+              limit: 20,
+            });
+      if (result.state !== "success") throw requestError(result);
+      return result.data;
+    },
+    failureMessage: cause =>
+      cause instanceof Error
+        ? cause.message
+        : t("load_failed", { defaultValue: "Unable to load vote details." }),
+  });
+
 function toggle() {
   open.value = !open.value;
   if (open.value) void load();

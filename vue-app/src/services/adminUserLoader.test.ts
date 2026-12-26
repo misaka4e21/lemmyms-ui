@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./session", () => ({
   loadCurrentUser: vi.fn(),
+  loadNavigationCurrentUser: vi.fn(),
 }));
 
 import { loadCurrentUser } from "./session";

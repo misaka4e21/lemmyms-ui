@@ -272,7 +272,10 @@ describe("admin security panels", () => {
       }),
     );
 
-    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    const nextButton = () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+    await vi.waitFor(() => expect(nextButton()?.disabled).toBe(false));
+    nextButton()?.click();
     await vi.waitFor(() =>
       expect(listSecurityLogs).toHaveBeenLastCalledWith({
         target_person_id: 11,

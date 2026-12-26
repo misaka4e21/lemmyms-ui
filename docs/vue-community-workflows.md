@@ -45,6 +45,13 @@ failures and refreshes or updates state only after a successful response.
 `vue-parity-backend-verification.md` records the related legacy and client
 operation comparison and the limits of live backend verification.
 
+Paginated feeds and administration lists append pages when infinite scrolling
+is enabled. Manual page controls disable while a request is pending. If loading
+a later page fails, the current rows stay visible and an inline retry loads the
+same page again. Returning from a detail view with browser back restores the
+previously loaded feed pages and the prior scroll position for that history
+entry.
+
 ## Verification
 
 Run the focused content checks with:

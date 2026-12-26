@@ -5,6 +5,8 @@ import {
   _CardComponent as Card,
   _IconComponent as Icon,
   _InputComponent as Input,
+  _ListComponent as List,
+  _LoadingComponent as Loading,
   _SegmentedButtonsComponent as SegmentedButtons,
   _SpaceComponent as Space,
 } from "@varlet/ui";
@@ -17,6 +19,22 @@ vi.mock("../../services/adminCommunities", async importOriginal => {
     ...actual,
     listAdminCommunities: vi.fn(),
     setCommunityBan: vi.fn(),
+  };
+});
+
+const { session } = vi.hoisted(() => ({
+  session: { user: null as unknown },
+}));
+vi.mock("../../services/session", async importOriginal => {
+  const actual =
+    await importOriginal<typeof import("../../services/session")>();
+  return {
+    ...actual,
+    currentUser: {
+      get value() {
+        return session.user;
+      },
+    },
   };
 });
 
@@ -82,6 +100,8 @@ async function mount(path = "/admin") {
   app.component("var-card", Card);
   app.component("var-icon", Icon);
   app.component("var-input", Input);
+  app.component("var-list", List);
+  app.component("var-loading", Loading);
   app.component("var-segmented-buttons", SegmentedButtons);
   app.component("var-space", Space);
   app.provide("i18n", await createLocalization("en"));
@@ -113,6 +133,7 @@ function deferred<T>() {
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
+  session.user = null;
   vi.mocked(listAdminCommunities).mockReset();
   vi.mocked(setCommunityBan).mockReset();
 });
@@ -380,6 +401,101 @@ describe("admin communities panel", () => {
     );
     expect(host.textContent).toContain("Remote Community");
     expect(host.textContent).toContain("Banned");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("locks pagination while a page is pending and retries a failed page inline", async () => {
+    const laterCommunity = {
+      ...localCommunity,
+      community: {
+        ...localCommunity.community,
+        id: 21,
+        name: "later",
+        title: "Later Community",
+      },
+    };
+    vi.mocked(listAdminCommunities)
+      .mockResolvedValueOnce({
+        items: [localCommunity],
+        next_page: "next-page",
+      })
+      .mockRejectedValueOnce(new Error("Community page failed"))
+      .mockResolvedValueOnce({ items: [laterCommunity] });
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Local Community"),
+    );
+    const next = () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+    next()?.click();
+    await vi.waitFor(() =>
+      expect(listAdminCommunities).toHaveBeenLastCalledWith({
+        view: "local",
+        search_term: undefined,
+        page_cursor: "next-page",
+        limit: 20,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Community page failed",
+      ),
+    );
+    expect(host.textContent).toContain("Local Community");
+    expect(next()?.disabled).toBe(false);
+
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Retry"))
+      ?.click();
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Later Community"),
+    );
+    expect(host.textContent).not.toContain("Local Community");
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("appends the next page when infinite scrolling is enabled", async () => {
+    session.user = {
+      local_user_view: { local_user: { infinite_scroll_enabled: true } },
+    };
+    vi.mocked(listAdminCommunities)
+      .mockResolvedValueOnce({
+        items: [localCommunity],
+        next_page: "next-page",
+      })
+      .mockResolvedValueOnce({ items: [bannedCommunity] });
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Local Community"),
+    );
+    const list = () =>
+      host.querySelector<
+        HTMLElement & {
+          __vueParentComponent?: {
+            emit: (event: string, ...args: unknown[]) => void;
+          };
+        }
+      >(".var-list");
+    await vi.waitFor(() => expect(list()).not.toBeNull());
+    list()?.__vueParentComponent?.emit("load");
+    await vi.waitFor(() =>
+      expect(listAdminCommunities).toHaveBeenLastCalledWith({
+        view: "local",
+        search_term: undefined,
+        page_cursor: "next-page",
+        limit: 20,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(host.textContent).toContain("Remote Community"),
+    );
+    expect(host.textContent).toContain("Local Community");
 
     app.unmount();
     router.options.history.destroy();

@@ -25,7 +25,10 @@
       <CursorPagination
         :previous="data?.prev_page"
         :next="data?.next_page"
+        :loading="navigationPending"
+        :error="cursorError"
         @change="updateCursor"
+        @retry="retryCursor"
       >
         <SpacedVarCard v-if="!applications.length && !error">
           <p>
@@ -108,7 +111,7 @@ import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
-import { reloadCurrentRoute } from "../router";
+import { navigationPending, reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { refreshUnreadCounts } from "../services/unread";
 
@@ -119,8 +122,15 @@ type ApplicationsPage = {
   myUser?: MyUserInfo;
   view: string;
 };
-const { route, router, data, updateQuery, updateCursor } =
-  useRouteData<ApplicationsPage>();
+const {
+  route,
+  router,
+  data,
+  updateQuery,
+  updateCursor,
+  cursorError,
+  retryCursor,
+} = useRouteData<ApplicationsPage>();
 const { t, formatDateTime } = useLocalization();
 const error = ref("");
 const busy = reactive(new Set<number>());

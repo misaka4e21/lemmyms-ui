@@ -99,7 +99,10 @@
         <CursorPagination
           :previous="data?.posts.prev_page"
           :next="data?.posts.next_page"
+          :loading="navigationPending"
+          :error="cursorError"
           @change="updateCursor"
+          @retry="retryCursor"
         >
           <PostFeed
             :posts="posts"
@@ -203,6 +206,7 @@ import PostFeed from "../components/PostFeed.vue";
 import TimeRangeFilter from "../components/TimeRangeFilter.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 import { usePostListingMode } from "../composables/usePostListingMode";
 
 type PageData = {
@@ -211,7 +215,8 @@ type PageData = {
   myUser?: MyUserInfo;
   site?: GetSiteResponse;
 };
-const { route, data, updateQuery, updateCursor } = useRouteData<PageData>();
+const { route, data, updateQuery, updateCursor, cursorError, retryCursor } =
+  useRouteData<PageData>();
 const { t } = useLocalization();
 const { mode, setMode } = usePostListingMode();
 const multiCommunity = computed(() => data.value?.multiCommunity);

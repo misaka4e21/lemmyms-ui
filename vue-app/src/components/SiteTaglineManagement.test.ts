@@ -101,10 +101,19 @@ describe("site tagline management", () => {
     );
     await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
 
-    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    const nextButton = () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+    await vi.waitFor(() => expect(nextButton()?.disabled).toBe(false));
+    nextButton()?.click();
     await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(3));
     expect(list).toHaveBeenLastCalledWith({ page_cursor: "next", limit: 20 });
 
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector<HTMLButtonElement>('button[aria-label="Previous"]')
+          ?.disabled,
+      ).toBe(false),
+    );
     const editButton = Array.from(host.querySelectorAll("button")).find(
       button => button.textContent?.includes("Save"),
     );
@@ -126,6 +135,47 @@ describe("site tagline management", () => {
     deleteButton?.click();
     await vi.waitFor(() => expect(remove).toHaveBeenCalledWith({ id: 1 }));
     await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(5));
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps taglines when a page fails and retries inline", async () => {
+    const list = vi
+      .spyOn(lemmyApi, "listTaglines")
+      .mockResolvedValueOnce(success({ items: [tagline], next_page: "next" }))
+      .mockRejectedValueOnce(new Error("Tagline page failed"))
+      .mockResolvedValueOnce(success({ items: [tagline] }));
+    const { app, host, router } = await mount();
+
+    await vi.waitFor(() =>
+      expect(
+        Array.from(host.querySelectorAll("textarea")).some(
+          textarea => textarea.value === "Old copy",
+        ),
+      ).toBe(true),
+    );
+    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Tagline page failed",
+      ),
+    );
+    expect(
+      Array.from(host.querySelectorAll("textarea")).some(
+        textarea => textarea.value === "Old copy",
+      ),
+    ).toBe(true);
+
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Retry")
+      ?.click();
+    await vi.waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith({ page_cursor: "next", limit: 20 }),
+    );
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')).toBeNull(),
+    );
 
     app.unmount();
     router.options.history.destroy();

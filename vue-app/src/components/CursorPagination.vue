@@ -1,7 +1,8 @@
 <template>
   <var-list
     v-if="infiniteScroll"
-    v-model:loading="loading"
+    :loading="pending"
+    :error="Boolean(error)"
     :finished="!next"
     :immediate-check="true"
     :loading-text="t('loading')"
@@ -10,9 +11,37 @@
     @load="loadNext"
   >
     <slot />
+    <template #error>
+      <div class="pagination-error" role="alert">
+        <span>{{ error }}</span>
+        <var-button
+          type="default"
+          size="small"
+          :disabled="pending"
+          @click="emit('retry')"
+        >
+          {{ t("retry", { defaultValue: "Retry" }) }}
+        </var-button>
+      </div>
+    </template>
   </var-list>
   <template v-else>
     <slot />
+    <div v-if="error" class="pagination-error" role="alert">
+      <span>{{ error }}</span>
+      <var-button
+        type="default"
+        size="small"
+        :disabled="pending"
+        @click="emit('retry')"
+      >
+        {{ t("retry", { defaultValue: "Retry" }) }}
+      </var-button>
+    </div>
+    <div v-if="pending" class="pagination-loading" role="status">
+      <var-loading type="circle" size="mini" aria-hidden="true" />
+      <span>{{ t("loading", { defaultValue: "Loading" }) }}</span>
+    </div>
     <nav
       v-if="previous || next || showFirstPage"
       class="pagination"
@@ -23,7 +52,7 @@
           class="pagination-icon-button"
           type="default"
           text
-          :disabled="!previous"
+          :disabled="!previous || pending"
           :aria-label="t('previous', { defaultValue: 'Previous' })"
           @click="navigate(previous)"
         >
@@ -33,7 +62,7 @@
           class="pagination-icon-button"
           type="default"
           text
-          :disabled="!next"
+          :disabled="!next || pending"
           :aria-label="t('next', { defaultValue: 'Next' })"
           @click="navigate(next)"
         >
@@ -43,6 +72,7 @@
           v-if="showFirstPage"
           type="default"
           text
+          :disabled="pending"
           :aria-label="t('back_to_first_page')"
           @click="navigate(undefined)"
         >
@@ -54,7 +84,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed } from "vue";
 import { useRoute } from "vue-router";
 import type { PaginationCursor } from "lemmy-js-client";
 import { useLocalization } from "../composables/useLocalization";
@@ -64,33 +94,40 @@ import { currentUser } from "../services/session";
 const props = defineProps<{
   previous?: PaginationCursor;
   next?: PaginationCursor;
+  loading?: boolean;
+  error?: string;
 }>();
-const emit = defineEmits<{ change: [cursor?: string] }>();
+const emit = defineEmits<{
+  change: [cursor?: PaginationCursor, options?: { append: boolean }];
+  retry: [];
+}>();
 const route = useRoute();
 const { t } = useLocalization();
-const loading = ref(false);
 const infiniteScroll = computed(
   () =>
     currentUser.value?.local_user_view.local_user.infinite_scroll_enabled ===
     true,
 );
+const pending = computed(
+  () => props.loading ?? navigationPending.value === true,
+);
 const showFirstPage = computed(() => {
   const current = route?.query?.cursor;
   return !props.previous && !props.next && typeof current === "string";
 });
-watch(navigationPending, pending => {
-  if (!pending) loading.value = false;
-});
-watch(infiniteScroll, enabled => {
-  if (!enabled) loading.value = false;
-});
+
 function navigate(cursor?: PaginationCursor) {
-  emit("change", cursor);
+  emit("change", cursor, { append: false });
 }
 
 function loadNext() {
+  if (pending.value) return;
+  if (props.error) {
+    emit("retry");
+    return;
+  }
   if (!props.next) return;
-  navigate(props.next);
+  emit("change", props.next, { append: true });
 }
 </script>
 
@@ -105,4 +142,22 @@ function loadNext() {
   padding: 0;
 }
 
+.pagination-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-block: 0.5rem;
+  color: var(--color-danger);
+}
+
+.pagination-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-block: 0.5rem;
+  color: var(--text-secondary);
+}
 </style>

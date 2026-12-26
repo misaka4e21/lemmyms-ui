@@ -116,7 +116,7 @@
       </div>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="notice" role="status">{{ notice }}</p>
-      <p v-if="loading && !page" role="status">
+      <p v-if="listLoading && !hasLoaded" role="status">
         {{ t("loading", { defaultValue: "Loading users…" }) }}
       </p>
       <table v-else class="user-table">
@@ -179,9 +179,12 @@
         </tbody>
       </table>
       <CursorPagination
-        :previous="page?.prev_page"
-        :next="page?.next_page"
+        :previous="prevPage"
+        :next="nextPage"
+        :loading="listLoading"
+        :error="listError"
         @change="changePage"
+        @retry="retry"
       />
     </SpacedVarCard>
 
@@ -214,11 +217,11 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type {
   LocalUserSortType,
   LocalUserView,
-  PagedResponse,
   PersonView,
 } from "lemmy-js-client";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 
+import { useCursorList } from "../composables/useCursorList";
 import CursorPagination from "./CursorPagination.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
@@ -234,7 +237,6 @@ const { formatDateTime, t } = useLocalization();
 const route = useRoute();
 const router = useRouter();
 const admins = ref(props.initialAdmins);
-const page = ref<PagedResponse<LocalUserView>>();
 const filter = ref<"all" | "banned">("all");
 const sort = ref<LocalUserSortType>("new");
 const search = ref("");
@@ -242,16 +244,47 @@ const loginIp = ref("");
 const registrationIp = ref("");
 const sameIpPersonId = ref<number>();
 const sameIpName = ref("");
-const loading = ref(false);
 const pendingUserId = ref<number>();
 const leavingAdmin = ref(false);
 const error = ref("");
 const notice = ref("");
 const showEmails = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
-let requestSequence = 0;
 
-const users = computed(() => page.value?.items ?? []);
+const {
+  items: users,
+  prevPage,
+  nextPage,
+  loading: listLoading,
+  error: listError,
+  hasLoaded,
+  load,
+  retry,
+} = useCursorList<LocalUserView>({
+  fetchPage: async pageCursor => {
+    const request: AdminListUsersRequest = {
+      search_term: search.value.trim() || undefined,
+      banned_only: filter.value === "banned",
+      ...(loginIp.value.trim() ? { ip: loginIp.value.trim() } : {}),
+      ...(registrationIp.value.trim()
+        ? { registration_ip: registrationIp.value.trim() }
+        : {}),
+      ...(sameIpPersonId.value
+        ? { same_ip_person_id: sameIpPersonId.value }
+        : {}),
+      sort: sort.value,
+      page_cursor: pageCursor,
+      limit: 20,
+    };
+    const result = await lemmyApi.adminListUsers(request);
+    if (result.state !== "success") throw requestError(result);
+    return result.data;
+  },
+  failureMessage: cause =>
+    cause instanceof Error
+      ? cause.message
+      : t("load_failed", { defaultValue: "Unable to load site users." }),
+});
 const isCurrentAdmin = computed(
   () => currentUser.value?.local_user_view.local_user.admin === true,
 );
@@ -271,13 +304,13 @@ function clearSearchTimer() {
 function scheduleSearch() {
   clearSearchTimer();
   searchTimer = setTimeout(() => {
-    void fetchUsers();
+    fetchUsers();
   }, 300);
 }
 
 function runSearch() {
   clearSearchTimer();
-  void fetchUsers();
+  fetchUsers();
 }
 
 function applySameIpQuery() {
@@ -304,43 +337,13 @@ async function clearSameIpFilter() {
   await router.replace({ path: route.path, query });
 }
 
-async function fetchUsers(pageCursor?: string) {
-  const sequence = ++requestSequence;
-  loading.value = true;
-  error.value = "";
-  try {
-    const request: AdminListUsersRequest = {
-      search_term: search.value.trim() || undefined,
-      banned_only: filter.value === "banned",
-      ...(loginIp.value.trim() ? { ip: loginIp.value.trim() } : {}),
-      ...(registrationIp.value.trim()
-        ? { registration_ip: registrationIp.value.trim() }
-        : {}),
-      ...(sameIpPersonId.value
-        ? { same_ip_person_id: sameIpPersonId.value }
-        : {}),
-      sort: sort.value,
-      page_cursor: pageCursor,
-      limit: 20,
-    };
-    const result = await lemmyApi.adminListUsers(request);
-    if (sequence !== requestSequence) return;
-    if (result.state !== "success") throw requestError(result);
-    page.value = result.data;
-  } catch (cause) {
-    if (sequence !== requestSequence) return;
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : t("load_failed", { defaultValue: "Unable to load site users." });
-  } finally {
-    if (sequence === requestSequence) loading.value = false;
-  }
+function fetchUsers(pageCursor?: string, options?: { append?: boolean }) {
+  void load(pageCursor, { append: options?.append === true });
 }
 
-async function changePage(nextCursor?: string) {
+function changePage(nextCursor?: string, options?: { append?: boolean }) {
   clearSearchTimer();
-  await fetchUsers(nextCursor);
+  fetchUsers(nextCursor, options);
 }
 
 async function setAdministrator(user: LocalUserView) {
@@ -356,19 +359,14 @@ async function setAdministrator(user: LocalUserView) {
     if (result.state !== "success") throw requestError(result);
     admins.value = result.data.admins;
     emit("adminsUpdated", admins.value);
-    page.value = page.value
-      ? {
-          ...page.value,
-          items: page.value.items.map(item =>
-            item.person.id === user.person.id
-              ? {
-                  ...item,
-                  local_user: { ...item.local_user, admin: added },
-                }
-              : item,
-          ),
-        }
-      : page.value;
+    users.value = users.value.map(item =>
+      item.person.id === user.person.id
+        ? {
+            ...item,
+            local_user: { ...item.local_user, admin: added },
+          }
+        : item,
+    );
     if (currentUser.value?.local_user_view.person.id === user.person.id)
       updateCurrentUserSettings({ admin: added });
     notice.value = t("saved", {
@@ -401,7 +399,10 @@ async function leaveAdminTeam() {
   error.value = "";
   notice.value = "";
   try {
-    const result = await lemmyApi.addAdmin({ person_id: personId, added: false });
+    const result = await lemmyApi.addAdmin({
+      person_id: personId,
+      added: false,
+    });
     if (result.state !== "success") throw requestError(result);
     updateCurrentUserSettings({ admin: false });
     admins.value = result.data.admins;
@@ -425,24 +426,23 @@ async function leaveAdminTeam() {
 watch([search, loginIp, registrationIp], scheduleSearch);
 watch([filter, sort], () => {
   clearSearchTimer();
-  void fetchUsers();
+  fetchUsers();
 });
 watch(
   () => [route.query.same_ip_person_id, route.query.same_ip_name],
   () => {
     applySameIpQuery();
     clearSearchTimer();
-    void fetchUsers();
+    fetchUsers();
   },
 );
 
 onMounted(() => {
   applySameIpQuery();
-  void fetchUsers();
+  fetchUsers();
 });
 onBeforeUnmount(() => {
   clearSearchTimer();
-  requestSequence += 1;
 });
 </script>
 

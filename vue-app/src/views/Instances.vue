@@ -36,7 +36,10 @@
     <CursorPagination
       :previous="data?.prev_page"
       :next="data?.next_page"
+      :loading="navigationPending"
+      :error="cursorError"
       @change="updateCursor"
+      @retry="retryCursor"
     >
       <div v-if="items.length" class="instance-list">
         <article
@@ -129,8 +132,9 @@ import PageHeader from "../components/layout/PageHeader.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 
-const { route, data, updateQuery, updateCursor } =
+const { route, data, updateQuery, updateCursor, cursorError, retryCursor } =
   useRouteData<PagedResponse<FederatedInstanceView>>();
 const { t, formatDateTime } = useLocalization();
 const items = computed(() => data.value?.items ?? []);

@@ -328,7 +328,10 @@
         <CursorPagination
           :previous="page?.prev_page"
           :next="page?.next_page"
+          :loading="navigationPending"
+          :error="cursorError"
           @change="updateCursor"
+          @retry="retryCursor"
         >
           <div v-if="uploads.length" class="upload-grid">
             <SpacedVarCard
@@ -466,7 +469,7 @@ import VarletImage from "../components/VarletImage.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
-import { reloadCurrentRoute } from "../router";
+import { navigationPending, reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { pictrsThumbnail } from "../services/markdown";
 import { confirmWithVarlet } from "../services/confirmation";
@@ -480,7 +483,8 @@ type ProfileData = {
   items?: PagedResponse<PostCommentCombinedView | PostView>;
   uploads?: PagedResponse<LocalImageView>;
 };
-const { route, data, updateQuery, updateCursor } = useRouteData<ProfileData>();
+const { route, data, updateQuery, updateCursor, cursorError, retryCursor } =
+  useRouteData<ProfileData>();
 const router = useRouter();
 const { t, formatDateTime } = useLocalization();
 const profile = computed(() => data.value?.person);

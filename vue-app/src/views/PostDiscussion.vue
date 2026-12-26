@@ -619,7 +619,10 @@
           <CursorPagination
             :previous="discussion?.comments.prev_page"
             :next="discussion?.comments.next_page"
+            :loading="navigationPending"
+            :error="cursorError"
             @change="updateCursor"
+            @retry="retryCursor"
           >
             <article
               v-for="item in visibleComments"
@@ -1109,6 +1112,7 @@ import LocalizedSelect from "../components/LocalizedSelect.vue";
 import LocalizedTextField from "../components/LocalizedTextField.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { voteEnabled } from "../services/voting";
 import MarkdownContent from "../components/MarkdownContent.vue";
@@ -1134,7 +1138,7 @@ type DiscussionData = {
   focusCommentId?: number;
   commentsError?: string;
 };
-const { route, data, updateQuery, updateCursor } =
+const { route, data, updateQuery, updateCursor, cursorError, retryCursor } =
   useRouteData<DiscussionData>();
 const router = useRouter();
 const { formatDateTime, t } = useLocalization();

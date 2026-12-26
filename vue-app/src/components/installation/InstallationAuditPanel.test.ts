@@ -99,7 +99,15 @@ describe("deployment audit log panel", () => {
     await vi.waitFor(() =>
       expect(listInstallationAuditLog).toHaveBeenCalledTimes(2),
     );
-    next()?.click();
+    const pagination = () =>
+      host.querySelector<
+        HTMLElement & {
+          __vueParentComponent?: {
+            emit: (event: string, ...args: unknown[]) => void;
+          };
+        }
+      >(".pagination");
+    pagination()?.__vueParentComponent?.emit("change", "audit-2");
     await vi.waitFor(() =>
       expect(host.textContent).toContain("current.action"),
     );
@@ -142,5 +150,108 @@ describe("deployment audit log panel", () => {
       ).toContain("audit failed"),
     );
     cleanupApp(mounted.app, mounted.router);
+  });
+
+  it("disables pagination while the next page is pending and keeps entries", async () => {
+    let resolveNext!: (value: { items: InstallationAuditLog[] }) => void;
+    vi.mocked(listInstallationAuditLog)
+      .mockResolvedValueOnce({
+        items: [auditEntry(1)],
+        next_page: "audit-2",
+      })
+      .mockReturnValueOnce(
+        new Promise(resolve => {
+          resolveNext = resolve;
+        }),
+      );
+    const { app, host, router } = await mountInstallationComponent(
+      InstallationAuditPanel,
+    );
+    await vi.waitFor(() => expect(host.textContent).toContain("site.disable"));
+
+    const next = () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+    next()?.click();
+    await vi.waitFor(() =>
+      expect(listInstallationAuditLog).toHaveBeenCalledWith({
+        page_cursor: "audit-2",
+        limit: 20,
+      }),
+    );
+    expect(next()?.disabled).toBe(true);
+    expect(host.textContent).toContain("site.disable");
+
+    resolveNext({ items: [auditEntry(2, "site.create")] });
+    await vi.waitFor(() => expect(host.textContent).toContain("site.create"));
+    cleanupApp(app, router);
+  });
+
+  it("appends pages without duplicating existing entries", async () => {
+    vi.mocked(listInstallationAuditLog)
+      .mockResolvedValueOnce({
+        items: [auditEntry(1), auditEntry(2, "site.create")],
+        next_page: "audit-2",
+      })
+      .mockResolvedValueOnce({ items: [auditEntry(2, "site.create")] });
+    const { app, host, router } = await mountInstallationComponent(
+      InstallationAuditPanel,
+    );
+    await vi.waitFor(() => expect(host.textContent).toContain("site.disable"));
+
+    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    await vi.waitFor(() =>
+      expect(listInstallationAuditLog).toHaveBeenLastCalledWith({
+        page_cursor: "audit-2",
+        limit: 20,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        Array.from(host.querySelectorAll("[data-audit-id]")).map(element =>
+          element.getAttribute("data-audit-id"),
+        ),
+      ).toEqual(["1", "2"]),
+    );
+    cleanupApp(app, router);
+  });
+
+  it("keeps entries when a page fails and retries inline", async () => {
+    vi.mocked(listInstallationAuditLog)
+      .mockResolvedValueOnce({
+        items: [auditEntry(1)],
+        next_page: "audit-2",
+      })
+      .mockRejectedValueOnce(new Error("audit page failed"))
+      .mockResolvedValueOnce({ items: [auditEntry(2, "site.create")] });
+    const { app, host, router } = await mountInstallationComponent(
+      InstallationAuditPanel,
+    );
+    await vi.waitFor(() => expect(host.textContent).toContain("site.disable"));
+
+    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "audit page failed",
+      ),
+    );
+    expect(host.textContent).toContain("site.disable");
+
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.trim() === "Retry")
+      ?.click();
+    await vi.waitFor(() =>
+      expect(listInstallationAuditLog).toHaveBeenLastCalledWith({
+        page_cursor: "audit-2",
+        limit: 20,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(
+        Array.from(host.querySelectorAll("[data-audit-id]")).map(element =>
+          element.getAttribute("data-audit-id"),
+        ),
+      ).toEqual(["1", "2"]),
+    );
+    cleanupApp(app, router);
   });
 });

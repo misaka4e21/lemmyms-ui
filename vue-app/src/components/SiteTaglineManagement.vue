@@ -5,10 +5,10 @@
     }}</template>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-if="notice" role="status">{{ notice }}</p>
-    <p v-if="loading" role="status">
+    <p v-if="listLoading && !hasLoaded" role="status">
       {{ t("loading", { defaultValue: "Loading taglines…" }) }}
     </p>
-    <p v-else-if="!page?.items.length" class="hint">
+    <p v-else-if="!items.length" class="hint">
       {{ t("no_taglines", { defaultValue: "No taglines yet." }) }}
     </p>
     <form class="tagline-form" @submit.prevent="create">
@@ -21,11 +21,7 @@
         {{ t("create", { defaultValue: "Create" }) }}
       </var-button>
     </form>
-    <article
-      v-for="item in page?.items ?? []"
-      :key="item.id"
-      class="tagline-row"
-    >
+    <article v-for="item in items" :key="item.id" class="tagline-row">
       <MarkdownEditor
         v-model="editedContent[item.id]"
         :label="t('tagline', { defaultValue: 'Tagline' })"
@@ -49,17 +45,21 @@
       </div>
     </article>
     <CursorPagination
-      :previous="page?.prev_page"
-      :next="page?.next_page"
-      @change="load"
+      :previous="prevPage"
+      :next="nextPage"
+      :loading="listLoading"
+      :error="listError"
+      @change="onPageChange"
+      @retry="retry"
     />
   </SpacedVarCard>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from "vue";
-import type { PagedResponse, Tagline } from "lemmy-js-client";
+import { onMounted, reactive, ref, watch } from "vue";
+import type { Tagline } from "lemmy-js-client";
 
+import { useCursorList } from "../composables/useCursorList";
 import CursorPagination from "./CursorPagination.vue";
 import MarkdownEditor from "./MarkdownEditor.vue";
 import SpacedVarCard from "./SpacedVarCard.vue";
@@ -67,37 +67,54 @@ import { useLocalization } from "../composables/useLocalization";
 import { lemmyApi, requestError } from "../services/api";
 
 const { t } = useLocalization();
-const page = ref<PagedResponse<Tagline>>();
-const cursor = ref<string>();
 const editedContent = reactive<Record<number, string>>({});
 const newContent = ref("");
-const loading = ref(false);
 const busy = ref(false);
 const error = ref("");
 const notice = ref("");
 
-function isValid(content?: string) {
-  return Boolean(content?.trim());
-}
-
-async function load(nextCursor?: string) {
-  cursor.value = nextCursor;
-  loading.value = true;
-  error.value = "";
-  try {
+const {
+  items,
+  prevPage,
+  nextPage,
+  cursor,
+  loading: listLoading,
+  error: listError,
+  hasLoaded,
+  load,
+  retry,
+} = useCursorList<Tagline>({
+  fetchPage: async pageCursor => {
     const result = await lemmyApi.listTaglines({
-      page_cursor: cursor.value,
+      page_cursor: pageCursor,
       limit: 20,
     });
     if (result.state !== "success") throw requestError(result);
-    page.value = result.data;
-    for (const item of result.data.items) editedContent[item.id] = item.content;
-  } catch (cause) {
-    error.value =
-      cause instanceof Error ? cause.message : "Unable to load taglines.";
-  } finally {
-    loading.value = false;
-  }
+    return result.data;
+  },
+  failureMessage: cause =>
+    cause instanceof Error
+      ? cause.message
+      : t("load_failed", { defaultValue: "Unable to load taglines." }),
+});
+
+watch(
+  items,
+  value => {
+    for (const item of value) {
+      if (editedContent[item.id] === undefined)
+        editedContent[item.id] = item.content;
+    }
+  },
+  { immediate: true, flush: "sync" },
+);
+
+function onPageChange(nextCursor?: string, options?: { append?: boolean }) {
+  void load(nextCursor, { append: options?.append === true });
+}
+
+function isValid(content?: string) {
+  return Boolean(content?.trim());
 }
 
 async function mutate(action: () => Promise<unknown>, successMessage: string) {

@@ -144,7 +144,10 @@
       <CursorPagination
         :previous="response.prev_page"
         :next="response.next_page"
+        :loading="navigationPending"
+        :error="cursorError"
         @change="updateCursor"
+        @retry="retryCursor"
       >
         <section v-if="communities.length" class="result-section">
           <h2>
@@ -313,6 +316,7 @@ import PostFeed from "../components/PostFeed.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { objectPath } from "../services/objectPath";
 
@@ -322,7 +326,8 @@ type SearchData = {
   selectedCommunity?: GetCommunityResponse;
   selectedCreator?: GetPersonDetailsResponse;
 };
-const { route, data, updateQuery, updateCursor } = useRouteData<SearchData>();
+const { route, data, updateQuery, updateCursor, cursorError, retryCursor } =
+  useRouteData<SearchData>();
 const { t } = useLocalization();
 const queryText = ref(value("q", ""));
 const communityTerm = ref("");

@@ -39,7 +39,10 @@
     <CursorPagination
       :previous="data?.prev_page"
       :next="data?.next_page"
+      :loading="navigationPending"
+      :error="cursorError"
       @change="updateCursor"
+      @retry="retryCursor"
     >
       <SpacedVarCard v-if="!reports.length && !error">
         <p>{{ t("no_reports", { defaultValue: "No reports found." }) }}</p>
@@ -174,7 +177,7 @@ import PageHeader from "../components/layout/PageHeader.vue";
 import LocalizedSelect from "../components/LocalizedSelect.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
-import { reloadCurrentRoute } from "../router";
+import { navigationPending, reloadCurrentRoute } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { refreshUnreadCounts } from "../services/unread";
 
@@ -184,8 +187,15 @@ type ReportPage = {
   next_page?: string;
   myUser?: MyUserInfo;
 };
-const { route, router, data, updateQuery, updateCursor } =
-  useRouteData<ReportPage>();
+const {
+  route,
+  router,
+  data,
+  updateQuery,
+  updateCursor,
+  cursorError,
+  retryCursor,
+} = useRouteData<ReportPage>();
 const { t, formatDateTime } = useLocalization();
 const error = ref("");
 const busy = reactive(new Set<string>());

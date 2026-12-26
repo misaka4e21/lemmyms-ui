@@ -15,6 +15,11 @@ export function useRouteData<T>() {
       route.meta as typeof route.meta & { routeData?: { data?: unknown } }
     ).routeData?.data as T | undefined;
   });
+  const cursorError = computed(() =>
+    currentRouteState.value?.fullPath === route.fullPath
+      ? currentRouteState.value.cursorError?.message
+      : undefined,
+  );
 
   async function updateQuery(values: Record<string, string | undefined>) {
     const query = { ...route.query };
@@ -45,5 +50,22 @@ export function useRouteData<T>() {
     });
   }
 
-  return { route, router, data, updateQuery, updateCursor };
+  async function retryCursor() {
+    const error =
+      currentRouteState.value?.fullPath === route.fullPath
+        ? currentRouteState.value.cursorError
+        : undefined;
+    if (!error) return;
+    await updateCursor(error.cursor);
+  }
+
+  return {
+    route,
+    router,
+    data,
+    cursorError,
+    updateQuery,
+    updateCursor,
+    retryCursor,
+  };
 }

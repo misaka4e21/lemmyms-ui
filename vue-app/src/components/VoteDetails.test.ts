@@ -3,8 +3,10 @@ import { createApp } from "vue";
 import {
   _ButtonComponent as Button,
   _CardComponent as Card,
-  _SpaceComponent as Space,
   _IconComponent as Icon,
+  _ListComponent as List,
+  _LoadingComponent as Loading,
+  _SpaceComponent as Space,
 } from "@varlet/ui";
 import { createMemoryHistory, createRouter } from "vue-router";
 
@@ -21,12 +23,13 @@ vi.mock("../services/session", () => ({
   },
 }));
 const success = <T>(data: T) => ({ state: "success", data }) as never;
-const vote = {
-  creator: { id: 2, name: "voter", display_name: "Voter" },
-  is_upvote: true,
-  creator_banned: false,
-  creator_banned_from_community: false,
-} as never;
+const vote = (id: number, name: string, displayName = name) =>
+  ({
+    creator: { id, name, display_name: displayName },
+    is_upvote: true,
+    creator_banned: false,
+    creator_banned_from_community: false,
+  }) as never;
 
 describe("vote details", () => {
   afterEach(() => {
@@ -35,9 +38,16 @@ describe("vote details", () => {
     session.user = null;
   });
 
-  async function mount(kind: "post" | "comment", admin: boolean) {
+  async function mount(
+    kind: "post" | "comment",
+    admin: boolean,
+    localUser: Record<string, unknown> = {},
+  ) {
     session.user = {
-      local_user_view: { person: { id: 1 }, local_user: { id: 1, admin } },
+      local_user_view: {
+        person: { id: 1 },
+        local_user: { id: 1, admin, ...localUser },
+      },
     };
     const router = createRouter({
       history: createMemoryHistory(),
@@ -53,6 +63,9 @@ describe("vote details", () => {
     const app = createApp(VoteDetails, { kind, id: 42 });
     app.component("var-button", Button);
     app.component("var-card", Card);
+    app.component("var-icon", Icon);
+    app.component("var-list", List);
+    app.component("var-loading", Loading);
     app.component("var-space", Space);
     app.component("var-icon", Icon);
     app.provide("i18n", await createLocalization("en"));
@@ -69,7 +82,9 @@ describe("vote details", () => {
 
     const list = vi
       .spyOn(lemmyApi, "listPostLikes")
-      .mockResolvedValueOnce(success({ items: [vote], next_page: "next" }))
+      .mockResolvedValueOnce(
+        success({ items: [vote(2, "voter", "Voter")], next_page: "next" }),
+      )
       .mockResolvedValue({
         state: "failed",
         err: new Error("Votes unavailable"),
@@ -102,7 +117,7 @@ describe("vote details", () => {
   it("requests comment vote details with the selected comment id", async () => {
     const list = vi
       .spyOn(lemmyApi, "listCommentLikes")
-      .mockResolvedValue(success({ items: [vote] }));
+      .mockResolvedValue(success({ items: [vote(2, "voter", "Voter")] }));
     const { app, host, router } = await mount("comment", true);
     Array.from(host.querySelectorAll("button"))
       .find(button => button.textContent?.includes("Votes"))
@@ -115,6 +130,120 @@ describe("vote details", () => {
       }),
     );
     await vi.waitFor(() => expect(host.textContent).toContain("Voter"));
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("keeps the current voters and disables pagination while a page is pending", async () => {
+    let resolveNext!: (value: unknown) => void;
+    const pending = new Promise(resolve => {
+      resolveNext = resolve;
+    });
+    const list = vi
+      .spyOn(lemmyApi, "listPostLikes")
+      .mockResolvedValueOnce(
+        success({ items: [vote(2, "voter", "Voter")], next_page: "next" }),
+      )
+      .mockImplementationOnce(() => pending as never);
+    const { app, host, router } = await mount("post", true);
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Votes"))
+      ?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Voter"));
+
+    const next = () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+    next()?.click();
+    await vi.waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith({
+        post_id: 42,
+        page_cursor: "next",
+        limit: 20,
+      }),
+    );
+    expect(host.textContent).toContain("Voter");
+    expect(next()?.disabled).toBe(true);
+
+    resolveNext(success({ items: [vote(3, "later", "Later")] }));
+    await vi.waitFor(() => expect(host.textContent).toContain("Later"));
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("retries a failed page inline for vote details", async () => {
+    const list = vi
+      .spyOn(lemmyApi, "listPostLikes")
+      .mockResolvedValueOnce(
+        success({ items: [vote(2, "voter", "Voter")], next_page: "next" }),
+      )
+      .mockRejectedValueOnce(new Error("Votes unavailable"))
+      .mockResolvedValueOnce(success({ items: [vote(3, "later", "Later")] }));
+    const { app, host, router } = await mount("post", true);
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Votes"))
+      ?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Voter"));
+
+    host.querySelector<HTMLButtonElement>('button[aria-label="Next"]')?.click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+        "Votes unavailable",
+      ),
+    );
+    expect(host.textContent).toContain("Voter");
+
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Retry"))
+      ?.click();
+    await vi.waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith({
+        post_id: 42,
+        page_cursor: "next",
+        limit: 20,
+      }),
+    );
+    await vi.waitFor(() => expect(host.textContent).toContain("Later"));
+
+    app.unmount();
+    router.options.history.destroy();
+  });
+
+  it("appends voters in infinite-scroll mode", async () => {
+    const list = vi
+      .spyOn(lemmyApi, "listPostLikes")
+      .mockResolvedValueOnce(
+        success({ items: [vote(2, "voter", "Voter")], next_page: "next" }),
+      )
+      .mockResolvedValueOnce(success({ items: [vote(3, "later", "Later")] }));
+    const { app, host, router } = await mount("post", true, {
+      infinite_scroll_enabled: true,
+    });
+    Array.from(host.querySelectorAll("button"))
+      .find(button => button.textContent?.includes("Votes"))
+      ?.click();
+    await vi.waitFor(() => expect(host.textContent).toContain("Voter"));
+
+    const listElement = () =>
+      host.querySelector<
+        HTMLElement & {
+          __vueParentComponent?: {
+            emit: (event: string, ...args: unknown[]) => void;
+          };
+        }
+      >(".var-list");
+    await vi.waitFor(() => expect(listElement()).not.toBeNull());
+    listElement()?.__vueParentComponent?.emit("load");
+    await vi.waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith({
+        post_id: 42,
+        page_cursor: "next",
+        limit: 20,
+      }),
+    );
+    await vi.waitFor(() => expect(host.textContent).toContain("Later"));
+    expect(host.textContent).toContain("Voter");
+
     app.unmount();
     router.options.history.destroy();
   });

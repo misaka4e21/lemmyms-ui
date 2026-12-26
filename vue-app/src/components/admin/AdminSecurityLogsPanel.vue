@@ -34,13 +34,12 @@
           </var-option>
         </var-select>
       </label>
-      <var-button type="primary" native-type="submit" :disabled="loading">
+      <var-button type="primary" native-type="submit" :disabled="listLoading">
         {{ t("filter", { defaultValue: "Filter" }) }}
       </var-button>
     </form>
 
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
-    <p v-if="loading && !page" role="status">
+    <p v-if="listLoading && !hasLoaded" role="status">
       {{ t("loading", { defaultValue: "Loading security actions…" }) }}
     </p>
     <ul v-else-if="logs.length" class="security-log-list">
@@ -84,20 +83,25 @@
         </dl>
       </li>
     </ul>
-    <p v-else>{{ t("no_security_actions", { defaultValue: "No security actions." }) }}</p>
+    <p v-else>
+      {{ t("no_security_actions", { defaultValue: "No security actions." }) }}
+    </p>
     <CursorPagination
-      :previous="page?.prev_page"
-      :next="page?.next_page"
+      :previous="prevPage"
+      :next="nextPage"
+      :loading="listLoading"
+      :error="listError"
       @change="loadLogs"
+      @retry="retry"
     />
   </SpacedVarCard>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import type { PagedResponse } from "lemmy-js-client";
+import { computed, onMounted, ref } from "vue";
 import { RouterLink } from "vue-router";
 
+import { useCursorList } from "../../composables/useCursorList";
 import CursorPagination from "../CursorPagination.vue";
 import SpacedVarCard from "../SpacedVarCard.vue";
 import { useLocalization } from "../../composables/useLocalization";
@@ -110,14 +114,38 @@ import {
 } from "../../services/adminSecurity";
 
 const { formatDateTime, t } = useLocalization();
-const page = ref<PagedResponse<AdminActionLogView>>();
 const targetId = ref("");
 const action = ref("");
-const loading = ref(false);
-const error = ref("");
-let requestSequence = 0;
 
-const logs = computed(() => page.value?.items ?? []);
+const {
+  items: logs,
+  prevPage,
+  nextPage,
+  loading: listLoading,
+  error: listError,
+  hasLoaded,
+  load,
+  retry,
+} = useCursorList<AdminActionLogView>({
+  fetchPage: cursor => {
+    const parsedTarget = Number(targetId.value);
+    return listSecurityLogs({
+      target_person_id:
+        Number.isFinite(parsedTarget) && parsedTarget > 0
+          ? parsedTarget
+          : undefined,
+      action: action.value ? (action.value as AdminActionKind) : undefined,
+      page_cursor: cursor,
+      limit: 20,
+    });
+  },
+  failureMessage: cause =>
+    cause instanceof Error
+      ? cause.message
+      : t("load_failed", {
+          defaultValue: "Unable to load security actions.",
+        }),
+});
 const unavailable = computed(() =>
   t("unavailable", { defaultValue: "Unavailable" }),
 );
@@ -142,42 +170,12 @@ const selectedActionLabel = computed(() =>
 );
 
 function runFilter() {
-  void loadLogs(undefined);
+  loadLogs(undefined);
 }
 
-async function loadLogs(cursor?: string) {
-  const sequence = ++requestSequence;
-  loading.value = true;
-  error.value = "";
-  const parsedTarget = Number(targetId.value);
-  try {
-    const result = await listSecurityLogs({
-      target_person_id:
-        Number.isFinite(parsedTarget) && parsedTarget > 0
-          ? parsedTarget
-          : undefined,
-      action: action.value ? (action.value as AdminActionKind) : undefined,
-      page_cursor: cursor,
-      limit: 20,
-    });
-    if (sequence !== requestSequence) return;
-    page.value = result;
-  } catch (cause) {
-    if (sequence !== requestSequence) return;
-    error.value =
-      cause instanceof Error
-        ? cause.message
-        : t("load_failed", {
-            defaultValue: "Unable to load security actions.",
-          });
-  } finally {
-    if (sequence === requestSequence) loading.value = false;
-  }
+function loadLogs(cursor?: string, options?: { append?: boolean }) {
+  void load(cursor, { append: options?.append === true });
 }
 
-onMounted(() => void loadLogs());
-onBeforeUnmount(() => {
-  requestSequence += 1;
-});
+onMounted(() => loadLogs());
 </script>
-

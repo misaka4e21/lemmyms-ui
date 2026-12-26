@@ -19,6 +19,18 @@ const state = shallowRef<SessionState>("unknown");
 const user = shallowRef<MyUserInfo>();
 const userStatus = shallowRef<CurrentUserStatus>("unknown");
 let userRequest: Promise<MyUserInfo | undefined> | undefined;
+let activeNavigationGeneration: number | undefined;
+let navigationUserRequest:
+  { generation: number; promise: Promise<MyUserInfo | undefined> } | undefined;
+
+export function beginSessionNavigation(generation: number) {
+  activeNavigationGeneration = generation;
+  navigationUserRequest = undefined;
+}
+
+export function clearNavigationUserCache() {
+  navigationUserRequest = undefined;
+}
 
 export const sessionState = computed(() => state.value);
 export const isAuthenticated = computed(() => state.value === "authenticated");
@@ -82,6 +94,7 @@ export function updateCurrentUserSettings(
       },
     },
   };
+  syncNavigationUserCache();
 }
 
 export function updateCurrentUserPerson(
@@ -98,6 +111,7 @@ export function updateCurrentUserPerson(
       },
     },
   };
+  syncNavigationUserCache();
 }
 
 export function updateCurrentUserCollections(
@@ -109,6 +123,19 @@ export function updateCurrentUserCollections(
   user.value = {
     ...user.value,
     ...collections,
+  };
+  syncNavigationUserCache();
+}
+
+function syncNavigationUserCache() {
+  if (activeNavigationGeneration === undefined) return;
+  if (!user.value) {
+    navigationUserRequest = undefined;
+    return;
+  }
+  navigationUserRequest = {
+    generation: activeNavigationGeneration,
+    promise: Promise.resolve(user.value),
   };
 }
 
@@ -176,13 +203,39 @@ export async function loadCurrentUser(
   if (!options.refresh) {
     if (userStatus.value === "authenticated") return user.value;
     if (userStatus.value === "anonymous") return undefined;
+    if (
+      activeNavigationGeneration !== undefined &&
+      navigationUserRequest?.generation === activeNavigationGeneration
+    ) {
+      return navigationUserRequest.promise;
+    }
   }
-  return fetchCurrentUser(options.refresh === true);
+  const request = fetchCurrentUser(options.refresh === true);
+  if (activeNavigationGeneration !== undefined) {
+    navigationUserRequest = {
+      generation: activeNavigationGeneration,
+      promise: request,
+    };
+  }
+  return request;
+}
+
+export function loadNavigationCurrentUser(
+  generation = activeNavigationGeneration,
+): Promise<MyUserInfo | undefined> {
+  if (generation === undefined) return fetchCurrentUser(false);
+  if (navigationUserRequest?.generation === generation) {
+    return navigationUserRequest.promise;
+  }
+  const request = fetchCurrentUser(false);
+  navigationUserRequest = { generation, promise: request };
+  return request;
 }
 
 /** Re-reads the cookie-backed session even when a cached account exists. */
 export async function refreshCurrentUser(): Promise<MyUserInfo | undefined> {
-  return fetchCurrentUser(true);
+  navigationUserRequest = undefined;
+  return loadCurrentUser({ refresh: true });
 }
 
 export async function validateSession(): Promise<boolean> {
@@ -194,6 +247,12 @@ export async function validateSession(): Promise<boolean> {
     if (error instanceof ApiError) {
       if (error.status === 401 || error.status === 403) {
         applyAnonymousSession();
+        if (activeNavigationGeneration !== undefined) {
+          navigationUserRequest = {
+            generation: activeNavigationGeneration,
+            promise: Promise.resolve(undefined),
+          };
+        }
         return false;
       }
     }
@@ -205,6 +264,7 @@ export async function validateSession(): Promise<boolean> {
 
 export function clearSession() {
   applyAnonymousSession();
+  clearNavigationUserCache();
 }
 
 export function setInfiniteScrollEnabled(enabled: boolean) {
@@ -219,6 +279,7 @@ export function setInfiniteScrollEnabled(enabled: boolean) {
       },
     },
   };
+  syncNavigationUserCache();
 }
 
 export async function login(request: object) {

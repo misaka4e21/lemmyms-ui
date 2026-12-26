@@ -133,13 +133,40 @@ export async function changeLocalizationLanguage(
   setDefaultOptions({ locale: dateLocale.default });
 }
 
-export async function createLocalization(language = "en"): Promise<i18n> {
-  const instance = i18next.createInstance({
+function createInstance() {
+  return i18next.createInstance({
     fallbackLng: "en",
     compatibilityJSON: "v3",
     returnEmptyString: false,
     resources: { en },
   });
+}
+
+export async function createBootstrapLocalization(): Promise<i18n> {
+  const instance = createInstance();
+  await instance.init();
+  return instance;
+}
+
+export async function applyStartupLanguage(
+  instance: i18n,
+  language: string,
+  loadLanguage: (
+    instance: i18n,
+    language: string,
+  ) => Promise<void> = changeLocalizationLanguage,
+): Promise<void> {
+  try {
+    await loadLanguage(instance, language);
+  } catch {
+    if (instance.language !== "en") {
+      await instance.changeLanguage("en").catch(() => undefined);
+    }
+  }
+}
+
+export async function createLocalization(language = "en"): Promise<i18n> {
+  const instance = createInstance();
   await instance.init();
   await changeLocalizationLanguage(instance, language);
   return instance;

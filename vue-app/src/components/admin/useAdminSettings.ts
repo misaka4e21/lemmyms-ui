@@ -11,6 +11,7 @@ import type {
 } from "lemmy-js-client";
 
 import type { ImageUploadFile } from "../image-upload";
+import { useCursorList } from "../../composables/useCursorList";
 import { useLocalization } from "../../composables/useLocalization";
 import { lemmyApi, requestError } from "../../services/api";
 import { uploadImage } from "../../services/media";
@@ -53,6 +54,7 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     instancesPrevPage: undefined as string | undefined,
     instancesNextPage: undefined as string | undefined,
     instancesLoading: false,
+    instancesError: "",
     instances: [] as FederatedInstanceView[],
     emojis: [] as CustomEmojiView[],
     providers: [] as AdminOAuthProvider[],
@@ -130,6 +132,42 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
       }),
     },
   ];
+
+  const instanceList = useCursorList<FederatedInstanceView>({
+    fetchPage: async pageCursor => {
+      const result = await lemmyApi.getFederatedInstances({
+        kind: state.instanceKind,
+        domain_filter: state.instanceDomainFilter.trim() || undefined,
+        page_cursor: pageCursor,
+        limit: 20,
+      });
+      if (result.state !== "success") throw requestError(result);
+      return result.data;
+    },
+    failureMessage: cause =>
+      cause instanceof Error
+        ? cause.message
+        : t("load_failed", { defaultValue: "Unable to load instances." }),
+    itemKey: item => item.instance.id,
+  });
+  watch(instanceList.items, value => {
+    state.instances = value;
+  });
+  watch(instanceList.prevPage, value => {
+    state.instancesPrevPage = value;
+  });
+  watch(instanceList.nextPage, value => {
+    state.instancesNextPage = value;
+  });
+  watch(instanceList.cursor, value => {
+    state.instancesCursor = value;
+  });
+  watch(instanceList.loading, value => {
+    state.instancesLoading = value;
+  });
+  watch(instanceList.error, value => {
+    state.instancesError = value;
+  });
 
   function siteFormValues(value: AdminData): AdminSiteForm {
     const { site, local_site } = value.site.site_view;
@@ -536,23 +574,8 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     state.emojiImageFiles = [];
   }
 
-  async function refreshInstances(cursor = state.instancesCursor) {
-    state.instancesLoading = true;
-    const result = await lemmyApi.getFederatedInstances({
-      kind: state.instanceKind,
-      domain_filter: state.instanceDomainFilter.trim() || undefined,
-      page_cursor: cursor,
-      limit: 20,
-    });
-    state.instancesLoading = false;
-    if (result.state !== "success") {
-      state.policyError = requestError(result).message;
-      return;
-    }
-    state.instances = result.data.items;
-    state.instancesCursor = cursor;
-    state.instancesPrevPage = result.data.prev_page;
-    state.instancesNextPage = result.data.next_page;
+  async function refreshInstances(cursor = instanceList.cursor.value) {
+    await instanceList.load(cursor);
   }
 
   async function changeInstanceKind(kind: GetFederatedInstancesKind) {
@@ -568,9 +591,16 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     await refreshInstances(undefined);
   }
 
-  async function changeInstancesPage(cursor?: string) {
+  async function changeInstancesPage(
+    cursor?: string,
+    options?: { append?: boolean },
+  ) {
     state.policyError = "";
-    await refreshInstances(cursor);
+    await instanceList.load(cursor, { append: options?.append === true });
+  }
+
+  async function retryInstances() {
+    await instanceList.retry();
   }
 
   async function refreshEmojis() {
@@ -730,6 +760,7 @@ export function useAdminSettings(data: Ref<AdminData | undefined>) {
     changeInstanceKind,
     searchInstances,
     changeInstancesPage,
+    retryInstances,
     removeInstanceBlock,
     removeInstanceAllow,
     editEmoji,

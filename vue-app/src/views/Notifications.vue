@@ -48,7 +48,10 @@
     <CursorPagination
       :previous="page?.prev_page"
       :next="page?.next_page"
+      :loading="navigationPending"
+      :error="cursorError"
       @change="updateCursor"
+      @retry="retryCursor"
     >
       <SpacedVarCard v-if="!notifications.length">
         <p>
@@ -225,6 +228,7 @@ import PageHeader from "../components/layout/PageHeader.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 import { lemmyApi, requestError } from "../services/api";
 import { objectPath } from "../services/objectPath";
 import { notificationsFeedUrl } from "../services/feeds";
@@ -237,7 +241,7 @@ type NotificationsPage = {
   myUser: MyUserInfo;
   site?: GetSiteResponse;
 };
-const { data, route, updateQuery, updateCursor } =
+const { data, route, updateQuery, updateCursor, cursorError, retryCursor } =
   useRouteData<NotificationsPage>();
 const { t, formatDateTime } = useLocalization();
 const router = useRouter();

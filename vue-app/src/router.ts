@@ -7,17 +7,17 @@ import {
   type Router,
   type RouterHistory,
 } from "vue-router";
-import { shallowRef } from "vue";
+import { shallowRef, watch } from "vue";
 import {
   loadInstallationSession,
   onInstallationSessionEnded,
 } from "./services/installationAdminSession";
-import { lemmyApi } from "./services/api";
-import { setSharedSite } from "./services/site";
+import { beginSiteNavigation, loadSharedSite } from "./services/site";
 import {
+  beginSessionNavigation,
   currentUser,
   currentUserStatus,
-  loadCurrentUser,
+  loadNavigationCurrentUser,
   validateSession,
 } from "./services/session";
 import {
@@ -51,6 +51,11 @@ import {
   loadLegalInformation,
   loadSiteInformation,
 } from "./services/routeLoaders";
+import {
+  RouteHistoryCache,
+  routeHistoryKey,
+  type RouteHistorySnapshot,
+} from "./services/routeHistory";
 
 const placeholder = () => import("./views/RoutePlaceholder.vue");
 
@@ -297,7 +302,16 @@ export const routeRecords: RouteRecordRaw[] = [
 ];
 
 export const navigationPending = shallowRef(false);
+export const initialNavigationReady = shallowRef(false);
 let pendingOperation = 0;
+let navigationGeneration = 0;
+
+function beginRouteLoadCycle() {
+  const generation = ++navigationGeneration;
+  beginSiteNavigation(generation);
+  beginSessionNavigation(generation);
+  return generation;
+}
 
 export type RouteData = {
   params: Record<string, string | string[]>;
@@ -308,14 +322,107 @@ export type RouteData = {
 export type RouteState = RouteData & {
   fullPath: string;
   loadError?: string;
+  cursorError?: { message: string; cursor?: string };
 };
 
 export const currentRouteState = shallowRef<RouteState>();
+
+const routeHistoryCache = new RouteHistoryCache(20);
+let historyPopPending = false;
+
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "popstate",
+    () => {
+      historyPopPending = true;
+    },
+    { capture: true },
+  );
+}
+
+export function clearRouteHistoryCache() {
+  routeHistoryCache.clear();
+  historyPopPending = false;
+}
+
+watch(
+  () => currentUser.value?.local_user_view?.person?.id,
+  () => clearRouteHistoryCache(),
+);
 
 type RecordValue = Record<string, unknown>;
 
 function isRecord(value: unknown): value is RecordValue {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function currentAccountId() {
+  return currentUser.value?.local_user_view?.person?.id;
+}
+
+function currentScrollY() {
+  return typeof window !== "undefined" && typeof window.scrollY === "number"
+    ? window.scrollY
+    : 0;
+}
+
+function historyPosition(appRouter: Router) {
+  const state = appRouter.options.history.state as
+    { position?: unknown } | undefined;
+  return typeof state?.position === "number" ? state.position : undefined;
+}
+
+function hasPagedData(value: unknown, depth = 0): boolean {
+  if (!isRecord(value) || depth > 4) return false;
+  if ("next_page" in value || "prev_page" in value) return true;
+  return Object.values(value).some(
+    child =>
+      !Array.isArray(child) &&
+      isRecord(child) &&
+      hasPagedData(child, depth + 1),
+  );
+}
+
+function rememberRouteSnapshot(
+  appRouter: Router,
+  state: RouteState,
+  scrollY = currentScrollY(),
+) {
+  if (state.loadError || !hasPagedData(state.data)) return;
+  const accountId = currentAccountId();
+  const key = routeHistoryKey(
+    historyPosition(appRouter),
+    state.fullPath,
+    accountId,
+  );
+  routeHistoryCache.set({
+    key,
+    fullPath: state.fullPath,
+    accountId,
+    params: { ...state.params },
+    query: { ...state.query },
+    data: state.data,
+    scrollY,
+    savedAt: Date.now(),
+  });
+}
+
+function findRouteSnapshot(
+  appRouter: Router,
+  fullPath: string,
+): RouteHistorySnapshot | undefined {
+  const accountId = currentAccountId();
+  const snapshot = routeHistoryCache.get(
+    routeHistoryKey(historyPosition(appRouter), fullPath, accountId),
+  );
+  if (
+    !snapshot ||
+    snapshot.fullPath !== fullPath ||
+    snapshot.accountId !== accountId
+  ) {
+    return undefined;
+  }
+  return snapshot;
 }
 
 function nextCursor(value: unknown): string | undefined {
@@ -388,16 +495,24 @@ export async function loadCursorPage(
     currentRouteState.value = {
       ...previousState,
       data: mergeCursorPages(previousState.data, nextPage),
+      cursorError: undefined,
     };
+    rememberRouteSnapshot(appRouter, currentRouteState.value);
   } catch (error) {
     if (
       currentRouteState.value === previousState &&
       appRouter.currentRoute.value.fullPath === route.fullPath
     ) {
-      setRouteLoadError(
-        route.fullPath,
-        error instanceof Error ? error.message : "Unable to load more items.",
-      );
+      currentRouteState.value = {
+        ...previousState,
+        cursorError: {
+          message:
+            error instanceof Error
+              ? error.message
+              : "Unable to load more items.",
+          cursor,
+        },
+      };
     }
   } finally {
     if (operation === pendingOperation) navigationPending.value = false;
@@ -475,11 +590,17 @@ onInstallationSessionEnded(() => {
 });
 
 export function createAppRouter(history: RouterHistory = createWebHistory()) {
+  initialNavigationReady.value = false;
+  clearRouteHistoryCache();
+  let pendingHistoryScroll: number | undefined;
   const appRouter = createRouter({
     history,
     routes: routeRecords,
     scrollBehavior: (to, from, savedPosition) => {
+      const restoredScroll = pendingHistoryScroll;
+      pendingHistoryScroll = undefined;
       if (savedPosition) return savedPosition;
+      if (restoredScroll !== undefined) return { left: 0, top: restoredScroll };
       if (sameRouteFilters(from, to) && from.query.cursor !== to.query.cursor) {
         return false;
       }
@@ -495,10 +616,29 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   const pendingRouteStates = new WeakMap<RouteLocationNormalized, RouteState>();
   const navigationOperations = new WeakMap<RouteLocationNormalized, number>();
 
-  appRouter.beforeEach(async to => {
+  appRouter.beforeEach(async (to, from) => {
     navigationOperations.set(to, ++pendingOperation);
     navigationPending.value = true;
+    pendingHistoryScroll = undefined;
+    const historyNavigation = historyPopPending;
+    historyPopPending = false;
+    if (!historyNavigation && from.matched.length > 0) {
+      const previousState = currentRouteState.value;
+      if (previousState?.fullPath === from.fullPath) {
+        rememberRouteSnapshot(appRouter, previousState);
+      }
+    }
+    const restoredSnapshot = historyNavigation
+      ? findRouteSnapshot(appRouter, to.fullPath)
+      : undefined;
+    if (restoredSnapshot) pendingHistoryScroll = restoredSnapshot.scrollY;
+    const generation = beginRouteLoadCycle();
     const routeInput = { params: { ...to.params }, query: { ...to.query } };
+    const incrementalCursorNavigation =
+      from.matched.length > 0 &&
+      sameRouteFilters(from, to) &&
+      from.query.cursor !== to.query.cursor &&
+      currentRouteState.value?.fullPath === from.fullPath;
     try {
       if (to.meta.installationAdmin) {
         if (to.meta.installationRequiresSession) {
@@ -531,13 +671,12 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
       if (to.meta.anonymousOnly && authenticated) return { name: "home" };
 
       if (!to.meta.embed) {
-        const site = await lemmyApi.getSite().catch(() => undefined);
-        if (site?.state === "success") {
-          setSharedSite(site.data);
-          const localSite = site.data.site_view.local_site;
+        const site = await loadSharedSite(generation).catch(() => undefined);
+        if (site) {
+          const localSite = site.site_view.local_site;
           if (to.name !== "setup" && localSite.site_setup === false)
             return { name: "setup" };
-          if (to.name === "setup" && site.data.admins?.length > 0)
+          if (to.name === "setup" && site.admins?.length > 0)
             return { name: "home" };
           if (to.name === "signup" && localSite.registration_mode === "closed")
             return { name: "home" };
@@ -550,7 +689,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         currentUserStatus.value !== "anonymous" &&
         currentUserStatus.value !== "error"
       ) {
-        await loadCurrentUser().catch(() => undefined);
+        await loadNavigationCurrentUser(generation).catch(() => undefined);
       }
 
       if (
@@ -563,7 +702,35 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
         return { path: to.path, query, hash: to.hash, replace: true };
       }
 
-      let data = to.meta.load ? await to.meta.load(to) : undefined;
+      let data: unknown;
+      if (restoredSnapshot) {
+        data = restoredSnapshot.data;
+      } else {
+        try {
+          data = to.meta.load ? await to.meta.load(to) : undefined;
+        } catch (error) {
+          if (
+            incrementalCursorNavigation &&
+            currentRouteState.value?.fullPath === from.fullPath
+          ) {
+            currentRouteState.value = {
+              ...currentRouteState.value,
+              cursorError: {
+                message:
+                  error instanceof Error
+                    ? error.message
+                    : "Unable to load this page.",
+                cursor:
+                  typeof to.query.cursor === "string"
+                    ? to.query.cursor
+                    : undefined,
+              },
+            };
+            return false;
+          }
+          throw error;
+        }
+      }
       pendingRouteStates.set(to, {
         ...routeInput,
         fullPath: to.fullPath,
@@ -581,6 +748,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
 
   appRouter.afterEach((to, _from, failure) => {
     if (!failure) {
+      initialNavigationReady.value = true;
       const routeState = pendingRouteStates.get(to);
       currentRouteState.value =
         routeState?.fullPath === to.fullPath
@@ -599,6 +767,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
   });
 
   appRouter.onError((_error, to) => {
+    initialNavigationReady.value = true;
     if (navigationOperations.get(to) === pendingOperation) {
       navigationPending.value = false;
     }
@@ -645,6 +814,7 @@ export async function reloadCurrentRoute(
       fullPath: route.fullPath,
       data,
     };
+    rememberRouteSnapshot(appRouter, currentRouteState.value);
     return true;
   } catch {
     return false;

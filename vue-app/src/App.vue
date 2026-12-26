@@ -1,5 +1,14 @@
 <template>
-  <RouterView v-if="route.meta.installationAdmin" />
+  <div
+    v-if="!initialNavigationReady"
+    class="boot-loading"
+    role="status"
+    aria-live="polite"
+  >
+    <Loading type="circle" />
+    <span>{{ t("loading", { defaultValue: "Loading" }) }}</span>
+  </div>
+  <RouterView v-else-if="route.meta.installationAdmin" />
   <RouterView v-else-if="route.meta.embed && !adultConsentRequired" />
   <AdultConsentGate v-else-if="adultConsentRequired" />
   <div v-else class="app-shell">
@@ -28,6 +37,16 @@
       @change-language="changeLanguage"
       @brand-icon-error="brandIconFailed = true"
     />
+
+    <div
+      v-if="navigationPending"
+      class="navigation-loading-status"
+      role="status"
+      aria-live="polite"
+    >
+      <Loading type="circle" size="mini" />
+      <span>{{ t("loading", { defaultValue: "Loading" }) }}</span>
+    </div>
 
     <div
       class="workspace"
@@ -95,7 +114,9 @@
       </main>
     </div>
   </div>
-  <PostComposer v-if="!route.meta.installationAdmin" />
+  <PostComposer
+    v-if="initialNavigationReady && !route.meta.installationAdmin"
+  />
 </template>
 
 <script setup lang="ts">
@@ -109,6 +130,7 @@ import {
   watch,
 } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
+import { Loading, LoadingBar } from "@varlet/ui";
 
 import { useLocalization } from "./composables/useLocalization";
 import LocalizedButton from "./components/LocalizedButton.vue";
@@ -123,6 +145,7 @@ import PostComposer from "./components/PostComposer.vue";
 import { openPostComposer, postComposer } from "./services/postComposer";
 import {
   currentRouteState,
+  initialNavigationReady,
   navigationPending,
   reloadCurrentRoute,
   setRouteLoadError,
@@ -135,11 +158,13 @@ import {
 import {
   currentUser,
   currentUserStatus,
+  loadNavigationCurrentUser,
   logout,
   refreshCurrentUser,
   updateCurrentUserSettings,
 } from "./services/session";
 import {
+  loadSharedSite,
   refreshSharedSite,
   sharedSiteIdentity,
   sharedSiteSettings,
@@ -533,28 +558,25 @@ function openComposer() {
   void openPostComposer(router, communityId ? { communityId } : {});
 }
 
-async function loadShellData() {
+async function loadShellData(options: { refresh?: boolean } = {}) {
   if (
     route.meta.installationAdmin ||
     !router.currentRoute.value.matched.length
   ) {
     return;
   }
-  try {
-    await refreshSharedSite();
-    brandIconFailed.value = false;
-  } catch {
-    /* Navigation remains available when the API is offline. */
-  }
-  try {
-    const user = await refreshCurrentUser();
+  const [siteResult, userResult] = await Promise.allSettled([
+    options.refresh ? refreshSharedSite() : loadSharedSite(),
+    options.refresh ? refreshCurrentUser() : loadNavigationCurrentUser(),
+  ]);
+  if (siteResult.status === "fulfilled") brandIconFailed.value = false;
+  if (userResult.status === "fulfilled") {
+    const user = userResult.value;
     if (user) {
       await applyCurrentUserPreferences();
       await refreshUnreadCounts().catch(() => undefined);
       startUnreadPolling();
     } else clearUnreadCounts();
-  } catch {
-    /* Keep the previous counts when the account lookup fails. */
   }
 }
 
@@ -680,6 +702,12 @@ watch(
   },
 );
 
+watch(navigationPending, pending => {
+  if (!initialNavigationReady.value) return;
+  if (pending) LoadingBar.start();
+  else LoadingBar.finish();
+});
+
 watch(
   () => myUser.value,
   user => {
@@ -711,6 +739,7 @@ onUnmounted(() => {
   document.removeEventListener("visibilitychange", handleVisibilityChange);
   navigationMedia?.removeEventListener("change", updateNavigationMode);
   stopUnreadPolling();
+  LoadingBar.finish();
 });
 
 onErrorCaptured(error => {

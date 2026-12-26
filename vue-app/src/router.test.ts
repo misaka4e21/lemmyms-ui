@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory, createWebHistory } from "vue-router";
+import { nextTick } from "vue";
 
 import {
   createAppRouter,
@@ -13,7 +14,11 @@ import {
 import { lemmyApi } from "./services/api";
 import { getInstallationAdminMe } from "./services/installationAdmin";
 import { clearInstallationSession } from "./services/installationAdminSession";
-import { sessionState } from "./services/session";
+import {
+  clearSession,
+  loadCurrentUser,
+  sessionState,
+} from "./services/session";
 
 describe("Vue route table", () => {
   afterEach(() => {
@@ -561,4 +566,341 @@ describe("Vue route table", () => {
       }
     },
   );
+
+  it("keeps loaded cursor data and stores an inline error when a later page fails", async () => {
+    const home = routeRecords.find(route => route.name === "home")!;
+    const originalMeta = home.meta;
+    home.meta = {
+      ...originalMeta,
+      load: async route =>
+        route.query.cursor
+          ? Promise.reject(new Error("Next page failed"))
+          : { posts: { items: ["first"], next_page: "next" } },
+    };
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    const router = createAppRouter(createMemoryHistory());
+    try {
+      await router.push("/");
+      await loadCursorPage(router, router.currentRoute.value, "next");
+
+      expect(currentRouteState.value).toMatchObject({
+        fullPath: "/",
+        data: { posts: { items: ["first"], next_page: "next" } },
+        cursorError: { message: "Next page failed", cursor: "next" },
+      });
+      expect(currentRouteState.value?.loadError).toBeUndefined();
+    } finally {
+      home.meta = originalMeta;
+      router.options.history.destroy();
+    }
+  });
+
+  it("keeps the current page when manual cursor navigation fails and loads it on retry", async () => {
+    const home = routeRecords.find(route => route.name === "home")!;
+    const originalMeta = home.meta;
+    let failNext = true;
+    home.meta = {
+      ...originalMeta,
+      load: async route => {
+        if (route.query.cursor === "next") {
+          if (failNext) throw new Error("Page two failed");
+          return { posts: { items: ["page two"], prev_page: "first" } };
+        }
+        return { posts: { items: ["page one"], next_page: "next" } };
+      },
+    };
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    const router = createAppRouter(createMemoryHistory());
+    try {
+      await router.push("/?sort=new");
+      await router.push("/?sort=new&cursor=next");
+
+      expect(router.currentRoute.value.fullPath).toBe("/?sort=new");
+      expect(currentRouteState.value).toMatchObject({
+        fullPath: "/?sort=new",
+        data: { posts: { items: ["page one"], next_page: "next" } },
+        cursorError: { message: "Page two failed", cursor: "next" },
+      });
+      expect(currentRouteState.value?.loadError).toBeUndefined();
+
+      failNext = false;
+      await router.push("/?sort=new&cursor=next");
+      expect(router.currentRoute.value.fullPath).toBe("/?sort=new&cursor=next");
+      expect(currentRouteState.value).toMatchObject({
+        data: { posts: { items: ["page two"] } },
+      });
+      expect(currentRouteState.value?.cursorError).toBeUndefined();
+    } finally {
+      home.meta = originalMeta;
+      router.options.history.destroy();
+    }
+  });
+
+  it("keeps full-page errors for cross-route load failures", async () => {
+    const home = routeRecords.find(route => route.name === "home")!;
+    const community = routeRecords.find(route => route.name === "community")!;
+    const homeMeta = home.meta;
+    const communityMeta = community.meta;
+    home.meta = {
+      ...home.meta,
+      load: async () => ({ posts: { items: ["first"], next_page: "next" } }),
+    };
+    community.meta = {
+      ...community.meta,
+      load: async () => {
+        throw new Error("Destination failed");
+      },
+    };
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    const router = createAppRouter(createMemoryHistory());
+    try {
+      await router.push("/");
+      await router.push("/c/destination");
+
+      expect(router.currentRoute.value.path).toBe("/c/destination");
+      expect(currentRouteState.value?.loadError).toBe("Destination failed");
+    } finally {
+      home.meta = homeMeta;
+      community.meta = communityMeta;
+      router.options.history.destroy();
+    }
+  });
+
+  it("restores infinite-scroll pages and scroll position when browser history returns", async () => {
+    window.history.replaceState({}, "", "/");
+    const home = routeRecords.find(route => route.name === "home")!;
+    const community = routeRecords.find(route => route.name === "community")!;
+    const homeMeta = home.meta;
+    const communityMeta = community.meta;
+    let homeLoads = 0;
+    home.meta = {
+      ...home.meta,
+      load: async route => {
+        homeLoads += 1;
+        if (route.query.cursor === "next")
+          return {
+            posts: {
+              items: ["second"],
+              prev_page: "first",
+              next_page: "third",
+            },
+          };
+        if (route.query.cursor === "third")
+          return { posts: { items: ["third"], prev_page: "second" } };
+        return { posts: { items: ["first"], next_page: "next" } };
+      },
+    };
+    community.meta = {
+      ...community.meta,
+      load: async () => ({ community: "destination" }),
+    };
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.stubGlobal("scrollY", 640);
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const router = createAppRouter(createWebHistory());
+    try {
+      await router.push("/?sort=new");
+      await loadCursorPage(router, router.currentRoute.value, "next");
+      expect(currentRouteState.value?.data).toMatchObject({
+        posts: { items: ["first", "second"], next_page: "third" },
+      });
+
+      await router.push("/c/destination");
+      scrollTo.mockClear();
+      router.back();
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe("/?sort=new"),
+      );
+      await vi.waitFor(() =>
+        expect(currentRouteState.value?.data).toMatchObject({
+          posts: { items: ["first", "second"], next_page: "third" },
+        }),
+      );
+      expect(homeLoads).toBe(2);
+      await vi.waitFor(() => expect(scrollTo).toHaveBeenCalled());
+      expect(
+        scrollTo.mock.calls[scrollTo.mock.calls.length - 1]?.[0],
+      ).toMatchObject({ top: 640 });
+
+      await loadCursorPage(router, router.currentRoute.value, "third");
+      expect(currentRouteState.value?.data).toMatchObject({
+        posts: { items: ["first", "second", "third"] },
+      });
+      expect(homeLoads).toBe(3);
+    } finally {
+      home.meta = homeMeta;
+      community.meta = communityMeta;
+      router.options.history.destroy();
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("restores cached scroll position when browser history has no saved scroll", async () => {
+    window.history.replaceState({}, "", "/");
+    const home = routeRecords.find(route => route.name === "home")!;
+    const community = routeRecords.find(route => route.name === "community")!;
+    const homeMeta = home.meta;
+    const communityMeta = community.meta;
+    let homeLoads = 0;
+    home.meta = {
+      ...home.meta,
+      load: async route => {
+        homeLoads += 1;
+        return route.query.cursor
+          ? { posts: { items: ["second"], prev_page: "first" } }
+          : { posts: { items: ["first"], next_page: "next" } };
+      },
+    };
+    community.meta = {
+      ...community.meta,
+      load: async () => ({ community: "destination" }),
+    };
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.stubGlobal("scrollY", 480);
+    const scrollTo = vi.fn();
+    vi.stubGlobal("scrollTo", scrollTo);
+    const router = createAppRouter(createMemoryHistory());
+    try {
+      await router.push("/?sort=new");
+      await loadCursorPage(router, router.currentRoute.value, "next");
+      await router.push("/c/destination");
+      scrollTo.mockClear();
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      router.back();
+
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe("/?sort=new"),
+      );
+      await vi.waitFor(() =>
+        expect(currentRouteState.value?.data).toMatchObject({
+          posts: { items: ["first", "second"] },
+        }),
+      );
+      expect(homeLoads).toBe(2);
+      await vi.waitFor(() => expect(scrollTo).toHaveBeenCalled());
+      expect(
+        scrollTo.mock.calls[scrollTo.mock.calls.length - 1]?.[0],
+      ).toMatchObject({ top: 480 });
+    } finally {
+      home.meta = homeMeta;
+      community.meta = communityMeta;
+      router.options.history.destroy();
+      window.history.replaceState({}, "", "/");
+    }
+  });
+
+  it("starts from the first page when a feed filter changes", async () => {
+    const home = routeRecords.find(route => route.name === "home")!;
+    const originalMeta = home.meta;
+    const calls: Array<{ sort?: unknown; cursor?: unknown }> = [];
+    home.meta = {
+      ...home.meta,
+      load: async route => {
+        calls.push({ sort: route.query.sort, cursor: route.query.cursor });
+        return {
+          posts: {
+            items: [
+              `${String(route.query.sort)}:${String(route.query.cursor ?? "first")}`,
+            ],
+            next_page: route.query.cursor ? undefined : "next",
+          },
+        };
+      },
+    };
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    const router = createAppRouter(createMemoryHistory());
+    try {
+      await router.push("/?sort=new");
+      await loadCursorPage(router, router.currentRoute.value, "next");
+      await router.push("/?sort=old");
+
+      expect(calls.at(-1)).toEqual({ sort: "old", cursor: undefined });
+      expect(currentRouteState.value?.data).toMatchObject({
+        posts: { items: ["old:first"], next_page: "next" },
+      });
+    } finally {
+      home.meta = originalMeta;
+      router.options.history.destroy();
+    }
+  });
+
+  it("discards cached pages when the account changes", async () => {
+    window.history.replaceState({}, "", "/");
+    const home = routeRecords.find(route => route.name === "home")!;
+    const community = routeRecords.find(route => route.name === "community")!;
+    const homeMeta = home.meta;
+    const communityMeta = community.meta;
+    let homeLoads = 0;
+    home.meta = {
+      ...home.meta,
+      load: async route => {
+        homeLoads += 1;
+        return route.query.cursor
+          ? { posts: { items: ["second"], prev_page: "first" } }
+          : { posts: { items: ["first"], next_page: "next" } };
+      },
+    };
+    community.meta = {
+      ...community.meta,
+      load: async () => ({ community: "destination" }),
+    };
+    vi.spyOn(lemmyApi, "getSite").mockResolvedValue({
+      state: "success",
+      data: { site_view: { local_site: { site_setup: true } }, admins: [] },
+    } as never);
+    vi.spyOn(lemmyApi, "getMyUser").mockResolvedValue({
+      state: "success",
+      data: {
+        local_user_view: {
+          person: { id: 7, name: "alice" },
+          local_user: { id: 7 },
+        },
+      },
+    } as never);
+    await loadCurrentUser();
+    const router = createAppRouter(createWebHistory());
+    try {
+      await router.push("/?sort=new");
+      await loadCursorPage(router, router.currentRoute.value, "next");
+      await router.push("/c/destination");
+      clearSession();
+      await nextTick();
+      router.back();
+
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.fullPath).toBe("/?sort=new"),
+      );
+      await vi.waitFor(() =>
+        expect(currentRouteState.value?.data).toMatchObject({
+          posts: { items: ["first"], next_page: "next" },
+        }),
+      );
+      expect(homeLoads).toBe(3);
+    } finally {
+      home.meta = homeMeta;
+      community.meta = communityMeta;
+      router.options.history.destroy();
+      window.history.replaceState({}, "", "/");
+      clearSession();
+    }
+  });
 });

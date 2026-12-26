@@ -166,18 +166,21 @@
         }}
       </p>
       <CursorPagination
-        :previous="page?.prev_page"
-        :next="page?.next_page"
+        :previous="prevPage"
+        :next="nextPage"
+        :loading="loading"
+        :error="listError"
         @change="loadPage"
+        @retry="retry"
       />
     </SpacedVarCard>
   </section>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import type { PagedResponse } from "lemmy-js-client";
+import { computed, onMounted, ref } from "vue";
 
+import { useCursorList } from "../../composables/useCursorList";
 import CursorPagination from "../CursorPagination.vue";
 import SpacedVarCard from "../SpacedVarCard.vue";
 import { useLocalization } from "../../composables/useLocalization";
@@ -190,43 +193,30 @@ import {
 } from "../../services/installationAdmin";
 
 const { formatDateTime, t } = useLocalization();
-const page = ref<PagedResponse<InstallationMediaDeletionView>>();
-const selectedIds = ref<number[]>([]);
-const loading = ref(false);
 const busy = ref(false);
-const hasLoaded = ref(false);
 const error = ref("");
 const notice = ref("");
-const currentCursor = ref<string>();
-let loadSequence = 0;
 
-const rows = computed(() => page.value?.items ?? []);
-
-function failureMessage(cause: unknown, fallback: string) {
-  return cause instanceof Error && cause.message ? cause.message : fallback;
-}
-
-function isSelected(id: number) {
-  return selectedIds.value.includes(id);
-}
-
-function toggleSelection(id: number, checked: boolean) {
-  if (busy.value) return;
-  selectedIds.value = checked
-    ? Array.from(new Set([...selectedIds.value, id]))
-    : selectedIds.value.filter(value => value !== id);
-}
-
-async function loadPage(cursor?: string) {
-  const sequence = ++loadSequence;
-  loading.value = true;
-  error.value = "";
-  try {
+const {
+  items: rows,
+  prevPage,
+  nextPage,
+  cursor: currentCursor,
+  loading,
+  error: listError,
+  hasLoaded,
+  load,
+  retry,
+  selectedKeys: selectedIds,
+  isSelected,
+  toggleSelection,
+  clearSelection,
+} = useCursorList<InstallationMediaDeletionView>({
+  fetchPage: async pageCursor => {
     const result = await listInstallationMediaDeletionQueue({
-      page_cursor: cursor,
+      page_cursor: pageCursor,
       limit: 20,
     });
-    if (sequence !== loadSequence) return;
     if (!result || !Array.isArray(result.items)) {
       throw new Error(
         t("installation_invalid_media_queue", {
@@ -234,25 +224,28 @@ async function loadPage(cursor?: string) {
         }),
       );
     }
-    if (cursor !== currentCursor.value) selectedIds.value = [];
-    page.value = result;
-    currentCursor.value = cursor;
-    hasLoaded.value = true;
-  } catch (cause) {
-    if (sequence !== loadSequence) return;
-    error.value = failureMessage(
+    return result;
+  },
+  failureMessage: cause =>
+    failureMessage(
       cause,
       t("installation_media_load_failed", {
         defaultValue: "Unable to load the media deletion queue.",
       }),
-    );
-  } finally {
-    if (sequence === loadSequence) loading.value = false;
-  }
+    ),
+  itemKey: item => item.media_id,
+});
+
+function failureMessage(cause: unknown, fallback: string) {
+  return cause instanceof Error && cause.message ? cause.message : fallback;
+}
+
+function loadPage(cursor?: string, options?: { append?: boolean }) {
+  void load(cursor, { append: options?.append === true });
 }
 
 function refresh() {
-  void loadPage(currentCursor.value);
+  loadPage(currentCursor.value);
 }
 
 function retryCounts(result: InstallationMediaRetryResponse) {
@@ -271,8 +264,8 @@ async function submitRetry(request: { media_ids?: number[] }) {
   notice.value = "";
   try {
     const result = await retryInstallationMediaDeletion(request);
-    selectedIds.value = [];
-    await loadPage(undefined);
+    clearSelection();
+    await load(undefined);
     notice.value = retryCounts(result);
   } catch (cause) {
     error.value = failureMessage(
@@ -288,7 +281,7 @@ async function submitRetry(request: { media_ids?: number[] }) {
 
 async function retrySelected() {
   if (busy.value || !selectedIds.value.length) return;
-  const ids = [...selectedIds.value];
+  const ids = selectedIds.value.map(id => Number(id));
   const confirmed = await confirmWithVarlet(
     t("installation_media_retry_selected_confirm", {
       count: ids.length,
@@ -316,7 +309,4 @@ async function retryAll() {
 }
 
 onMounted(() => void loadPage());
-onBeforeUnmount(() => {
-  loadSequence += 1;
-});
 </script>

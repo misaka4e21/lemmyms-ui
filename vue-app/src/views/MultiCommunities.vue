@@ -50,7 +50,10 @@
     <CursorPagination
       :previous="page?.prev_page"
       :next="page?.next_page"
+      :loading="navigationPending"
+      :error="cursorError"
       @change="updateCursor"
+      @retry="retryCursor"
     >
       <DirectoryGrid v-if="items.length">
         <DirectoryEntityCard v-for="item in items" :key="item.multi.id">
@@ -157,6 +160,7 @@ import MarkdownContent from "../components/MarkdownContent.vue";
 import SpacedVarCard from "../components/SpacedVarCard.vue";
 import { useLocalization } from "../composables/useLocalization";
 import { useRouteData } from "../composables/useRouteData";
+import { navigationPending } from "../router";
 import { objectPath } from "../services/objectPath";
 
 type PageData = {
@@ -164,8 +168,15 @@ type PageData = {
   myUser?: MyUserInfo;
   site: GetSiteResponse;
 };
-const { route, router, data, updateQuery, updateCursor } =
-  useRouteData<PageData>();
+const {
+  route,
+  router,
+  data,
+  updateQuery,
+  updateCursor,
+  cursorError,
+  retryCursor,
+} = useRouteData<PageData>();
 const { t } = useLocalization();
 const page = computed(() => data.value?.multiCommunities);
 const items = computed(() => page.value?.items ?? []);
